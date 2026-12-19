@@ -1,0 +1,26 @@
+# Normalize line endings: text files are stored with LF in the repository.
+* text=auto
+
+# Files executed or parsed inside Linux containers / CI must always use LF,
+# even when checked out on Windows (CRLF breaks shell scripts and some parsers).
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+*.conf      text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.py        text eol=lf
+*.ini       text eol=lf
+*.mako      text eol=lf
+*.toml      text eol=lf
+*.txt       text eol=lf
+*.lock      text eol=lf
+*.md        text eol=lf
+.env.example        text eol=lf
+.gitattributes      text eol=lf
+.gitignore          text eol=lf
+.dockerignore       text eol=lf
+
+# Binary files.
+*.png       binary
+*.jpg       binary
+*.ico       binary

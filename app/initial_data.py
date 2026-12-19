@@ -1,0 +1,298 @@
+"""Initial data: the first administrator and an optional demo catalog.
+
+Usage::
+
+    python -m app.initial_data
+
+The script is idempotent and is run by the Docker entrypoint on every container start
+(after ``alembic upgrade head``):
+
+* ``FIRST_ADMIN_EMAIL`` / ``FIRST_ADMIN_PASSWORD`` only bootstrap an EMPTY shop. As soon as any
+  administrator exists they are ignored, so rights revoked through the API are never granted
+  back on a restart. While there is no administrator yet:
+
+  - if no user has that email, the admin is created with ``FIRST_ADMIN_PASSWORD``;
+  - an existing user with that email is promoted only if ``FIRST_ADMIN_PASSWORD`` is that
+    account's password (registration is open and emails are not verified, so anybody could
+    have registered the address first). Otherwise a warning is logged and nothing changes.
+
+* if ``SEED_DEMO_DATA`` is true and there are no products yet, demo categories and products
+  are inserted.
+"""
+
+import logging
+from decimal import Decimal
+from typing import NamedTuple
+
+from pydantic import EmailStr, TypeAdapter, ValidationError
+from sqlalchemy import exists, func, or_, select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.security import BCRYPT_MAX_BYTES, hash_password, verify_password
+from app.db.session import SessionLocal
+from app.models import Category, Product, User
+
+logger = logging.getLogger("app.initial_data")
+
+MIN_ADMIN_PASSWORD_LENGTH = 8
+# The placeholder from .env.example is public: never create a production admin with it.
+EXAMPLE_ADMIN_PASSWORD = "change-me-admin-password"
+
+
+class InitialDataError(Exception):
+    """Invalid initial-data configuration (reported without a traceback)."""
+
+
+class DemoCategory(NamedTuple):
+    name: str
+    slug: str
+    description: str
+
+
+class DemoProduct(NamedTuple):
+    category_slug: str
+    name: str
+    slug: str
+    price: Decimal
+    stock: int
+    description: str
+
+
+DEMO_CATEGORIES: tuple[DemoCategory, ...] = (
+    DemoCategory("Смартфоны", "smartphones", "Смартфоны на любой бюджет."),
+    DemoCategory("Ноутбуки", "laptops", "Ноутбуки для работы, учёбы и игр."),
+    DemoCategory("Аудио", "audio", "Наушники и портативная акустика."),
+    DemoCategory("Умный дом", "smart-home", "Устройства для умного дома."),
+)
+
+DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
+    DemoProduct(
+        "smartphones",
+        "Смартфон Nova X 128 ГБ",
+        "nova-x-128gb",
+        Decimal("24990.00"),
+        25,
+        'Экран 6,5" AMOLED 120 Гц, 8 ГБ ОЗУ, 128 ГБ памяти, аккумулятор 5000 мА·ч.',
+    ),
+    DemoProduct(
+        "smartphones",
+        "Смартфон Nova X Pro 256 ГБ",
+        "nova-x-pro-256gb",
+        Decimal("39990.00"),
+        12,
+        "Флагманская камера 200 Мп, 12 ГБ ОЗУ, 256 ГБ памяти, быстрая зарядка 67 Вт.",
+    ),
+    DemoProduct(
+        "smartphones",
+        "Смартфон Lumen S 64 ГБ",
+        "lumen-s-64gb",
+        Decimal("12490.00"),
+        40,
+        'Компактный смартфон с экраном 6,1", NFC и двумя SIM-картами.',
+    ),
+    DemoProduct(
+        "laptops",
+        "Ноутбук Vega 14",
+        "vega-14",
+        Decimal("64990.00"),
+        8,
+        'Лёгкий ноутбук 1,2 кг: 14" IPS, 16 ГБ ОЗУ, SSD 512 ГБ, до 12 часов работы.',
+    ),
+    DemoProduct(
+        "laptops",
+        "Ноутбук Vega Pro 16",
+        "vega-pro-16",
+        Decimal("119990.00"),
+        5,
+        '16" экран 2.5K, 32 ГБ ОЗУ, SSD 1 ТБ, алюминиевый корпус.',
+    ),
+    DemoProduct(
+        "laptops",
+        "Игровой ноутбук Orion 15",
+        "orion-15",
+        Decimal("94990.00"),
+        0,
+        '15,6" 165 Гц, дискретная видеокарта, 16 ГБ ОЗУ, SSD 1 ТБ. Временно нет в наличии.',
+    ),
+    DemoProduct(
+        "audio",
+        "Беспроводные наушники Wave TWS",
+        "wave-tws",
+        Decimal("7990.00"),
+        60,
+        "Активное шумоподавление, до 30 часов работы с кейсом, защита IPX4.",
+    ),
+    DemoProduct(
+        "audio",
+        "Накладные наушники Bassline 700",
+        "bassline-700",
+        Decimal("12990.00"),
+        18,
+        "Bluetooth 5.3, мощный бас, складная конструкция, до 50 часов работы.",
+    ),
+    DemoProduct(
+        "audio",
+        "Портативная колонка Boom Mini",
+        "boom-mini",
+        Decimal("4490.00"),
+        35,
+        "Компактная колонка 10 Вт с защитой от воды IP67.",
+    ),
+    DemoProduct(
+        "smart-home",
+        "Умная колонка Domo Voice",
+        "domo-voice",
+        Decimal("5990.00"),
+        30,
+        "Голосовой ассистент, управление умным домом, музыка и будильники.",
+    ),
+    DemoProduct(
+        "smart-home",
+        "Умная лампа Lumi E27",
+        "lumi-e27",
+        Decimal("990.00"),
+        100,
+        "Wi-Fi лампа E27, 16 млн цветов, регулировка яркости и расписания.",
+    ),
+    DemoProduct(
+        "smart-home",
+        "Умная розетка Plug Wi-Fi",
+        "plug-wifi",
+        Decimal("1290.00"),
+        75,
+        "Управление питанием со смартфона, таймеры и учёт энергопотребления.",
+    ),
+)
+
+
+def _validated_admin_credentials(email: str, password: str) -> tuple[str, str]:
+    normalized_email = email.strip().lower()
+    try:
+        TypeAdapter(EmailStr).validate_python(normalized_email)
+    except ValidationError as exc:
+        raise InitialDataError(
+            f"FIRST_ADMIN_EMAIL is not a valid email: {normalized_email!r}"
+        ) from exc
+
+    password_bytes = len(password.encode("utf-8"))
+    if len(password) < MIN_ADMIN_PASSWORD_LENGTH or password_bytes > BCRYPT_MAX_BYTES:
+        raise InitialDataError(
+            f"FIRST_ADMIN_PASSWORD must be at least {MIN_ADMIN_PASSWORD_LENGTH} characters "
+            f"and at most {BCRYPT_MAX_BYTES} bytes long"
+        )
+    return normalized_email, password
+
+
+def ensure_first_admin(db: Session) -> None:
+    """Bootstrap the first admin from settings while the shop has no administrator at all."""
+    if not settings.FIRST_ADMIN_EMAIL or not settings.FIRST_ADMIN_PASSWORD:
+        logger.info("FIRST_ADMIN_EMAIL/FIRST_ADMIN_PASSWORD are not set: skipping admin creation")
+        return
+
+    email, password = _validated_admin_credentials(
+        settings.FIRST_ADMIN_EMAIL, settings.FIRST_ADMIN_PASSWORD
+    )
+    if db.scalar(select(exists().where(User.is_admin.is_(True)))):
+        # Admins are managed through the API from now on. In particular, an account whose
+        # admin rights were revoked must not get them back on the next container start.
+        logger.info("An administrator already exists: FIRST_ADMIN_* settings are not used")
+        return
+
+    if settings.ENVIRONMENT != "test" and password == EXAMPLE_ADMIN_PASSWORD:
+        raise InitialDataError(
+            "FIRST_ADMIN_PASSWORD is still the example value from .env.example: "
+            "set a real password before the first start"
+        )
+
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    if user is None:
+        db.add(
+            User(
+                email=email,
+                hashed_password=hash_password(password),
+                full_name="Administrator",
+                is_admin=True,
+                is_active=True,
+            )
+        )
+        db.commit()
+        logger.info("Created first admin user %s", email)
+    elif verify_password(password, user.hashed_password):
+        # The operator knows this account's password, so it is theirs: promote it.
+        user.is_admin = True
+        db.commit()
+        logger.warning("Existing user %s promoted to admin (its password matched)", email)
+    else:
+        # Not an error: failing here would make the api container restart-loop, i.e. anyone
+        # who registers the configured email first could take the shop down.
+        logger.warning(
+            "User %s already exists but FIRST_ADMIN_PASSWORD is not its password: refusing to "
+            "make it an admin. Use another FIRST_ADMIN_EMAIL, or promote the account manually "
+            "if it really is yours.",
+            email,
+        )
+
+
+def _get_or_create_category(db: Session, demo: DemoCategory) -> Category:
+    category = db.scalar(
+        select(Category).where(or_(Category.slug == demo.slug, Category.name == demo.name))
+    )
+    if category is None:
+        category = Category(name=demo.name, slug=demo.slug, description=demo.description)
+        db.add(category)
+        db.flush()
+    return category
+
+
+def seed_demo_data(db: Session) -> None:
+    """Insert the demo catalog if enabled and the shop has no products yet."""
+    if not settings.SEED_DEMO_DATA:
+        logger.info("SEED_DEMO_DATA is disabled: skipping demo catalog")
+        return
+
+    products_count = db.scalar(select(func.count()).select_from(Product)) or 0
+    if products_count > 0:
+        logger.info("Catalog already has %d product(s): skipping demo catalog", products_count)
+        return
+
+    categories = {demo.slug: _get_or_create_category(db, demo) for demo in DEMO_CATEGORIES}
+    db.add_all(
+        Product(
+            name=demo.name,
+            slug=demo.slug,
+            description=demo.description,
+            price=demo.price,
+            stock=demo.stock,
+            is_active=True,
+            category_id=categories[demo.category_slug].id,
+        )
+        for demo in DEMO_PRODUCTS
+    )
+    db.commit()
+    logger.info(
+        "Demo catalog created: %d products in %d categories", len(DEMO_PRODUCTS), len(categories)
+    )
+
+
+def init_data(db: Session) -> None:
+    ensure_first_admin(db)
+    seed_demo_data(db)
+
+
+def main() -> None:
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    logger.info("Loading initial data")
+    try:
+        with SessionLocal() as db:
+            init_data(db)
+    except InitialDataError as exc:
+        logger.error("%s", exc)
+        raise SystemExit(1) from None
+    logger.info("Initial data is ready")
+
+
+if __name__ == "__main__":
+    main()

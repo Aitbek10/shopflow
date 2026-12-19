@@ -1,0 +1,43 @@
+# Only what the image needs is sent to the Docker build context:
+#   requirements.txt, requirements.lock, alembic.ini, alembic/, app/, docker/entrypoint.sh
+
+# VCS / CI / editors
+.git
+.gitignore
+.gitattributes
+.github
+.idea
+.vscode
+
+# Python artefacts and tool caches
+.venv
+venv
+env
+**/__pycache__
+**/*.py[cod]
+*.egg-info
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+
+# Secrets and local data
+.env
+.env.*
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+backups
+*.sql.gz
+
+# Not needed inside the image
+tests
+docker-compose*.yml
+docker/nginx
+scripts
+README.md
+requirements-dev.txt
+pyproject.toml
+Thumbs.db
+.DS_Store

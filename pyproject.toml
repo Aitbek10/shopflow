@@ -1,0 +1,26 @@
+[project]
+name = "shopflow"
+version = "1.0.0"
+description = "ShopFlow — backend интернет-магазина (FastAPI + PostgreSQL + Docker)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+    "ignore:Dialect sqlite\\+pysqlite does \\*not\\* support Decimal objects natively:sqlalchemy.exc.SAWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["UP046"]  # keep Generic[T] for Page: explicit and widely supported
+
+[tool.ruff.lint.isort]
+# The local alembic/ directory would otherwise make ruff treat the alembic package as first-party.
+known-third-party = ["alembic"]
