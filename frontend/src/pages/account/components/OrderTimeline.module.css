@@ -1,0 +1,127 @@
+.timeline {
+  --marker-size: 28px;
+  --line-color: var(--color-border-strong);
+
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+/* Vertical connector (phones). */
+.step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: var(--marker-size);
+  bottom: 0;
+  left: calc(var(--marker-size) / 2 - 1px);
+  width: 2px;
+  background: var(--line-color);
+}
+
+.done:not(:last-child)::after {
+  background: var(--color-accent);
+}
+
+.marker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--marker-size);
+  height: var(--marker-size);
+  border: 2px solid var(--line-color);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-accent-contrast);
+}
+
+.done .marker {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.current .marker {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-accent-soft);
+}
+
+.current .marker::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.cancelled .marker {
+  border-color: var(--color-text-muted);
+  background: var(--color-text-muted);
+  color: var(--color-surface);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 3px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.upcoming .label {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+}
+
+.date {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* Horizontal stepper from tablets up. */
+@media (min-width: 640px) {
+  .timeline {
+    flex-direction: row;
+  }
+
+  .step {
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 0;
+    text-align: center;
+  }
+
+  .step:not(:last-child)::after {
+    top: calc(var(--marker-size) / 2 - 1px);
+    bottom: auto;
+    left: calc(50% + var(--marker-size) / 2 + var(--space-2));
+    right: calc(-50% + var(--marker-size) / 2 + var(--space-2));
+    width: auto;
+    height: 2px;
+  }
+
+  .text {
+    align-items: center;
+    padding-top: 0;
+  }
+}

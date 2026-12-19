@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+*.local
+
+# Tool caches
+node_modules/.tmp/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Logs
+npm-debug.log*
+*.log
+
+# Local env overrides (keep .env.example)
+.env
+.env.*
+!.env.example

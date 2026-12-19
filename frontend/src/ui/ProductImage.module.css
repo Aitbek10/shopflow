@@ -1,0 +1,110 @@
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--gradient-default);
+  isolation: isolate;
+}
+
+.square {
+  aspect-ratio: 1 / 1;
+}
+
+.landscape {
+  aspect-ratio: 4 / 3;
+}
+
+.wide {
+  aspect-ratio: 16 / 9;
+}
+
+.fill {
+  height: 100%;
+}
+
+.roundedNone {
+  border-radius: 0;
+}
+
+.roundedSm {
+  border-radius: var(--radius-sm);
+}
+
+.roundedLg {
+  border-radius: var(--radius-lg);
+}
+
+.image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 6%;
+  background: var(--color-surface);
+}
+
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ph-gradient);
+  color: var(--ph-icon);
+}
+
+/* soft decorative glow */
+.placeholder::before {
+  content: '';
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.55) 0%, rgb(255 255 255 / 0) 70%);
+  z-index: -1;
+}
+
+@media (prefers-color-scheme: dark) {
+  .placeholder::before {
+    background: radial-gradient(circle, rgb(255 255 255 / 0.08) 0%, rgb(255 255 255 / 0) 70%);
+  }
+}
+
+.icon {
+  width: 42%;
+  height: auto;
+  max-width: 160px;
+  min-width: 28px;
+  filter: drop-shadow(0 6px 12px rgb(15 23 42 / 0.12));
+}
+
+.sm .icon {
+  width: 52%;
+}
+
+.smartphones {
+  --ph-gradient: var(--gradient-smartphones);
+  --ph-icon: var(--icon-smartphones);
+}
+
+.laptops {
+  --ph-gradient: var(--gradient-laptops);
+  --ph-icon: var(--icon-laptops);
+}
+
+.audio {
+  --ph-gradient: var(--gradient-audio);
+  --ph-icon: var(--icon-audio);
+}
+
+.smartHome {
+  --ph-gradient: var(--gradient-smart-home);
+  --ph-icon: var(--icon-smart-home);
+}
+
+.other {
+  --ph-gradient: var(--gradient-default);
+  --ph-icon: var(--icon-default);
+}

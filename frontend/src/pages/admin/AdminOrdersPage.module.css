@@ -1,0 +1,57 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.statusFilter {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.userFilter {
+  flex: 0 1 220px;
+  min-width: 180px;
+}
+
+.activeFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.number {
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.openRow {
+  background: var(--color-surface-2);
+}
+
+.detailsRow {
+  background: var(--color-surface-2);
+}
+
+.detailsRow:hover {
+  background: var(--color-surface-2) !important;
+}
+
+/* On narrow screens the table scrolls sideways. Keep the details panel pinned to the visible
+   part of the scroll area (100cqi = width of the Table wrapper, a size container) instead of
+   scrolling with the columns and getting cut off on the left. */
+.detailsRow > .detailsCell {
+  padding: 0;
+}
+
+.detailsPanel {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: 100cqi;
+  padding: var(--space-3) var(--space-4);
+}

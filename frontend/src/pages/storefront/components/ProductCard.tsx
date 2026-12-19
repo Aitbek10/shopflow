@@ -1,0 +1,120 @@
+import { useId, useState } from 'react';
+import { Link } from 'react-router';
+import type { ProductRead } from '../../../api/types';
+import { useCart } from '../../../cart/CartContext';
+import { productUrl } from '../../../lib/catalogUrl';
+import { Button, Card, Icon, Price, ProductImage, Skeleton } from '../../../ui';
+import { useAddToCart } from '../hooks/useAddToCart';
+import { isPurchasable } from '../stock';
+import { Highlight } from './Highlight';
+import styles from './ProductCard.module.css';
+import { StockBadge } from './StockBadge';
+
+export interface ProductCardProps {
+  product: ProductRead;
+  /** Search query to highlight in the product name. */
+  highlight?: string | null;
+  /** Heading level of the product name (h3 inside a section with an h2). Default h3. */
+  headingAs?: 'h2' | 'h3' | 'h4';
+  className?: string;
+}
+
+/**
+ * Product tile: category placeholder image, category, name (the whole card links to the product page),
+ * price, stock badge and an "В корзину" button (disabled when out of stock).
+ * Reusable across areas: import { ProductCard } from 'src/pages/storefront/components/ProductCard'.
+ */
+export function ProductCard({ product, highlight, headingAs: Heading = 'h3', className }: ProductCardProps) {
+  const cart = useCart();
+  const addToCart = useAddToCart();
+  const [busy, setBusy] = useState(false);
+  const titleId = useId();
+
+  const purchasable = isPurchasable(product);
+  const inCart = cart.getQuantity(product.id);
+  const pending = busy || cart.isPending(product.id);
+
+  const onAdd = async () => {
+    setBusy(true);
+    try {
+      await addToCart(product, 1);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card as="article" padding="none" interactive className={className} aria-labelledby={titleId}>
+      <div className={styles.inner}>
+        <div className={styles.media}>
+          <ProductImage
+            src={product.image_url}
+            alt={product.name}
+            categorySlug={product.category?.slug}
+            aspect="landscape"
+            rounded="sm"
+          />
+          <span className={styles.badge}>
+            <StockBadge stock={product.stock} isActive={product.is_active} />
+          </span>
+        </div>
+
+        <div className={styles.body}>
+          {product.category ? <p className={styles.category}>{product.category.name}</p> : null}
+          <Heading id={titleId} className={styles.title}>
+            <Link to={productUrl(product.slug)} className={styles.link}>
+              <Highlight text={product.name} query={highlight} />
+            </Link>
+          </Heading>
+
+          <div className={styles.footer}>
+            <div className={styles.priceBlock}>
+              <Price value={product.price} size="lg" />
+              {inCart > 0 ? (
+                <span className={styles.inCart}>
+                  <Icon name="check" size={14} />
+                  В корзине: {inCart} шт.
+                </span>
+              ) : null}
+            </div>
+            <div className={styles.action}>
+              <Button
+                size="sm"
+                variant={purchasable ? 'primary' : 'secondary'}
+                fullWidth
+                iconLeft={<Icon name="cart" size={16} />}
+                disabled={!purchasable}
+                loading={pending}
+                loadingLabel="Добавляем…"
+                onClick={onAdd}
+                aria-label={`В корзину: ${product.name}`}
+                title={purchasable ? undefined : 'Товара нет в наличии'}
+              >
+                В корзину
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** Loading placeholder with the same shape as ProductCard (decorative, aria-hidden). */
+export function ProductCardSkeleton() {
+  return (
+    <Card padding="none" aria-hidden="true">
+      <div className={styles.inner}>
+        <Skeleton width="100%" height="auto" radius="var(--radius-sm)" style={{ aspectRatio: '4 / 3' }} />
+        <div className={styles.body}>
+          <Skeleton variant="text" width="40%" />
+          <Skeleton lines={2} />
+          <div className={styles.footer}>
+            <Skeleton variant="text" width="45%" height="1.4rem" />
+            <Skeleton height="var(--control-height-sm)" width="100%" />
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}

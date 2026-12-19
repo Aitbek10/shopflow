@@ -1,0 +1,109 @@
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-10) var(--space-4);
+  text-align: center;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.compact {
+  padding: var(--space-6) var(--space-4);
+}
+
+.plain {
+  border: none;
+  background: transparent;
+}
+
+.iconWrap {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  margin-bottom: var(--space-1);
+}
+
+.error .iconWrap {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+}
+
+.title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.description {
+  max-width: 46ch;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* ---------- Alert ---------- */
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--alert-border);
+  background: var(--alert-bg);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.alert > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--alert-icon);
+}
+
+.alertBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alertTitle {
+  font-weight: var(--weight-semibold);
+}
+
+.info {
+  --alert-bg: var(--color-info-soft);
+  --alert-border: color-mix(in srgb, var(--color-info) 30%, transparent);
+  --alert-icon: var(--color-info-text);
+}
+
+.warning {
+  --alert-bg: var(--color-highlight-soft);
+  --alert-border: color-mix(in srgb, var(--color-highlight) 45%, transparent);
+  --alert-icon: var(--color-highlight-text);
+}
+
+.success {
+  --alert-bg: var(--color-success-soft);
+  --alert-border: color-mix(in srgb, var(--color-success) 35%, transparent);
+  --alert-icon: var(--color-success-text);
+}
+
+.danger {
+  --alert-bg: var(--color-danger-soft);
+  --alert-border: color-mix(in srgb, var(--color-danger) 35%, transparent);
+  --alert-icon: var(--color-danger-text);
+}

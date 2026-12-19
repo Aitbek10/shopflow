@@ -1,0 +1,61 @@
+.layout {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+}
+
+.list {
+  min-width: 0;
+}
+
+.formColumn {
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .formColumn {
+    position: sticky;
+    top: calc(var(--header-height) + 60px);
+  }
+}
+
+.nameCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+  max-width: 360px;
+}
+
+.name {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.editingBadge {
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
+.description {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.editingRow {
+  background: var(--color-accent-soft);
+}
+
+.editingRow:hover {
+  background: var(--color-accent-soft) !important;
+}

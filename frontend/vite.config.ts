@@ -1,0 +1,38 @@
+import { defineConfig } from 'vitest/config';
+import { loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig(({ mode }) => {
+  // Dev-only proxy target: the Docker Compose nginx (which fronts the FastAPI app) by default.
+  // Read from the shell or from frontend/.env* files (Vite doesn't load those into process.env).
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const proxyTarget = process.env.VITE_PROXY_TARGET || env.VITE_PROXY_TARGET || 'http://localhost';
+
+  return {
+    plugins: [react()],
+    server: {
+      proxy: {
+        '/api': { target: proxyTarget, changeOrigin: true },
+        '/docs': { target: proxyTarget, changeOrigin: true },
+      },
+    },
+    preview: {
+      proxy: {
+        '/api': { target: proxyTarget, changeOrigin: true },
+        '/docs': { target: proxyTarget, changeOrigin: true },
+      },
+    },
+    build: {
+      sourcemap: false,
+      target: 'es2022',
+    },
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      setupFiles: ['./src/test/setup.ts'],
+      css: { modules: { classNameStrategy: 'non-scoped' } },
+      restoreMocks: true,
+      env: { VITE_CURRENCY: 'RUB' },
+    },
+  };
+});

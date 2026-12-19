@@ -1,0 +1,217 @@
+/*
+ * ShopFlow design tokens. Light theme by default, dark theme via prefers-color-scheme.
+ * Components must use these variables instead of hard-coded values.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* ---- Palette (light) ---- */
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --color-text-inverse: #ffffff;
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f5f9;
+  --color-surface-hover: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  --color-accent: #0f766e;
+  --color-accent-hover: #115e59;
+  --color-accent-soft: #ccfbf1;
+  --color-accent-contrast: #ffffff;
+  --color-accent-text: #0f766e;
+
+  --color-highlight: #f59e0b;
+  --color-highlight-soft: #fef3c7;
+  --color-highlight-text: #92400e;
+
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-danger-text: #b91c1c;
+
+  --color-success: #16a34a;
+  --color-success-soft: #dcfce7;
+  --color-success-text: #15803d;
+
+  --color-info: #2563eb;
+  --color-info-soft: #dbeafe;
+  --color-info-text: #1d4ed8;
+
+  --color-neutral-soft: #f1f5f9;
+  --color-neutral-text: #475569;
+
+  --color-focus: #0f766e;
+  --color-overlay: rgb(15 23 42 / 0.55);
+  --color-skeleton: #e2e8f0;
+  --color-skeleton-shine: #f1f5f9;
+
+  /* Demo banner */
+  --color-demo-bg: #fef3c7;
+  --color-demo-text: #78350f;
+  --color-demo-border: #fcd34d;
+
+  /* ---- Typography ---- */
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
+    'Liberation Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+
+  /* ---- Spacing scale (4px base) ---- */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+
+  /* ---- Radii ---- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  /* ---- Shadows ---- */
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-sm: 0 1px 3px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 0.08), 0 2px 4px rgb(15 23 42 / 0.04);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.12), 0 4px 8px rgb(15 23 42 / 0.05);
+  --shadow-focus: 0 0 0 3px rgb(15 118 110 / 0.35);
+
+  /* ---- Layout ---- */
+  --container-max: 1240px;
+  --container-pad: var(--space-4);
+  --header-height: 64px;
+  --control-height-sm: 32px;
+  --control-height-md: 40px;
+  --control-height-lg: 48px;
+
+  /* ---- Z-indexes ---- */
+  --z-base: 0;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-header: 300;
+  --z-drawer: 400;
+  --z-modal: 500;
+  --z-toast: 600;
+
+  /* ---- Motion ---- */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --transition-fast: var(--duration-fast) var(--ease-standard);
+  --transition-normal: var(--duration-normal) var(--ease-standard);
+  --transition-slow: var(--duration-slow) var(--ease-standard);
+
+  /* ---- Product placeholder gradients (per category slug) ---- */
+  --gradient-smartphones: linear-gradient(135deg, #e0e7ff 0%, #ede9fe 55%, #ddd6fe 100%);
+  --gradient-laptops: linear-gradient(135deg, #e2e8f0 0%, #e0f2fe 60%, #bae6fd 100%);
+  --gradient-audio: linear-gradient(135deg, #ffe4e6 0%, #ffedd5 60%, #fed7aa 100%);
+  --gradient-smart-home: linear-gradient(135deg, #d1fae5 0%, #ccfbf1 60%, #99f6e4 100%);
+  --gradient-default: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+  --icon-smartphones: #4f46e5;
+  --icon-laptops: #0369a1;
+  --icon-audio: #e11d48;
+  --icon-smart-home: #047857;
+  --icon-default: #475569;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --container-pad: var(--space-6);
+    --header-height: 72px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-text: #e2e8f0;
+    --color-text-muted: #94a3b8;
+    --color-text-inverse: #0f172a;
+    --color-bg: #0b1220;
+    --color-surface: #111a2e;
+    --color-surface-2: #16213a;
+    --color-surface-hover: #1a2742;
+    --color-border: #24324d;
+    --color-border-strong: #334561;
+
+    --color-accent: #14b8a6;
+    --color-accent-hover: #2dd4bf;
+    --color-accent-soft: #123b3a;
+    --color-accent-contrast: #042f2e;
+    --color-accent-text: #5eead4;
+
+    --color-highlight: #fbbf24;
+    --color-highlight-soft: #3b2a0a;
+    --color-highlight-text: #fcd34d;
+
+    --color-danger: #f87171;
+    --color-danger-hover: #fca5a5;
+    --color-danger-soft: #3b1414;
+    --color-danger-text: #fca5a5;
+
+    --color-success: #4ade80;
+    --color-success-soft: #0f2e1c;
+    --color-success-text: #86efac;
+
+    --color-info: #60a5fa;
+    --color-info-soft: #13254a;
+    --color-info-text: #93c5fd;
+
+    --color-neutral-soft: #1e293b;
+    --color-neutral-text: #cbd5e1;
+
+    --color-focus: #5eead4;
+    --color-overlay: rgb(2 6 23 / 0.7);
+    --color-skeleton: #1e293b;
+    --color-skeleton-shine: #26344d;
+
+    --color-demo-bg: #3b2a0a;
+    --color-demo-text: #fde68a;
+    --color-demo-border: #78350f;
+
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+    --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+    --shadow-focus: 0 0 0 3px rgb(94 234 212 / 0.4);
+
+    --gradient-smartphones: linear-gradient(135deg, #1e1b4b 0%, #2e1065 100%);
+    --gradient-laptops: linear-gradient(135deg, #1e293b 0%, #0c4a6e 100%);
+    --gradient-audio: linear-gradient(135deg, #4c0519 0%, #7c2d12 100%);
+    --gradient-smart-home: linear-gradient(135deg, #064e3b 0%, #134e4a 100%);
+    --gradient-default: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    --icon-smartphones: #a5b4fc;
+    --icon-laptops: #7dd3fc;
+    --icon-audio: #fda4af;
+    --icon-smart-home: #6ee7b7;
+    --icon-default: #cbd5e1;
+  }
+}

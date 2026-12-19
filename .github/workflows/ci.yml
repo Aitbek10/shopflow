@@ -84,6 +84,39 @@ jobs:
       - name: Pytest (PostgreSQL)
         run: TEST_DATABASE_URL="$PG_URL" pytest
 
+  frontend:
+    name: Frontend (lint, typecheck, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Vitest
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
   docker:
     name: Docker image & smoke test
     runs-on: ubuntu-latest
@@ -92,8 +125,10 @@ jobs:
       - name: Check out
         uses: actions/checkout@v5
 
-      - name: Build image
-        run: docker build --pull -t shopflow-api:ci .
+      - name: Build images
+        run: |
+          docker build --pull -t shopflow-api:ci .
+          docker build --pull -f docker/nginx/Dockerfile -t shopflow-nginx:ci .
 
       # ENVIRONMENT=production (as in .env.example): the placeholders must all be replaced,
       # otherwise the api container refuses to start. token_urlsafe output has no '$' or '/'.
@@ -148,6 +183,50 @@ jobs:
           done | sort | uniq -c)"
           echo "$codes"
           echo "$codes" | grep -q ' 429$'
+
+      - name: Storefront through nginx
+        run: |
+          base=http://localhost:8080
+          # expect <what> <case-insensitive regex> <text>
+          expect() {
+            grep -qiE -- "$2" <<<"$3" || { echo "FAIL: $1 (no match for: $2)" >&2; exit 1; }
+          }
+
+          # The React SPA built into the nginx image: the app shell for / and for client-side
+          # routes (nginx falls back to index.html).
+          for path in / /catalog /product/nova-x-128gb /account/orders; do
+            expect "$path is the SPA shell" 'id="root"' "$(curl -fsS "$base$path")"
+          done
+
+          # Hashed assets are cached for a year, index.html is revalidated on every visit,
+          # a missing asset is a 404 (never index.html).
+          asset="$(curl -fsS "$base/" | grep -o '/assets/[^"]*\.js' | head -n 1)"
+          echo "asset: $asset"
+          test -n "$asset"
+          expect "asset caching" '^cache-control: public, max-age=31536000, immutable' \
+            "$(curl -fsS -D - -o /dev/null "$base$asset")"
+          expect "index.html caching" '^cache-control: no-cache' \
+            "$(curl -fsS -D - -o /dev/null "$base/")"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/assets/missing-chunk.js")" = 404
+
+          # Swagger UI is still served by the API (it loads /api/v1/openapi.json).
+          expect "/docs is Swagger UI" '/api/v1/openapi\.json' "$(curl -fsS "$base/docs")"
+
+          # Content-Security-Policy on the SPA only (Swagger UI loads from a CDN);
+          # the security headers on both.
+          spa_headers="$(curl -fsS -D - -o /dev/null "$base/catalog")"
+          docs_headers="$(curl -fsS -D - -o /dev/null "$base/docs")"
+          expect "CSP on the SPA" "^content-security-policy: default-src 'self'" "$spa_headers"
+          if grep -qi '^content-security-policy:' <<<"$docs_headers"; then
+            echo "FAIL: /docs must not have a Content-Security-Policy" >&2
+            exit 1
+          fi
+          for headers in "$spa_headers" "$docs_headers"; do
+            expect "X-Content-Type-Options" '^x-content-type-options: nosniff' "$headers"
+            expect "X-Frame-Options" '^x-frame-options: deny' "$headers"
+            expect "Referrer-Policy" '^referrer-policy: strict-origin-when-cross-origin' "$headers"
+            expect "Permissions-Policy" '^permissions-policy: ' "$headers"
+          done
 
       - name: Show logs on failure
         if: failure()

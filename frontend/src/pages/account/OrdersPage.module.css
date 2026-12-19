@@ -1,0 +1,123 @@
+.filters {
+  margin-bottom: var(--space-5);
+}
+
+.summary {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  transition: opacity var(--transition-normal);
+}
+
+.list[data-stale] {
+  opacity: 0.6;
+}
+
+.orderItem {
+  position: relative;
+}
+
+.order {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .order {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--space-5);
+  }
+}
+
+.orderMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.orderTitle {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.orderLink {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+/* The whole card is clickable (stretched link), the heading stays the accessible name. */
+.orderLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+
+.orderLink:focus-visible {
+  outline: none;
+}
+
+.orderLink:focus-visible::after {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.orderItem:hover .orderLink {
+  color: var(--color-accent-text);
+}
+
+.orderMeta {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.orderItems {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orderSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.chevron {
+  display: none;
+  color: var(--color-text-muted);
+}
+
+@media (min-width: 640px) {
+  .chevron {
+    display: block;
+  }
+}
+
+.skeleton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.skeletonText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+}

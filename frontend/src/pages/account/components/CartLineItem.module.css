@@ -1,0 +1,139 @@
+.line {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'thumb info remove'
+    'thumb controls subtotal';
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  padding: var(--space-4);
+  transition: background-color var(--transition-fast);
+}
+
+.line + .line {
+  border-top: 1px solid var(--color-border);
+}
+
+.hasProblem {
+  grid-template-areas:
+    'thumb info remove'
+    'thumb controls subtotal'
+    'problem problem problem';
+  background: var(--color-highlight-soft);
+  background: color-mix(in srgb, var(--color-highlight-soft) 45%, transparent);
+}
+
+.thumb {
+  grid-area: thumb;
+  align-self: start;
+  display: block;
+  width: 72px;
+  border-radius: var(--radius-sm);
+}
+
+.info {
+  grid-area: info;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  align-self: start;
+}
+
+.name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+.name a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.name a:hover {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+}
+
+.unitPrice {
+  font-size: var(--text-sm);
+}
+
+.note {
+  font-size: var(--text-xs);
+  color: var(--color-highlight-text);
+}
+
+.controls {
+  grid-area: controls;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.limit {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.subtotal {
+  grid-area: subtotal;
+  justify-self: end;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.remove {
+  grid-area: remove;
+  justify-self: end;
+  align-self: start;
+}
+
+.problem {
+  grid-area: problem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-highlight-soft);
+  color: var(--color-highlight-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.problem > span {
+  flex: 1 1 12rem;
+}
+
+@media (min-width: 768px) {
+  .line {
+    grid-template-columns: 96px minmax(0, 1fr) auto 8.5rem auto;
+    grid-template-areas: 'thumb info controls subtotal remove';
+    column-gap: var(--space-5);
+    padding: var(--space-5);
+  }
+
+  .hasProblem {
+    grid-template-areas:
+      'thumb info controls subtotal remove'
+      'thumb problem problem problem problem';
+  }
+
+  .thumb {
+    width: 96px;
+  }
+
+  .controls {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .remove {
+    align-self: center;
+  }
+}

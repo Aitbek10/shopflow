@@ -1,5 +1,7 @@
-# Only what the image needs is sent to the Docker build context:
-#   requirements.txt, requirements.lock, alembic.ini, alembic/, app/, docker/entrypoint.sh
+# Shared by both images, which use the repository root as the build context:
+#   api   (Dockerfile):              requirements.txt, requirements.lock, alembic.ini, alembic/,
+#                                    app/, docker/entrypoint.sh
+#   nginx (docker/nginx/Dockerfile): frontend/ sources, docker/nginx/
 
 # VCS / CI / editors
 .git
@@ -31,13 +33,25 @@ htmlcov
 backups
 *.sql.gz
 
-# Not needed inside the image
+# Frontend: the nginx image runs `npm ci` and `npm run build` itself, so local dependencies,
+# build output, caches and local env overrides must not leak into the build.
+frontend/node_modules
+frontend/dist
+frontend/dist-ssr
+frontend/coverage
+frontend/.vite
+frontend/**/*.tsbuildinfo
+frontend/**/*.local
+frontend/.env
+frontend/.env.*
+frontend/*.log
+
+# Not needed inside the images
 tests
 docker-compose*.yml
-docker/nginx
 scripts
 README.md
 requirements-dev.txt
 pyproject.toml
-Thumbs.db
-.DS_Store
+**/Thumbs.db
+**/.DS_Store

@@ -1,0 +1,6 @@
+.mark {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--color-highlight-soft);
+  color: inherit;
+}

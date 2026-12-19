@@ -1,9 +1,14 @@
 # ShopFlow
 
-**ShopFlow** — REST-бэкенд интернет-магазина на FastAPI и PostgreSQL: каталог товаров с поиском и
-фильтрами, корзина, оформление заказов с атомарным списанием остатков, JWT-авторизация и
-администрирование. Проект полностью готов к запуску в Docker одной командой (PostgreSQL + API +
-nginx), содержит миграции Alembic, начальные данные, тесты и CI.
+> **Учебный pet-проект для портфолио, а не настоящий магазин.** Товары вымышленные, заказы не
+> выполняются и никуда не доставляются, оплата не принимается — платёжные данные проект не
+> запрашивает и не хранит. На каждой странице витрины это напоминает баннер «Демо-проект».
+
+**ShopFlow** — демо интернет-магазина электроники: REST API на FastAPI и PostgreSQL и витрина
+(SPA) на React + TypeScript. Каталог товаров с поиском и фильтрами, корзина, оформление
+демо-заказов с атомарным списанием остатков, JWT-авторизация, личный кабинет и админ-панель.
+Проект запускается в Docker одной командой (PostgreSQL + API + nginx, который раздаёт витрину и
+проксирует API), содержит миграции Alembic, начальные данные, тесты бэкенда и фронтенда и CI.
 
 ---
 
@@ -13,6 +18,7 @@ nginx), содержит миграции Alembic, начальные данны
 - [Технологии](#технологии)
 - [Структура проекта](#структура-проекта)
 - [Быстрый старт в Docker (Windows)](#быстрый-старт-в-docker-windows)
+- [Витрина (frontend)](#витрина-frontend)
 - [Локальная разработка без Docker](#локальная-разработка-без-docker)
 - [API](#api)
 - [Примеры запросов](#примеры-запросов)
@@ -41,10 +47,16 @@ nginx), содержит миграции Alembic, начальные данны
   отменяются автоматически, чтобы товар не «зависал» в резерве.
 - **Администрирование** — управление пользователями (блокировка, выдача прав), категориями,
   товарами и статусами заказов по строгой схеме переходов.
+- **Витрина** — одностраничное приложение на React: главная, каталог с фильтрами в URL, карточка
+  товара, гостевая корзина (переносится в серверную после входа), оформление демо-заказа, личный
+  кабинет с историей заказов и админ-панель. Интерфейс на русском, светлая и тёмная темы,
+  адаптивная вёрстка (см. [Витрина (frontend)](#витрина-frontend)).
 - **Эксплуатация** — миграции Alembic, идемпотентное создание первого администратора и
-  демо-каталога, healthcheck с проверкой БД, multi-stage Docker-образ от непривилегированного
-  пользователя, nginx как reverse proxy (лимит запросов к авторизации, защита от подмены IP
-  клиента), точные версии зависимостей в `requirements.lock`, тесты на pytest и CI на GitHub Actions.
+  демо-каталога, healthcheck с проверкой БД, multi-stage Docker-образы от непривилегированного
+  пользователя (API) и со сборкой витрины (nginx), nginx раздаёт витрину и проксирует API (лимит
+  запросов к авторизации, защита от подмены IP клиента, заголовки безопасности и CSP), точные
+  версии зависимостей в `requirements.lock` и `package-lock.json`, тесты на pytest и Vitest, CI на
+  GitHub Actions.
 
 ## Технологии
 
@@ -57,9 +69,10 @@ nginx), содержит миграции Alembic, начальные данны
 | Валидация/настройки| Pydantic 2, pydantic-settings                               |
 | Безопасность       | PyJWT (HS256), bcrypt                                       |
 | Драйвер БД         | psycopg 3                                                   |
-| Инфраструктура     | Docker, Docker Compose, nginx (ветка stable, `nginx:stable-alpine`) |
-| Зависимости        | `requirements.txt` (диапазоны) + `requirements.lock` (точные версии для Docker и CI) |
-| Качество кода      | pytest, httpx (TestClient), ruff, GitHub Actions            |
+| Фронтенд           | React 19, TypeScript (strict), Vite, react-router 7, TanStack Query 5, CSS Modules + дизайн-токены |
+| Инфраструктура     | Docker, Docker Compose, nginx (ветка stable, `nginx:stable-alpine`) со встроенной сборкой витрины, Node.js 24 для сборки |
+| Зависимости        | `requirements.txt` (диапазоны) + `requirements.lock` (точные версии для Docker и CI); `frontend/package-lock.json` |
+| Качество кода      | pytest, httpx (TestClient), ruff; ESLint, Vitest + Testing Library; GitHub Actions |
 
 ## Структура проекта
 
@@ -91,16 +104,43 @@ shopflow/
 ├── docker/
 │   ├── entrypoint.sh            # миграции → начальные данные → запуск uvicorn
 │   └── nginx/
-│       └── nginx.conf           # reverse proxy перед API
+│       ├── Dockerfile           # образ nginx: сборка витрины (node:24-alpine) + nginx:stable-alpine
+│       ├── nginx.conf           # витрина (SPA), прокси /api/ и /docs к API, лимиты, кэширование
+│       └── snippets/
+│           ├── security-headers.conf   # заголовки безопасности (и HSTS для HTTPS)
+│           └── spa-headers.conf        # они же + Content-Security-Policy для витрины
+├── frontend/                    # витрина: React + TypeScript + Vite (см. «Витрина (frontend)»)
+│   ├── src/
+│   │   ├── api/                 # HTTP-клиент и типы схем API
+│   │   ├── app/                 # провайдеры приложения (react-query, авторизация, корзина)
+│   │   ├── auth/                # токен, текущий пользователь, защита маршрутов
+│   │   ├── cart/                # корзина: гостевая (localStorage) и серверная
+│   │   ├── layout/              # шапка, подвал, баннер «Демо-проект», раскладка админки
+│   │   ├── lib/                 # форматирование цен и дат, URL каталога, демо-тексты (demo.ts)
+│   │   ├── pages/               # страницы: storefront/, account/, admin/
+│   │   ├── styles/              # дизайн-токены и глобальные стили
+│   │   ├── test/                # утилиты тестов (renderWithProviders, fetchMock, фикстуры)
+│   │   ├── ui/                  # компоненты дизайн-системы
+│   │   ├── main.tsx
+│   │   └── routes.tsx           # маршруты (страницы загружаются лениво)
+│   ├── public/                  # статические файлы (favicon.svg)
+│   ├── CONVENTIONS.md           # соглашения для разработки страниц
+│   ├── index.html
+│   ├── package.json             # скрипты dev, lint, typecheck, test, build
+│   ├── package-lock.json        # точные версии npm-пакетов
+│   ├── eslint.config.js
+│   ├── tsconfig*.json
+│   └── vite.config.ts           # dev-прокси /api и /docs, настройки Vitest
 ├── scripts/
 │   └── lock_requirements.py     # пересборка requirements.lock
 ├── tests/                       # тесты pytest (SQLite in-memory, Docker не нужен)
-├── .github/workflows/ci.yml     # CI: ruff, миграции и pytest (SQLite + PostgreSQL), образ и smoke-тест
+├── .github/workflows/ci.yml     # CI: ruff, миграции и pytest (SQLite + PostgreSQL), фронтенд
+│                                #   (lint, typecheck, Vitest, build), образы и smoke-тест стека
 ├── .env.example                 # пример настроек — скопируйте в .env
 ├── alembic.ini
-├── docker-compose.yml           # production-стек: db + api + nginx
+├── docker-compose.yml           # production-стек: db + api + nginx (витрина + прокси API)
 ├── docker-compose.dev.yml       # override для отладки: порты БД и API на 127.0.0.1
-├── Dockerfile
+├── Dockerfile                   # образ API
 ├── pyproject.toml               # настройки pytest и ruff
 ├── requirements.txt             # зависимости приложения (диапазоны версий, правятся руками)
 ├── requirements-dev.txt         # + зависимости для тестов и линтера
@@ -151,17 +191,22 @@ shopflow/
 
    ```powershell
    docker compose up -d --build
-   docker compose ps          # db и api должны быть в состоянии healthy
+   docker compose ps          # db и api должны быть в состоянии healthy, nginx — Up
    ```
 
-   При старте контейнер `api` сам дождётся PostgreSQL, применит миграции, создаст администратора и
-   (при `SEED_DEMO_DATA=true`) демо-каталог из 4 категорий и 12 товаров.
+   Первая сборка занимает несколько минут: кроме образа API собирается образ nginx, внутри
+   которого выполняются `npm ci` и сборка витрины. При старте контейнер `api` сам дождётся
+   PostgreSQL, применит миграции, создаст администратора и (при `SEED_DEMO_DATA=true`) демо-каталог
+   из 4 категорий и 12 товаров.
 
-5. Откройте документацию API: **<http://localhost/docs>** (Swagger UI) или
-   <http://localhost/redoc>. Проверка работоспособности: <http://localhost/api/v1/health>.
+5. Откройте витрину: **<http://localhost>**. Документация API по-прежнему доступна по адресам
+   **<http://localhost/docs>** (Swagger UI) и <http://localhost/redoc>, проверка
+   работоспособности — <http://localhost/api/v1/health>.
 
 **Вход администратора.** Логин и пароль — значения `FIRST_ADMIN_EMAIL` и `FIRST_ADMIN_PASSWORD`
-из `.env`. В Swagger UI нажмите **Authorize** и введите email в поле `username`.
+из `.env`. На витрине войдите на странице **Вход** (<http://localhost/login>) — для
+администратора в меню появится админ-панель (<http://localhost/admin>). В Swagger UI нажмите
+**Authorize** и введите email в поле `username`.
 
 Как работает создание первого администратора (при каждом старте контейнера `api`):
 
@@ -181,12 +226,114 @@ shopflow/
 docker compose logs -f api     # логи API
 docker compose up -d           # применить изменения .env (пересоздаёт изменившиеся контейнеры)
 docker compose restart api     # перезапуск API (настройки из .env при этом НЕ перечитываются)
+docker compose up -d --build nginx   # пересобрать витрину после изменений в frontend/
+docker compose restart nginx   # применить правки docker/nginx/nginx.conf и snippets/ (без пересборки)
 docker compose stop            # остановить, данные сохраняются
 docker compose down            # удалить контейнеры, данные в томе pgdata сохраняются
 docker compose down -v         # удалить контейнеры И базу данных (необратимо!)
 ```
 
-Если порт 80 занят, укажите в `.env`, например, `HTTP_PORT=8080` и откройте <http://localhost:8080/docs>.
+Если порт 80 занят, укажите в `.env`, например, `HTTP_PORT=8080` и откройте <http://localhost:8080>
+(витрина) и <http://localhost:8080/docs> (документация API).
+
+## Витрина (frontend)
+
+Витрина — одностраничное приложение (SPA) в папке `frontend/`: React 19 + TypeScript (strict),
+Vite, react-router 7, TanStack Query 5, CSS Modules с дизайн-токенами (светлая и тёмная темы),
+тесты на Vitest + Testing Library. Интерфейс на русском. Приложение работает с тем же API, что
+описан ниже, и открывается с того же адреса, что и API (`/api/v1/...`), поэтому CORS ему не нужен.
+
+Это демо: баннер «Демо-проект» есть на каждой странице (и в админке, и на телефоне), перед
+оформлением заказа показывается предупреждение, что заказ демонстрационный, а страница созданного
+заказа напоминает, что он не будет выполнен. Витрина не обещает доставку, гарантию или поддержку
+и никогда не спрашивает данные банковской карты. Соглашения для разработки страниц —
+в [frontend/CONVENTIONS.md](frontend/CONVENTIONS.md).
+
+**Страницы**
+
+| Адрес | Страница |
+|-------|----------|
+| `/` | Главная: категории, новинки, блок «О проекте» |
+| `/catalog` | Каталог: поиск, категория, цена, наличие, сортировка и страницы — всё хранится в URL (`/catalog?q=…&category=…&min_price=…&in_stock=1&sort=price_asc&page=2`) |
+| `/product/<slug>` | Карточка товара |
+| `/cart` | Корзина: у гостя хранится в браузере, после входа переносится в серверную |
+| `/login`, `/register` | Вход и регистрация |
+| `/checkout` | Оформление демо-заказа (нужен вход) |
+| `/account` | Профиль: имя, смена пароля |
+| `/account/orders`, `/account/orders/<id>` | Мои заказы (фильтр по статусу) и страница заказа с историей статусов и отменой |
+| `/admin` | Админ-панель (только администратор): сводка по заказам |
+| `/admin/products`, `/admin/products/new`, `/admin/products/<id>` | Товары: список с поиском и фильтрами, создание и редактирование |
+| `/admin/categories` | Категории |
+| `/admin/orders` | Заказы: фильтры и смена статуса по схеме переходов |
+| `/admin/users` | Пользователи: блокировка и права администратора |
+| любой другой адрес | Страница «не найдено» |
+
+### Разработка витрины
+
+Нужен Node.js 22.12 или новее (Docker-образ и CI используют Node.js 24) и запущенный стек Docker
+— dev-сервер Vite проксирует запросы `/api` и `/docs` на nginx стека:
+
+```powershell
+docker compose up -d            # стек должен работать (из корня проекта)
+cd frontend
+npm install                     # один раз и после изменения package.json
+npm run dev                     # http://localhost:5173, изменения применяются сразу
+```
+
+Куда проксировать `/api` и `/docs`, задаёт переменная окружения `VITE_PROXY_TARGET` (по умолчанию
+`http://localhost` — nginx стека). Если nginx опубликован на другом порту (`HTTP_PORT=8080`) или
+нужен API напрямую из `docker-compose.dev.yml`, задайте её в `frontend/.env` (скопируйте
+`frontend/.env.example`) или в окружении перед запуском (окружение важнее файла):
+
+```powershell
+$env:VITE_PROXY_TARGET = "http://localhost:8080"; npm run dev      # PowerShell
+VITE_PROXY_TARGET=http://127.0.0.1:8000 npm run dev                # Git Bash, Linux, macOS
+```
+
+Проверки (те же выполняет CI в задаче «Frontend»):
+
+```powershell
+npm run lint         # ESLint (ожидается ноль предупреждений)
+npm run typecheck    # tsc -b
+npm test             # Vitest (jsdom), запросы к API подменяются в тестах
+npm run build        # проверка типов + production-сборка в frontend/dist
+npm run preview      # посмотреть собранную версию (http://localhost:4173, с тем же прокси)
+```
+
+**Валюта цен — `VITE_CURRENCY`** (код ISO 4217, по умолчанию `RUB`): цены форматируются через
+`Intl.NumberFormat`, а значение подставляется в код **при сборке**. Локально задайте его в
+`frontend/.env.local` (`VITE_CURRENCY=RUB`; пример — `frontend/.env.example`). Для Docker
+добавьте `VITE_CURRENCY=…` в корневой `.env` — Docker Compose передаст его аргументом сборки
+образа nginx — и пересоберите образ: `docker compose up -d --build nginx`.
+
+### Как витрина развёрнута
+
+Отдельного сервиса для витрины нет: она **собирается внутрь образа nginx**
+(`docker/nginx/Dockerfile`). Первая стадия на `node:24-alpine` выполняет `npm ci` (точные версии
+из `package-lock.json`) и `npm run build`, вторая — `nginx:stable-alpine` с готовыми файлами в
+`/usr/share/nginx/html` и конфигурацией из `docker/nginx/`. Маршрутизация в
+`docker/nginx/nginx.conf`:
+
+- `/api/...` → API (для `/api/v1/auth/` — лимит запросов); `/docs`, `/redoc` → API (Swagger UI и
+  ReDoc загружают схему с `/api/v1/openapi.json`);
+- `/assets/...` — файлы сборки с хешем в имени, кэшируются браузером на год (`immutable`);
+  несуществующий файл — `404`;
+- всё остальное — файл из сборки или `index.html` (маршрутизацию выполняет само приложение);
+  `index.html` отдаётся с `Cache-Control: no-cache`, поэтому новая версия видна сразу после
+  деплоя.
+
+Ответы витрины содержат заголовок `Content-Security-Policy` (только свои скрипты и стили, без
+`unsafe-inline`, запросы — только к своему origin; файл `docker/nginx/snippets/spa-headers.conf`).
+На `/docs` и `/redoc` его нет: Swagger UI и ReDoc загружаются с CDN. Остальные заголовки
+безопасности (`docker/nginx/snippets/security-headers.conf`) есть у всех ответов.
+
+Что делать после изменений:
+
+| Что изменилось | Команда |
+|----------------|---------|
+| код витрины (`frontend/`) | `docker compose up -d --build nginx` |
+| `docker/nginx/nginx.conf` или `snippets/` | `docker compose restart nginx` — файлы подключены в контейнер только для чтения, пересборка не нужна (при следующей сборке они попадут и в образ) |
+| `VITE_CURRENCY` в `.env` | `docker compose up -d --build nginx` |
 
 ## Локальная разработка без Docker
 
@@ -589,7 +736,7 @@ batch-режим (`render_as_batch`), поэтому миграции можно
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60`         | Время жизни токена, минут |
 | `BCRYPT_ROUNDS`               | `12`         | Стоимость bcrypt-хеширования паролей (4–31). Тесты используют `4` для скорости; в production не уменьшайте |
 | `DATABASE_URL`                | `postgresql+psycopg://shopflow:shopflow@localhost:5432/shopflow` | Подключение к БД. В Docker Compose собирается автоматически из `POSTGRES_*` |
-| `CORS_ORIGINS`                | пусто        | Разрешённые origins через запятую; пусто — CORS выключен |
+| `CORS_ORIGINS`                | пусто        | Разрешённые origins через запятую; пусто — CORS выключен. Встроенной витрине CORS не нужен (она на том же origin, что и API); нужен только для фронтенда на другом домене или порту |
 | `FIRST_ADMIN_EMAIL`           | —            | Email первого администратора. Используется, только пока в базе нет ни одного администратора (см. «Вход администратора») |
 | `FIRST_ADMIN_PASSWORD`        | —            | Пароль первого администратора (от 8 символов, не длиннее 72 байт). Пароль из `.env.example` отклоняется везде, кроме `ENVIRONMENT=test`. Пароль уже существующего пользователя не меняет |
 | `SEED_DEMO_DATA`              | `false`      | `true` — создать демо-каталог, если товаров ещё нет (в `.env.example` — `true`) |
@@ -606,7 +753,8 @@ batch-режим (`render_as_batch`), поэтому миграции можно
 | `POSTGRES_USER`               | `shopflow`   | Пользователь PostgreSQL (контейнер `db`) |
 | `POSTGRES_PASSWORD`           | —, обязателен| Пароль PostgreSQL, только `A-Z a-z 0-9 - _`. В `production` пароль из `.env.example` отклоняется |
 | `POSTGRES_DB`                 | `shopflow`   | Имя базы данных |
-| `HTTP_PORT`                   | `80`         | Порт хоста для nginx. Можно `127.0.0.1:8080`, чтобы слушать только локально |
+| `HTTP_PORT`                   | `80`         | Порт хоста для nginx (витрина и API). Можно `127.0.0.1:8080`, чтобы слушать только локально |
+| `VITE_CURRENCY`               | `RUB`        | Валюта цен на витрине (ISO 4217). Аргумент сборки образа nginx: подставляется при сборке, после изменения — `docker compose up -d --build nginx` |
 | `WEB_CONCURRENCY`             | `2`          | Число воркеров uvicorn |
 | `FORWARDED_ALLOW_IPS`         | `172.30.57.0/24` | От каких адресов uvicorn принимает `X-Forwarded-For`/`X-Forwarded-Proto`: по умолчанию сеть стека, то есть встроенный nginx. Меняйте вместе с подсетью в `docker-compose.yml` и `nginx.conf`; никогда не ставьте `*` |
 | `DB_MIGRATION_ATTEMPTS`, `DB_MIGRATION_RETRY_DELAY` | `10`, `3` | Сколько раз и с каким интервалом (сек) контейнер `api` пытается применить миграции, пока PostgreSQL запускается |
@@ -652,9 +800,10 @@ nano .env
 ```
 
 В `.env` для продакшена: `ENVIRONMENT=production`, свой `SECRET_KEY`, `POSTGRES_PASSWORD`,
-`FIRST_ADMIN_EMAIL`/`FIRST_ADMIN_PASSWORD`, `SEED_DEMO_DATA=false` (если демо-товары не нужны),
-`CORS_ORIGINS` — домен вашего фронтенда. Пароли и ключи с символом `$` — только в одинарных
-кавычках (`FIRST_ADMIN_PASSWORD='...'`). Проверка: `docker compose config | grep PASSWORD`
+`FIRST_ADMIN_EMAIL`/`FIRST_ADMIN_PASSWORD`, `SEED_DEMO_DATA=false` (если демо-товары не нужны).
+`CORS_ORIGINS` оставьте пустым: витрина отдаётся тем же nginx, что и API; он нужен, только если
+вы подключаете отдельный фронтенд на другом домене. Пароли и ключи с символом `$` — только в
+одинарных кавычках (`FIRST_ADMIN_PASSWORD='...'`). Проверка: `docker compose config | grep PASSWORD`
 (буквальный `$` в этом выводе показывается как `$$`).
 
 ### 3. Запуск
@@ -663,7 +812,12 @@ nano .env
 docker compose up -d --build
 docker compose ps
 curl -s http://localhost/api/v1/health      # {"status":"ok","database":"ok"}
+curl -s http://localhost/ | grep 'id="root"'   # витрина (index.html приложения)
 ```
+
+Сборка образа nginx включает `npm ci` и сборку витрины (TypeScript + Vite) и требует заметно
+больше памяти, чем работа самого стека. Если на сервере с 1 ГБ RAM сборка падает из-за нехватки
+памяти, включите swap.
 
 Контейнеры перезапускаются автоматически (`restart: unless-stopped`), в том числе после
 перезагрузки сервера. Логи ограничены по размеру (3 файла по 10 МБ на сервис).
@@ -732,7 +886,8 @@ Windows/macOS (и на Linux для IPv6-подключений) **все** вн
 один адрес шлюза — для разработки это не важно.)
 
 После включения HTTPS раскомментируйте заголовок `Strict-Transport-Security` в
-`docker/nginx/nginx.conf` и выполните `docker compose restart nginx`.
+`docker/nginx/snippets/security-headers.conf` (он подключается и для API, и для витрины) и
+выполните `docker compose restart nginx`.
 
 ### 5. Резервные копии
 
@@ -767,18 +922,22 @@ docker compose start api
 cd /opt/shopflow
 docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > backups/before_update.dump
 git pull
-docker compose pull db nginx      # свежие сборки postgres:17-alpine и nginx:stable-alpine
-docker compose build --pull api   # API на свежем python:3.12-slim; версии пакетов — из requirements.lock
-docker compose up -d              # новые миграции применятся автоматически при старте api
+docker compose pull db                  # свежая сборка postgres:17-alpine
+docker compose build --pull api nginx   # API на свежем python:3.12-slim, витрина и nginx на свежих
+                                        # node:24-alpine и nginx:stable-alpine; версии пакетов —
+                                        # из requirements.lock и frontend/package-lock.json
+docker compose up -d                    # новые миграции применятся автоматически при старте api
 docker image prune -f             # удалить старые образы
 docker compose logs -f api
 ```
 
-Образы `postgres:17-alpine`, `nginx:stable-alpine` и `python:3.12-slim` регулярно пересобираются
-с исправлениями безопасности. Чтобы их получить, команды `docker compose pull db nginx`,
-`docker compose build --pull api` и `docker compose up -d` стоит выполнять раз в несколько недель
-и без новых коммитов. Версии Python-пакетов при этом не меняются — они зафиксированы в
-`requirements.lock` (как их обновить — в разделе [Зависимости](#зависимости-и-requirementslock)).
+Образы `postgres:17-alpine`, `nginx:stable-alpine`, `node:24-alpine` и `python:3.12-slim`
+регулярно пересобираются с исправлениями безопасности. Чтобы их получить, команды
+`docker compose pull db`, `docker compose build --pull api nginx` и `docker compose up -d` стоит
+выполнять раз в несколько недель и без новых коммитов. Версии пакетов при этом не меняются — они
+зафиксированы в `requirements.lock` (как их обновить — в разделе
+[Зависимости](#зависимости-и-requirementslock)) и `frontend/package-lock.json` (`npm install` /
+`npm update` в `frontend/`, затем проверки и коммит lock-файла).
 
 > Обновление до версии с миграцией `0002` делает недействительными все выданные ранее токены:
 > пользователям нужно войти заново.
@@ -829,8 +988,22 @@ Docker Desktop не запущен. Запустите его и дождите�
 сохранять `*.sh` с LF. Если редактировали файл вручную — сохраните его с окончаниями строк LF и
 пересоберите образ: `docker compose build --no-cache api`.
 
-**nginx отвечает `502 Bad Gateway`.** API ещё стартует или упал: `docker compose ps`,
+**nginx отвечает `502 Bad Gateway`** (на `/api/...` и `/docs`; витрина при этом открывается, но
+пишет, что не удалось загрузить данные). API ещё стартует или упал: `docker compose ps`,
 `docker compose logs api`.
+
+**Витрина не обновилась после изменений в `frontend/`.** Код витрины встроен в образ nginx —
+пересоберите его: `docker compose up -d --build nginx`. `index.html` браузер перепроверяет при
+каждом заходе, поэтому достаточно обычного обновления страницы.
+
+**Сборка образа nginx падает на `npm ci` или `npm run build`.** Повторите шаги локально, чтобы
+увидеть ошибку целиком: `cd frontend; npm ci; npm run build`. `npm ci` требует, чтобы
+`package-lock.json` соответствовал `package.json`: после правки зависимостей выполните
+`npm install` и закоммитьте обновлённый `package-lock.json`.
+
+**`npm run dev`: запросы к `/api` падают с `ECONNREFUSED` или `502`.** Стек Docker не запущен
+или nginx опубликован не на порту 80. Запустите `docker compose up -d` либо укажите адрес в
+переменной окружения `VITE_PROXY_TARGET` (см. [Разработка витрины](#разработка-витрины)).
 
 **Ошибка `FIRST_ADMIN_PASSWORD must be ...` или `FIRST_ADMIN_EMAIL is not a valid email`.**
 Пароль администратора должен быть от 8 символов и не длиннее 72 байт, email — корректным (домены
