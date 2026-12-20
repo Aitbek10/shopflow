@@ -11,6 +11,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.routes import auth, cart, categories, health, orders, products, users
 from app.core.config import settings
+from app.core.frontend import SecurityHeadersMiddleware, mount_frontend
 from app.db.session import SessionLocal
 from app.services.orders import run_expiry_once
 
@@ -105,6 +106,9 @@ def create_app() -> FastAPI:
             allow_headers=["*"],
         )
     app.add_middleware(JSONCharsetMiddleware)
+    if settings.FRONTEND_DIST_DIR:
+        # No nginx in front (single-service hosting): add the headers nginx would add.
+        app.add_middleware(SecurityHeadersMiddleware)
     app.add_exception_handler(DataError, data_error_handler)
 
     prefix = settings.API_V1_PREFIX
@@ -116,9 +120,14 @@ def create_app() -> FastAPI:
     app.include_router(cart.router, prefix=prefix)
     app.include_router(orders.router, prefix=prefix)
 
-    @app.get("/", include_in_schema=False)
-    def root() -> dict[str, str]:
-        return {"name": settings.PROJECT_NAME, "version": settings.VERSION, "docs": "/docs"}
+    if settings.FRONTEND_DIST_DIR:
+        # Last: the storefront's catch-all route must not shadow any API route.
+        mount_frontend(app, settings.FRONTEND_DIST_DIR)
+    else:
+
+        @app.get("/", include_in_schema=False)
+        def root() -> dict[str, str]:
+            return {"name": settings.PROJECT_NAME, "version": settings.VERSION, "docs": "/docs"}
 
     return app
 

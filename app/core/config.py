@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     # Comma-separated list, e.g. "http://localhost:3000,https://shop.example.com"
     CORS_ORIGINS: str = ""
 
+    # Directory with the built storefront (frontend/dist). When set, the API process serves it
+    # itself (single-service hosting such as Render, see Dockerfile.render). Leave empty behind
+    # the Docker Compose nginx, which serves the storefront on its own.
+    FRONTEND_DIST_DIR: str | None = None
+
     FIRST_ADMIN_EMAIL: str | None = None
     FIRST_ADMIN_PASSWORD: str | None = None
     SEED_DEMO_DATA: bool = False
@@ -67,6 +72,23 @@ class Settings(BaseSettings):
     # How often each API worker looks for expired orders in the background (0 = only lazily,
     # at checkout).
     ORDER_EXPIRY_INTERVAL_SECONDS: int = Field(default=60, ge=0)
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def _use_psycopg_driver(cls, value: object) -> object:
+        # Hosting providers (Neon, Render, Heroku, ...) hand out "postgres://..." or
+        # "postgresql://..." URLs; SQLAlchemy would pick psycopg2 (or fail) for those.
+        if isinstance(value, str):
+            value = value.strip()
+            for scheme in ("postgres://", "postgresql://"):
+                if value.startswith(scheme):
+                    return "postgresql+psycopg://" + value[len(scheme) :]
+        return value
+
+    @field_validator("FRONTEND_DIST_DIR", mode="before")
+    @classmethod
+    def _empty_dist_dir_is_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("ENVIRONMENT", mode="before")
     @classmethod

@@ -1,0 +1,39 @@
+# Render Blueprint: ShopFlow online as one free web service (storefront + API in one container).
+#
+#   Render dashboard -> New -> Blueprint -> pick this repository.
+#
+# The database is NOT created here: Render's free PostgreSQL expires after 30 days. Use a free
+# PostgreSQL from another provider (e.g. Neon) and paste its connection string into DATABASE_URL
+# when Render asks for it ("postgresql://...?sslmode=require" works as is).
+#
+# Free web services go to sleep after ~15 minutes without visitors; the first request after that
+# takes up to a minute while the service wakes up.
+services:
+  - type: web
+    name: shopflow
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false # asked for when the Blueprint is created: the PostgreSQL connection string
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FIRST_ADMIN_EMAIL
+        value: admin@example.com
+      - key: FIRST_ADMIN_PASSWORD
+        generateValue: true # read it in the dashboard: service -> Environment
+      - key: SEED_DEMO_DATA
+        value: "true"
+      # One small instance: one worker. Expired unpaid orders are cancelled lazily (at checkout)
+      # instead of by a background loop, so an idle database can scale to zero.
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: ORDER_EXPIRY_INTERVAL_SECONDS
+        value: "0"

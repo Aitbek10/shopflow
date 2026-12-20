@@ -24,6 +24,7 @@
 - [Примеры запросов](#примеры-запросов)
 - [Миграции базы данных](#миграции-базы-данных)
 - [Переменные окружения](#переменные-окружения)
+- [Бесплатный деплой: Render + Neon](#бесплатный-деплой-render--neon)
 - [Деплой на Linux VPS](#деплой-на-linux-vps)
 - [Решение проблем](#решение-проблем)
 
@@ -85,6 +86,7 @@ shopflow/
 │   │   └── routes/              # роутеры: health, auth, users, categories, products, cart, orders
 │   ├── core/
 │   │   ├── config.py            # настройки приложения (переменные окружения / .env)
+│   │   ├── frontend.py          # раздача витрины самим API (режим «один сервис», Render)
 │   │   └── security.py          # хеширование паролей (bcrypt), выпуск и проверка JWT
 │   ├── db/
 │   │   ├── base.py              # Declarative Base с соглашением об именах ограничений
@@ -141,6 +143,8 @@ shopflow/
 ├── docker-compose.yml           # production-стек: db + api + nginx (витрина + прокси API)
 ├── docker-compose.dev.yml       # override для отладки: порты БД и API на 127.0.0.1
 ├── Dockerfile                   # образ API
+├── Dockerfile.render            # витрина + API в одном образе (бесплатный деплой на Render)
+├── render.yaml                  # настройки сервиса Render (Blueprint)
 ├── pyproject.toml               # настройки pytest и ruff
 ├── requirements.txt             # зависимости приложения (диапазоны версий, правятся руками)
 ├── requirements-dev.txt         # + зависимости для тестов и линтера
@@ -735,7 +739,8 @@ batch-режим (`render_as_batch`), поэтому миграции можно
 | `JWT_ALGORITHM`               | `HS256`      | Алгоритм подписи JWT |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60`         | Время жизни токена, минут |
 | `BCRYPT_ROUNDS`               | `12`         | Стоимость bcrypt-хеширования паролей (4–31). Тесты используют `4` для скорости; в production не уменьшайте |
-| `DATABASE_URL`                | `postgresql+psycopg://shopflow:shopflow@localhost:5432/shopflow` | Подключение к БД. В Docker Compose собирается автоматически из `POSTGRES_*` |
+| `DATABASE_URL`                | `postgresql+psycopg://shopflow:shopflow@localhost:5432/shopflow` | Подключение к БД. В Docker Compose собирается автоматически из `POSTGRES_*`. Строки вида `postgres://…` и `postgresql://…` от хостингов (Neon, Render) принимаются как есть |
+| `FRONTEND_DIST_DIR`           | пусто        | Папка со сборкой витрины. Если задана, API сам раздаёт витрину (режим «один сервис», [`Dockerfile.render`](Dockerfile.render)). В Docker Compose не нужна: витрину раздаёт nginx |
 | `CORS_ORIGINS`                | пусто        | Разрешённые origins через запятую; пусто — CORS выключен. Встроенной витрине CORS не нужен (она на том же origin, что и API); нужен только для фронтенда на другом домене или порту |
 | `FIRST_ADMIN_EMAIL`           | —            | Email первого администратора. Используется, только пока в базе нет ни одного администратора (см. «Вход администратора») |
 | `FIRST_ADMIN_PASSWORD`        | —            | Пароль первого администратора (от 8 символов, не длиннее 72 байт). Пароль из `.env.example` отклоняется везде, кроме `ENVIRONMENT=test`. Пароль уже существующего пользователя не меняет |
@@ -759,6 +764,38 @@ batch-режим (`render_as_batch`), поэтому миграции можно
 | `FORWARDED_ALLOW_IPS`         | `172.30.57.0/24` | От каких адресов uvicorn принимает `X-Forwarded-For`/`X-Forwarded-Proto`: по умолчанию сеть стека, то есть встроенный nginx. Меняйте вместе с подсетью в `docker-compose.yml` и `nginx.conf`; никогда не ставьте `*` |
 | `DB_MIGRATION_ATTEMPTS`, `DB_MIGRATION_RETRY_DELAY` | `10`, `3` | Сколько раз и с каким интервалом (сек) контейнер `api` пытается применить миграции, пока PostgreSQL запускается |
 | `DEV_DB_PORT`, `DEV_API_PORT` | `5432`, `8000` | Порты на `127.0.0.1` для `docker-compose.dev.yml` |
+
+## Бесплатный деплой: Render + Neon
+
+Чтобы показать проект в портфолио по ссылке, его можно бесплатно выложить так:
+
+- **[Render](https://render.com)** запускает один веб-сервис из [`Dockerfile.render`](Dockerfile.render):
+  витрина и API в одном контейнере, без nginx (API сам раздаёт витрину и добавляет те же
+  заголовки безопасности, что nginx). Настройки сервиса описаны в [`render.yaml`](render.yaml).
+- **[Neon](https://neon.com)** даёт бесплатный PostgreSQL. Бесплатная база Render удаляется через
+  30 дней, поэтому она не используется.
+
+Шаги:
+
+1. **Neon:** зарегистрируйтесь, создайте проект (регион — Frankfurt, `AWS eu-central-1`), нажмите
+   **Connect** и скопируйте строку подключения `postgresql://…?sslmode=require`.
+2. **Render:** войдите через GitHub, **New → Blueprint**, выберите репозиторий `shopflow`.
+   Render прочитает `render.yaml` и попросит значение `DATABASE_URL` — вставьте строку из Neon.
+   Нажмите **Deploy Blueprint**. Первая сборка занимает 5–10 минут.
+3. Сайт откроется по адресу вида `https://shopflow-xxxx.onrender.com`. Миграции, администратор и
+   демо-каталог создаются автоматически при запуске.
+
+Пароль администратора (`admin@example.com`) Render генерирует сам: **сервис → Environment →
+`FIRST_ADMIN_PASSWORD`**. Каждый `git push` в `main` пересобирает сайт автоматически.
+
+Ограничения бесплатных тарифов:
+
+- сервис «засыпает» через ~15 минут без посетителей; первый запрос после этого ждёт до минуты;
+- в Render нет nginx, поэтому нет и его ограничения частоты запросов к `/api/v1/auth/`. Защита
+  от подбора пароля работает, но адрес клиента за прокси Render не доверяется (заголовок
+  `X-Forwarded-For` можно подделать), поэтому счётчик неудачных входов фактически общий на email;
+- просроченные неоплаченные заказы отменяются при оформлении новых заказов, а не фоновой задачей
+  (`ORDER_EXPIRY_INTERVAL_SECONDS=0`), чтобы база Neon могла засыпать и не тратить лимит.
 
 ## Деплой на Linux VPS
 

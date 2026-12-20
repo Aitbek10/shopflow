@@ -1,0 +1,71 @@
+# =====================================================================
+# ShopFlow as ONE web service: the storefront (React build) and the API in a single image.
+# For hosts that run one container per service and have no nginx in front, such as Render
+# (see render.yaml). The local Docker Compose stack does not use this file: there nginx serves
+# the storefront (docker/nginx/Dockerfile) and the API image comes from ./Dockerfile.
+#
+# Keep the Python stages in step with ./Dockerfile.
+# =====================================================================
+
+# ---- Stage 1: build the storefront ----
+FROM node:24-alpine AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+ARG VITE_CURRENCY=RUB
+ENV VITE_CURRENCY=${VITE_CURRENCY}
+RUN npm run build
+
+
+# ---- Stage 2: Python dependencies in a virtualenv ----
+FROM python:3.12-slim AS builder
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:${PATH}"
+COPY requirements.txt requirements.lock /tmp/
+RUN pip install --requirement /tmp/requirements.txt --constraint /tmp/requirements.lock
+
+
+# ---- Stage 3: runtime ----
+FROM python:3.12-slim AS runtime
+
+LABEL org.opencontainers.image.title="ShopFlow (storefront + API)" \
+      org.opencontainers.image.description="ShopFlow demo online store: React storefront served by the FastAPI backend"
+
+# FRONTEND_DIST_DIR makes the API serve the storefront (app/core/frontend.py).
+# FORWARDED_ALLOW_IPS=127.0.0.1: X-Forwarded-* headers are NOT trusted. A platform proxy
+# usually appends to a client-supplied X-Forwarded-For, so trusting it would let any client pick
+# its own IP address (and bypass the per-IP part of the login throttle).
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:${PATH}" \
+    WEB_CONCURRENCY=1 \
+    FORWARDED_ALLOW_IPS=127.0.0.1 \
+    FRONTEND_DIST_DIR=/app/frontend_dist
+
+RUN groupadd --system --gid 10001 shopflow \
+    && useradd --system --uid 10001 --gid shopflow \
+       --home-dir /app --no-create-home --shell /usr/sbin/nologin shopflow
+
+WORKDIR /app
+
+COPY --from=builder /opt/venv /opt/venv
+COPY alembic.ini ./alembic.ini
+COPY alembic ./alembic
+COPY app ./app
+COPY --from=frontend /frontend/dist ./frontend_dist
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
+    && chmod 0755 /usr/local/bin/entrypoint.sh
+
+USER shopflow
+
+# Render passes the port in $PORT (10000 by default).
+EXPOSE 10000
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port \"${PORT:-10000}\" --workers \"${WEB_CONCURRENCY:-1}\" --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]

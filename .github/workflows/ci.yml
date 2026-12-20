@@ -129,6 +129,7 @@ jobs:
         run: |
           docker build --pull -t shopflow-api:ci .
           docker build --pull -f docker/nginx/Dockerfile -t shopflow-nginx:ci .
+          docker build --pull -f Dockerfile.render -t shopflow-render:ci .
 
       # ENVIRONMENT=production (as in .env.example): the placeholders must all be replaced,
       # otherwise the api container refuses to start. token_urlsafe output has no '$' or '/'.
