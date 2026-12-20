@@ -1,21 +1,81 @@
-# ShopFlow
+# ShopFlow — демо интернет-магазина электроники
+
+[![CI](https://github.com/Aitbek10/shopflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Aitbek10/shopflow/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
 > **Учебный pet-проект для портфолио, а не настоящий магазин.** Товары вымышленные, заказы не
 > выполняются и никуда не доставляются, оплата не принимается — платёжные данные проект не
 > запрашивает и не хранит. На каждой странице витрины это напоминает баннер «Демо-проект».
 
-**ShopFlow** — демо интернет-магазина электроники: REST API на FastAPI и PostgreSQL и витрина
-(SPA) на React + TypeScript. Каталог товаров с поиском и фильтрами, фото товаров, избранное,
-отзывы и оценки, корзина с демо-промокодами, оформление демо-заказов с атомарным списанием
-остатков, JWT-авторизация с восстановлением пароля, личный кабинет и админ-панель с графиками
-продаж.
-Проект запускается в Docker одной командой (PostgreSQL + API + nginx, который раздаёт витрину и
-проксирует API), содержит миграции Alembic, начальные данные, тесты бэкенда и фронтенда и CI.
+**🔗 Живое демо: [shopflow-7b5x.onrender.com](https://shopflow-7b5x.onrender.com)** ·
+**📖 API (Swagger): [/docs](https://shopflow-7b5x.onrender.com/docs)**
+
+<sub>Демо работает на бесплатном тарифе: после простоя первый заход может открываться до минуты.
+Попробуйте промокод `DEMO10` в корзине.</sub>
+
+**ShopFlow** — full-stack интернет-магазин: REST API на **FastAPI + PostgreSQL** и витрина (SPA)
+на **React + TypeScript**. Каталог с поиском и фильтрами, отзывы и рейтинги, избранное, корзина с
+промокодами, оформление заказов с атомарным списанием остатков, JWT-авторизация с восстановлением
+пароля, личный кабинет и админ-панель с графиками продаж. Запускается одной командой в Docker
+(PostgreSQL + API + nginx), выложен в интернет на Render + Neon.
+
+![Главная страница ShopFlow](docs/screenshots/home.jpg)
+
+## Скриншоты
+
+| Карточка товара с отзывами | Корзина с промокодом |
+|:---:|:---:|
+| ![Карточка товара: иллюстрация, цена, рейтинг и отзывы](docs/screenshots/product.jpg) | ![Корзина: товары, скидка по промокоду DEMO10 и итог](docs/screenshots/cart-promo.jpg) |
+| **Каталог (тёмная тема)** | **Админ-панель: товары** |
+| ![Каталог товаров в тёмной теме](docs/screenshots/catalog-dark.jpg) | ![Админ-панель: список товаров с фото, ценой и остатком](docs/screenshots/admin-products.jpg) |
+
+**Админ-панель: статистика продаж** (выручка и заказы по дням, статусы, топ-5 товаров)
+
+![Статистика продаж за 30 дней в тёмной теме](docs/screenshots/admin-stats-dark.jpg)
+
+**Мобильная версия**
+
+<p>
+  <img src="docs/screenshots/mobile-catalog.jpg" alt="Каталог на телефоне" width="260">
+  &nbsp;
+  <img src="docs/screenshots/mobile-product-dark.jpg" alt="Карточка товара на телефоне, тёмная тема" width="260">
+</p>
+
+<sub>Данные на скриншотах вымышленные: демо-каталог, отзывы и заказы созданы для демонстрации.</sub>
+
+## Что внутри (коротко)
+
+- **Бэкенд:** FastAPI, SQLAlchemy 2, Alembic, Pydantic 2, PostgreSQL. Слои: роутеры → сервисы →
+  модели; миграции; идемпотентные начальные данные.
+- **Надёжность данных:** остатки, счётчики промокодов и рейтинги меняются атомарными условными
+  `UPDATE` в одной транзакции — параллельные покупки не «продадут» больше, чем есть на складе
+  (это проверяют тесты гонок на PostgreSQL).
+- **Безопасность:** JWT с отзывом токенов после смены пароля, bcrypt, ограничение попыток входа,
+  сброс пароля без раскрытия существующих аккаунтов, проверка загружаемых картинок по содержимому
+  файла, строгий Content-Security-Policy, nginx с лимитом запросов и защитой от подмены IP,
+  приложение не стартует в production со слабыми секретами.
+- **Фронтенд:** React 19 + TypeScript (strict), TanStack Query, react-router, CSS Modules и
+  дизайн-токены, светлая и тёмная темы, адаптивная вёрстка, доступность (клавиатура, ARIA),
+  графики на собственном SVG без сторонних библиотек.
+- **Тесты и CI:** 530+ тестов бэкенда (pytest, SQLite и PostgreSQL) и 260+ тестов фронтенда
+  (Vitest + Testing Library); GitHub Actions проверяет линтеры, типы, миграции, сборку
+  Docker-образов и smoke-тест всего стека через nginx.
+- **Деплой:** Docker Compose (PostgreSQL + API + nginx) локально или на VPS; бесплатный деплой
+  «одним сервисом» на Render с базой Neon ([инструкция](#бесплатный-деплой-render--neon)).
+
+Автор: [Aitbek10](https://github.com/Aitbek10)
 
 ---
 
 ## Содержание
 
+- [Скриншоты](#скриншоты)
+- [Что внутри (коротко)](#что-внутри-коротко)
 - [Возможности](#возможности)
 - [Технологии](#технологии)
 - [Структура проекта](#структура-проекта)
@@ -129,6 +189,7 @@ shopflow/
 │       ├── 0001_initial_schema.py
 │       ├── 0002_security_and_integrity_hardening.py   # token_version, индексы, NUMERIC(14,2)
 │       └── 0003_storefront_features.py   # фото, избранное, отзывы, промокоды, сброс пароля
+├── docs/screenshots/            # скриншоты для README
 ├── docker/
 │   ├── entrypoint.sh            # миграции → начальные данные → запуск uvicorn
 │   └── nginx/
