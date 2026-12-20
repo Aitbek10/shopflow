@@ -1,0 +1,27 @@
+.codeCell {
+  min-width: 180px;
+  font-weight: normal;
+  text-align: left;
+}
+
+.code {
+  display: block;
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.validity {
+  min-width: 160px;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

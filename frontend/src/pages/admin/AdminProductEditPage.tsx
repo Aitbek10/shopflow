@@ -67,6 +67,12 @@ export default function AdminProductEditPage() {
     navigate(LIST_PATH);
   };
 
+  const onImageChanged = (saved: ProductRead) => {
+    queryClient.setQueryData(queryKeys.products.detail(saved.id), saved);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+  };
+
   const remove = useMutation({
     mutationFn: (id: number) => catalogApi.deleteProduct(id),
     onSuccess: (_data, id) => {
@@ -180,6 +186,7 @@ export default function AdminProductEditPage() {
         categoriesError={categories.isError}
         onSaved={onSaved}
         cancelTo={LIST_PATH}
+        onImageChanged={onImageChanged}
       />
       <ConfirmDialog
         open={confirmDelete}

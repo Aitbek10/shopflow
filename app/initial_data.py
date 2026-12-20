@@ -16,22 +16,28 @@ The script is idempotent and is run by the Docker entrypoint on every container 
     account's password (registration is open and emails are not verified, so anybody could
     have registered the address first). Otherwise a warning is logged and nothing changes.
 
-* if ``SEED_DEMO_DATA`` is true and there are no products yet, demo categories and products
-  are inserted.
+* if ``SEED_DEMO_DATA`` is true:
+
+  - and there are no products yet, demo categories and products are inserted;
+  - demo products without a picture get their demo art (``/images/products/<slug>.svg``, static
+    files of the storefront). This also upgrades catalogs seeded by an older version;
+  - and there are no promo codes yet, the demo promo codes are inserted (fictional discounts
+    on fictional goods).
 """
 
 import logging
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import NamedTuple
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import BCRYPT_MAX_BYTES, hash_password, verify_password
 from app.db.session import SessionLocal
-from app.models import Category, Product, User
+from app.models import Category, DiscountType, Product, PromoCode, User
 
 logger = logging.getLogger("app.initial_data")
 
@@ -166,6 +172,51 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
 )
 
 
+DEMO_PRODUCT_SLUGS = frozenset(demo.slug for demo in DEMO_PRODUCTS)
+# Static pictures of the demo products, shipped with the storefront (frontend/public).
+DEMO_IMAGE_DIR = "/images/products"
+
+
+def demo_image_url(slug: str) -> str | None:
+    """The demo art for a demo product's slug, None for any other product."""
+    return f"{DEMO_IMAGE_DIR}/{slug}.svg" if slug in DEMO_PRODUCT_SLUGS else None
+
+
+class DemoPromoCode(NamedTuple):
+    code: str
+    description: str
+    discount_type: DiscountType
+    value: Decimal
+    min_order_total: Decimal = Decimal("0.00")
+    valid_from: datetime | None = None
+    valid_until: datetime | None = None
+
+
+DEMO_PROMO_CODES: tuple[DemoPromoCode, ...] = (
+    DemoPromoCode(
+        "DEMO10",
+        "Демо-скидка 10% на любой заказ (товары вымышленные, оплаты нет)",
+        DiscountType.PERCENT,
+        Decimal("10"),
+    ),
+    DemoPromoCode(
+        "WELCOME500",
+        "Демо-скидка 500 ₽ на заказ от 3000 ₽ (товары вымышленные, оплаты нет)",
+        DiscountType.FIXED,
+        Decimal("500"),
+        min_order_total=Decimal("3000"),
+    ),
+    DemoPromoCode(
+        "SUMMER2025",
+        "Пример истёкшего промокода: действовал летом 2025 года",
+        DiscountType.PERCENT,
+        Decimal("15"),
+        valid_from=datetime(2025, 6, 1, tzinfo=UTC),
+        valid_until=datetime(2025, 9, 1, tzinfo=UTC),
+    ),
+)
+
+
 def _validated_admin_credentials(email: str, password: str) -> tuple[str, str]:
     normalized_email = email.strip().lower()
     try:
@@ -265,6 +316,7 @@ def seed_demo_data(db: Session) -> None:
             price=demo.price,
             stock=demo.stock,
             is_active=True,
+            image_url=demo_image_url(demo.slug),
             category_id=categories[demo.category_slug].id,
         )
         for demo in DEMO_PRODUCTS
@@ -275,9 +327,40 @@ def seed_demo_data(db: Session) -> None:
     )
 
 
+def backfill_demo_images(db: Session) -> None:
+    """Give demo products that have no picture their demo art (idempotent)."""
+    if not settings.SEED_DEMO_DATA:
+        return
+    updated = 0
+    for slug in sorted(DEMO_PRODUCT_SLUGS):
+        result = db.execute(
+            update(Product)
+            .where(Product.slug == slug, Product.image_url.is_(None))
+            .values(image_url=demo_image_url(slug))
+            .execution_options(synchronize_session=False)
+        )
+        updated += result.rowcount  # type: ignore[attr-defined]
+    db.commit()
+    if updated:
+        logger.info("Demo art set for %d demo product(s)", updated)
+
+
+def seed_demo_promo_codes(db: Session) -> None:
+    """Insert the demo promo codes if enabled and there are no promo codes yet."""
+    if not settings.SEED_DEMO_DATA:
+        return
+    if db.scalar(select(exists().select_from(PromoCode))):
+        return
+    db.add_all(PromoCode(**demo._asdict(), is_active=True) for demo in DEMO_PROMO_CODES)
+    db.commit()
+    logger.info("Demo promo codes created: %s", ", ".join(demo.code for demo in DEMO_PROMO_CODES))
+
+
 def init_data(db: Session) -> None:
     ensure_first_admin(db)
     seed_demo_data(db)
+    backfill_demo_images(db)
+    seed_demo_promo_codes(db)
 
 
 def main() -> None:

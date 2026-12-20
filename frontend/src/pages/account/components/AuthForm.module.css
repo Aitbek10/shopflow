@@ -7,3 +7,11 @@
 .submit {
   margin-top: var(--space-2);
 }
+
+
+.forgot {
+  align-self: flex-end;
+  margin-top: calc(-1 * var(--space-2));
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}

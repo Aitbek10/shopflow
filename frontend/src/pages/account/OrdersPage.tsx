@@ -60,6 +60,12 @@ function OrderRow({ order }: { order: OrderRead }) {
               <time dateTime={order.created_at}>{formatDateTime(order.created_at)}</time>
               <span aria-hidden="true"> · </span>
               <span>{formatCount(itemsCount(order))}</span>
+              {order.promo_code ? (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <span className={styles.promo}>промокод {order.promo_code}</span>
+                </>
+              ) : null}
             </p>
             <p className={styles.orderItems} title={names}>
               {names}

@@ -2,7 +2,7 @@ import logging
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -73,6 +73,16 @@ class Settings(BaseSettings):
     # at checkout).
     ORDER_EXPIRY_INTERVAL_SECONDS: int = Field(default=60, ge=0)
 
+    # "Forgot password": how long a reset link stays valid.
+    PASSWORD_RESET_TOKEN_TTL_MINUTES: int = Field(default=30, ge=1, le=10080)
+    # Public address of the storefront, e.g. "https://shop.example.com", used to build the link
+    # in password-reset emails. Empty: the link is relative ("/reset-password?token=...").
+    # On Render it defaults to RENDER_EXTERNAL_URL, which Render sets for every web service.
+    # Demo: emails are never sent, the message (with the link) is only written to the log.
+    PUBLIC_BASE_URL: str = Field(
+        default="", validation_alias=AliasChoices("PUBLIC_BASE_URL", "RENDER_EXTERNAL_URL")
+    )
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def _use_psycopg_driver(cls, value: object) -> object:
@@ -89,6 +99,14 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_dist_dir_is_none(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("PUBLIC_BASE_URL", mode="after")
+    @classmethod
+    def _check_public_base_url(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if value and not (value.startswith(("https://", "http://")) and len(value) > 8):
+            raise ValueError("PUBLIC_BASE_URL must start with https:// or http:// (or be empty)")
+        return value
 
     @field_validator("ENVIRONMENT", mode="before")
     @classmethod

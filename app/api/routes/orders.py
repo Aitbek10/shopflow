@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import AdminUser, CurrentUser, DbSession
+from app.api.deps import AdminUser, ClientAddress, CurrentUser, DbSession
 from app.api.params import IdPath, IdQuery, Limit, Offset
 from app.models.order import Order, OrderStatus
 from app.schemas.common import Page
@@ -24,14 +24,20 @@ def _page(orders: list[Order], total: int, limit: int, offset: int) -> Page[Orde
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_order(data: OrderCreate, db: DbSession, current_user: CurrentUser) -> OrderRead:
+def create_order(
+    data: OrderCreate, db: DbSession, current_user: CurrentUser, client: ClientAddress
+) -> OrderRead:
     """Checkout: create a pending order from the current user's cart and empty the cart.
 
     409 if a product is unavailable or out of stock, if the user already has the maximum number
     of unpaid (pending) orders, or if the total is too large. Pending orders that stay unpaid
     longer than PENDING_ORDER_TTL_MINUTES are cancelled automatically.
+
+    Optional `promo_code`: the discount is applied (`subtotal`, `discount_amount`,
+    `total_amount`); invalid codes give the same 400/404 answers as
+    `POST /cart/promo-code/check`. Cancelling the order gives the use of the code back.
     """
-    order = order_service.checkout(db, current_user, data)
+    order = order_service.checkout(db, current_user, data, client=client)
     return OrderRead.model_validate(order)
 
 

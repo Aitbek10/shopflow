@@ -112,3 +112,14 @@ export function formatRetryAfter(seconds: number): string {
 export function formatOrderNumber(id: number): string {
   return `№ ${id}`;
 }
+
+const ratingFormatter = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** "4.33" -> "4,3" (one decimal); null/invalid -> "". */
+export function formatRating(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '';
+  const n = Number(value);
+  return Number.isFinite(n) ? ratingFormatter.format(n) : '';
+}
+
+export const REVIEW_FORMS = ['отзыв', 'отзыва', 'отзывов'] as const;

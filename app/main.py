@@ -9,7 +9,19 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.api.routes import auth, cart, categories, health, orders, products, users
+from app.api.routes import (
+    auth,
+    cart,
+    categories,
+    favorites,
+    health,
+    orders,
+    products,
+    promo_codes,
+    reviews,
+    stats,
+    users,
+)
 from app.core.config import settings
 from app.core.frontend import SecurityHeadersMiddleware, mount_frontend
 from app.db.session import SessionLocal
@@ -84,12 +96,30 @@ async def data_error_handler(_request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def configure_logging() -> None:
+    """Make the application's INFO messages visible.
+
+    uvicorn configures only its own loggers, so without a handler the messages of the "app.*"
+    loggers below WARNING (e.g. the demo password-reset email of app.email, expired orders) would
+    be dropped. Nothing is changed if logging is already configured (tests, a custom log config).
+    """
+    app_logger = logging.getLogger("app")
+    if app_logger.handlers or logging.getLogger().handlers:
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    app_logger.addHandler(handler)
+    app_logger.setLevel(logging.INFO)
+
+
 def create_app() -> FastAPI:
+    configure_logging()
     app = FastAPI(
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
         description=(
-            "REST API интернет-магазина ShopFlow: каталог, корзина, заказы, JWT-авторизация."
+            "REST API демо-магазина ShopFlow: каталог, отзывы, избранное, корзина, промокоды, "
+            "заказы, статистика продаж, JWT-авторизация. Товары вымышленные, ничего не продаётся."
         ),
         openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
         docs_url="/docs",
@@ -119,6 +149,10 @@ def create_app() -> FastAPI:
     app.include_router(products.router, prefix=prefix)
     app.include_router(cart.router, prefix=prefix)
     app.include_router(orders.router, prefix=prefix)
+    app.include_router(favorites.router, prefix=prefix)
+    app.include_router(reviews.router, prefix=prefix)
+    app.include_router(promo_codes.router, prefix=prefix)
+    app.include_router(stats.router, prefix=prefix)
 
     if settings.FRONTEND_DIST_DIR:
         # Last: the storefront's catch-all route must not shadow any API route.

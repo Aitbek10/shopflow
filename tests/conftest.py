@@ -35,6 +35,11 @@ from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Category, Product, User  # noqa: E402
 from app.services.login_throttle import login_throttle  # noqa: E402
+from app.services.password_reset import (  # noqa: E402
+    reset_requests_per_client,
+    reset_requests_per_email,
+)
+from app.services.promo_codes import promo_code_throttle  # noqa: E402
 
 API = "/api/v1"
 DEFAULT_PASSWORD = "password123"
@@ -71,11 +76,21 @@ def _schema() -> Generator[None, None, None]:
     Base.metadata.drop_all(engine)
 
 
+_IN_MEMORY_LIMITERS = (
+    login_throttle,
+    promo_code_throttle,
+    reset_requests_per_email,
+    reset_requests_per_client,
+)
+
+
 @pytest.fixture(autouse=True)
 def _reset_login_throttle() -> Generator[None, None, None]:
-    login_throttle.clear()
+    for limiter in _IN_MEMORY_LIMITERS:
+        limiter.clear()
     yield
-    login_throttle.clear()
+    for limiter in _IN_MEMORY_LIMITERS:
+        limiter.clear()
 
 
 @pytest.fixture

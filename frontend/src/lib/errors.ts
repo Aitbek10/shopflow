@@ -50,6 +50,40 @@ const EXACT: Record<string, string> = {
     'Сумма заказа слишком велика: разделите корзину на несколько заказов.',
   'Order status was changed concurrently, please retry':
     'Статус заказа уже изменился. Обновите страницу и повторите.',
+  // product images (admin upload)
+  'Image is empty': 'Файл изображения пустой.',
+  'Image is too large (max 2 MB)': 'Изображение слишком большое: не более 2 МБ.',
+  'Unsupported image type: use PNG, JPEG or WebP':
+    'Неподдерживаемый формат изображения: используйте PNG, JPEG или WebP.',
+  'Image content does not match its declared type':
+    'Содержимое файла не соответствует его формату. Выберите другое изображение.',
+  'Product image was changed concurrently, please retry':
+    'Изображение товара только что изменилось. Повторите действие.',
+  'Product image not found': 'Изображение товара не найдено.',
+  // favorites
+  'Favorites limit reached: remove some products first':
+    'В избранном уже максимум товаров (200). Удалите часть, чтобы добавить новые.',
+  // reviews
+  'You have already reviewed this product': 'Вы уже оставили отзыв об этом товаре.',
+  'You can only change your own reviews': 'Изменять можно только свои отзывы.',
+  'Review not found': 'Отзыв не найден.',
+  // promo codes
+  'Promo code not found': 'Промокод не найден.',
+  'Promo code is not active yet': 'Промокод ещё не действует.',
+  'Promo code has expired': 'Срок действия промокода истёк.',
+  'Promo code usage limit reached': 'Лимит использований промокода исчерпан.',
+  'You have already used this promo code': 'Вы уже использовали этот промокод.',
+  'Order total is below the minimum for this promo code':
+    'Сумма заказа меньше минимальной для этого промокода.',
+  'Promo code already exists': 'Промокод с таким кодом уже существует.',
+  'Promo code has already been used: deactivate it instead of deleting':
+    'Промокод уже использовали в заказах: удалить его нельзя, но можно выключить.',
+  'Percent discount must be between 1 and 90': 'Скидка в процентах должна быть от 1 до 90.',
+  'valid_from must be earlier than valid_until':
+    'Дата начала действия должна быть раньше даты окончания.',
+  // password reset
+  'Invalid or expired password reset token':
+    'Ссылка для сброса пароля недействительна или устарела. Запросите новую.',
   // misc
   'Database unavailable': 'Сервис временно недоступен. Попробуйте позже.',
   'Invalid value: out of range or contains unsupported characters':
@@ -87,6 +121,7 @@ const PATTERNS: Rule[] = [
     (from, to) =>
       `Нельзя сменить статус заказа с «${orderStatusLabel(from)}» на «${orderStatusLabel(to)}».`,
   ],
+  [/^days must be one of (.+)$/, (list) => `Период может быть только ${list} дней.`],
   [/^(\w+) not found$/, () => 'Не найдено.'],
 ];
 
@@ -110,6 +145,7 @@ export function messageForStatus(status: number): string {
   if (status === 404) return 'Не найдено.';
   if (status === 409) return 'Конфликт данных. Обновите страницу и попробуйте снова.';
   if (status === 413) return 'Слишком большой запрос.';
+  if (status === 415) return 'Неподдерживаемый формат файла.';
   if (status === 422) return VALIDATION_ERROR_MESSAGE;
   if (status === 429) return 'Слишком много запросов. Попробуйте чуть позже.';
   if (status >= 500) return 'Сервер временно недоступен. Попробуйте позже.';
@@ -136,9 +172,9 @@ export function translateValidationError(item: ValidationErrorItem): string {
     case 'string_too_long':
       return `Максимум ${num(ctx, 'max_length')} симв.`;
     case 'string_pattern_mismatch':
-      return field === 'slug'
-        ? 'Только строчные латинские буквы, цифры и дефисы (например, my-product-1).'
-        : 'Недопустимый формат.';
+      if (field === 'slug') return 'Только строчные латинские буквы, цифры и дефисы (например, my-product-1).';
+      if (field === 'code') return 'От 3 до 32 символов: латинские буквы, цифры, «_» и «-».';
+      return 'Недопустимый формат.';
     case 'greater_than_equal':
       return `Значение должно быть не меньше ${num(ctx, 'ge')}.`;
     case 'greater_than':
@@ -166,6 +202,11 @@ export function translateValidationError(item: ValidationErrorItem): string {
     case 'enum':
     case 'literal_error':
       return 'Выберите значение из списка.';
+    case 'timezone_aware':
+    case 'datetime_parsing':
+    case 'datetime_from_date_parsing':
+    case 'datetime_type':
+      return 'Укажите корректные дату и время.';
     case 'extra_forbidden':
       return 'Лишнее поле.';
     case 'string_type':
@@ -176,6 +217,14 @@ export function translateValidationError(item: ValidationErrorItem): string {
         return 'Пароль слишком длинный: не более 72 байт (кириллица занимает 2 байта на символ).';
       }
       if (/NUL/.test(msg)) return 'Текст содержит недопустимые символы.';
+      if (field === 'image_url' || /image_url/.test(msg)) {
+        return 'Укажите ссылку https://… или путь на этом сайте, начинающийся с «/».';
+      }
+      if (/Percent discount must be between/.test(msg)) return 'Скидка в процентах должна быть от 1 до 90.';
+      if (/valid_from must be earlier than valid_until/.test(msg)) {
+        return 'Дата начала действия должна быть раньше даты окончания.';
+      }
+      if (/days must be one of/.test(msg)) return 'Выберите период: 7, 30 или 90 дней.';
       return 'Недопустимое значение.';
     default:
       return 'Недопустимое значение.';

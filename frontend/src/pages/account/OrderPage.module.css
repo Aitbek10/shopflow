@@ -174,3 +174,19 @@
 .multiline {
   white-space: pre-line;
 }
+
+.itemCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.itemThumb {
+  flex: none;
+  width: 48px;
+}
+
+.discountRow th,
+.discountRow td {
+  color: var(--color-success-text);
+}

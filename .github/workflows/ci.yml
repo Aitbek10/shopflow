@@ -210,6 +210,11 @@ jobs:
             "$(curl -fsS -D - -o /dev/null "$base/")"
           test "$(curl -s -o /dev/null -w '%{http_code}' "$base/assets/missing-chunk.js")" = 404
 
+          # Demo product pictures: SVG files of the build; a missing one is a 404 (not index.html).
+          expect "demo product image" '^content-type: image/svg\+xml' \
+            "$(curl -fsS -D - -o /dev/null "$base/images/products/nova-x-128gb.svg")"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/images/products/missing.svg")" = 404
+
           # Swagger UI is still served by the API (it loads /api/v1/openapi.json).
           expect "/docs is Swagger UI" '/api/v1/openapi\.json' "$(curl -fsS "$base/docs")"
 

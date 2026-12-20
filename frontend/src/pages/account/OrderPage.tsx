@@ -19,6 +19,7 @@ import {
   OrderStatusBadge,
   PageHeader,
   Price,
+  ProductImage,
   Skeleton,
   Table,
   tableCell,
@@ -234,14 +235,27 @@ export default function OrderPage() {
                   return (
                     <tr key={`${item.product_id ?? 'deleted'}-${index}`}>
                       <th scope="row" className={styles.itemName}>
-                        {product ? (
-                          <Link to={productUrl(product.slug)}>{item.product_name}</Link>
-                        ) : (
-                          <span>{item.product_name}</span>
-                        )}
-                        {item.product_id === null ? (
-                          <span className={styles.itemNote}>товар удалён из каталога</span>
-                        ) : null}
+                        <span className={styles.itemCell}>
+                          <span className={styles.itemThumb}>
+                            <ProductImage
+                              src={product?.image_url}
+                              alt=""
+                              categorySlug={product?.category?.slug}
+                              size="sm"
+                              rounded="sm"
+                            />
+                          </span>
+                          <span>
+                            {product ? (
+                              <Link to={productUrl(product.slug)}>{item.product_name}</Link>
+                            ) : (
+                              <span>{item.product_name}</span>
+                            )}
+                            {item.product_id === null ? (
+                              <span className={styles.itemNote}>товар удалён из каталога</span>
+                            ) : null}
+                          </span>
+                        </span>
                       </th>
                       <td className={tableCell.num}>{formatMoney(item.unit_price)}</td>
                       <td className={tableCell.num}>{item.quantity}</td>
@@ -253,6 +267,22 @@ export default function OrderPage() {
                 })}
               </tbody>
               <tfoot>
+                {order.promo_code ? (
+                  <>
+                    <tr>
+                      <th scope="row" colSpan={3} className={styles.totalLabel}>
+                        Товары
+                      </th>
+                      <td className={tableCell.num}>{formatMoney(order.subtotal)}</td>
+                    </tr>
+                    <tr className={styles.discountRow}>
+                      <th scope="row" colSpan={3} className={styles.totalLabel}>
+                        Скидка по промокоду {order.promo_code}
+                      </th>
+                      <td className={tableCell.num}>−{formatMoney(order.discount_amount)}</td>
+                    </tr>
+                  </>
+                ) : null}
                 <tr>
                   <th scope="row" colSpan={3} className={styles.totalLabel}>
                     Итого

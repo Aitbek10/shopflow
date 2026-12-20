@@ -6,7 +6,7 @@ from app.core.security import BCRYPT_MAX_BYTES
 from app.schemas.common import InputModel
 
 
-def _validate_password(value: str | None) -> str | None:
+def validate_password(value: str | None) -> str | None:
     if value is not None and len(value.encode("utf-8")) > BCRYPT_MAX_BYTES:
         raise ValueError(f"Password must be at most {BCRYPT_MAX_BYTES} bytes long")
     return value
@@ -17,7 +17,7 @@ class UserCreate(InputModel):
     password: str = Field(min_length=8, max_length=72)
     full_name: str | None = Field(default=None, max_length=255)
 
-    _check_password = field_validator("password")(_validate_password)
+    _check_password = field_validator("password")(validate_password)
 
 
 class UserUpdate(InputModel):
@@ -31,7 +31,7 @@ class UserUpdate(InputModel):
     password: str | None = Field(default=None, min_length=8, max_length=72)
     current_password: str | None = Field(default=None, max_length=128)
 
-    _check_password = field_validator("password")(_validate_password)
+    _check_password = field_validator("password")(validate_password)
 
 
 class UserAdminUpdate(InputModel):

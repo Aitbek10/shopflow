@@ -13,6 +13,8 @@ export interface ProductGridProps {
   stale?: boolean;
   /** Accessible name of the list. */
   label?: string;
+  /** Number of first cards whose pictures load eagerly (above the fold). Default 0. */
+  eagerCount?: number;
   className?: string;
 }
 
@@ -23,6 +25,7 @@ export function ProductGrid({
   headingAs,
   stale = false,
   label,
+  eagerCount = 0,
   className,
 }: ProductGridProps) {
   return (
@@ -32,9 +35,14 @@ export function ProductGrid({
       aria-busy={stale || undefined}
       className={cn(styles.grid, styles[variant], stale && styles.stale, className)}
     >
-      {products.map((product) => (
+      {products.map((product, index) => (
         <li key={product.id} className={styles.item}>
-          <ProductCard product={product} highlight={highlight} headingAs={headingAs} />
+          <ProductCard
+            product={product}
+            highlight={highlight}
+            headingAs={headingAs}
+            priority={index < eagerCount}
+          />
         </li>
       ))}
     </ul>

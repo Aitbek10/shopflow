@@ -87,3 +87,13 @@ describe('catalogFilters', () => {
     expect(formatPriceRange('', '500')).toMatch(/^до 500\s₽$/);
   });
 });
+
+describe('rating sort', () => {
+  it('accepts sort=rating from the URL and offers it in the select', async () => {
+    const { parseCatalogParams, SORT_OPTIONS, toProductListParams } = await import('./catalogFilters');
+    const filters = parseCatalogParams(new URLSearchParams('sort=rating'));
+    expect(filters.sort).toBe('rating');
+    expect(toProductListParams(filters).sort).toBe('rating');
+    expect(SORT_OPTIONS.map((o) => o.value)).toContain('rating');
+  });
+});

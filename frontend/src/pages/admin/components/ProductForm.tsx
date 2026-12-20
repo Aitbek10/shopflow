@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { catalogApi } from '../../../api';
+import { useNavigate } from 'react-router';
+import { catalogApi, errorMessage } from '../../../api';
 import type { CategoryRead, ProductRead } from '../../../api/types';
 import { formatMoney } from '../../../lib/format';
 import {
@@ -22,6 +23,7 @@ import {
   useToast,
 } from '../../../ui';
 import { focusFirstError, mapApiError } from './apiFormErrors';
+import { ProductImageField, type SelectedImage } from './ProductImageField';
 import {
   EMPTY_PRODUCT_VALUES,
   PRODUCT_API_DETAILS,
@@ -63,6 +65,14 @@ export interface ProductFormProps {
   onSaved: (product: ProductRead, mode: 'create' | 'update') => void;
   /** Where "Отмена" leads. */
   cancelTo: string;
+  /** Edit mode: the photo was uploaded or deleted (the product is saved on the server already). */
+  onImageChanged?: (product: ProductRead) => void;
+}
+
+interface SaveResult {
+  saved: ProductRead;
+  /** Create mode: the product was created but its photo failed to upload. */
+  imageError?: string;
 }
 
 function omit(errors: ProductFormErrors, keys: string[]): ProductFormErrors {
@@ -71,10 +81,18 @@ function omit(errors: ProductFormErrors, keys: string[]): ProductFormErrors {
   return next;
 }
 
-export function ProductForm({ product, categories, categoriesError = false, onSaved, cancelTo }: ProductFormProps) {
+export function ProductForm({
+  product,
+  categories,
+  categoriesError = false,
+  onSaved,
+  cancelTo,
+  onImageChanged,
+}: ProductFormProps) {
   const toast = useToast();
+  const navigate = useNavigate();
   const isEdit = product !== undefined;
-  const [initialValues] = useState<ProductFormValues>(() =>
+  const [initialValues, setInitialValues] = useState<ProductFormValues>(() =>
     product ? productToValues(product) : EMPTY_PRODUCT_VALUES,
   );
   const [values, setValues] = useState<ProductFormValues>(initialValues);
@@ -84,13 +102,31 @@ export function ProductForm({ product, categories, categoriesError = false, onSa
   const [clientErrors, setClientErrors] = useState<ProductFormErrors>({});
   const [serverErrors, setServerErrors] = useState<ProductFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  /** Photo picked in the uploader (create mode: uploaded right after the product is created). */
+  const [image, setImage] = useState<SelectedImage | null>(null);
 
   const mutation = useMutation({
-    mutationFn: (v: ProductFormValues) =>
-      product
-        ? catalogApi.updateProduct(product.id, buildUpdatePayload(v, product))
-        : catalogApi.createProduct(buildCreatePayload(v)),
-    onSuccess: (saved) => onSaved(saved, product ? 'update' : 'create'),
+    mutationFn: async (v: ProductFormValues): Promise<SaveResult> => {
+      if (product) return { saved: await catalogApi.updateProduct(product.id, buildUpdatePayload(v, product)) };
+      const created = await catalogApi.createProduct(buildCreatePayload(v));
+      if (!image) return { saved: created };
+      try {
+        return { saved: await catalogApi.uploadProductImage(created.id, image.file) };
+      } catch (error) {
+        return { saved: created, imageError: errorMessage(error) };
+      }
+    },
+    onSuccess: ({ saved, imageError }) => {
+      onSaved(saved, product ? 'update' : 'create');
+      if (imageError) {
+        toast.show({
+          tone: 'warning',
+          title: 'Товар создан, но фото не загрузилось',
+          message: imageError,
+          action: { label: 'Открыть товар', onClick: () => navigate(`/admin/products/${saved.id}`) },
+        });
+      }
+    },
     onError: (error) => {
       const mapped = mapApiError(error, PRODUCT_API_FIELDS, PRODUCT_API_DETAILS);
       flushSync(() => {
@@ -101,7 +137,7 @@ export function ProductForm({ product, categories, categoriesError = false, onSa
     },
   });
 
-  const dirty = isProductDirty(values, initialValues);
+  const dirty = isProductDirty(values, initialValues) || image !== null;
   const guardUnload = dirty && !mutation.isPending && !mutation.isSuccess;
   useEffect(() => {
     if (!guardUnload) return;
@@ -120,6 +156,17 @@ export function ProductForm({ product, categories, categoriesError = false, onSa
   };
 
   const errorFor = (field: ProductField) => clientErrors[field] ?? serverErrors[field];
+
+  // The photo is saved on the server right away: keep the URL field (and the "unchanged" baseline)
+  // in sync, so saving the form later does not overwrite the new image_url with the old one.
+  const imageChanged = (saved: ProductRead) => {
+    const imageUrl = saved.image_url ?? '';
+    setValues((prev) => ({ ...prev, imageUrl }));
+    setInitialValues((prev) => ({ ...prev, imageUrl }));
+    setServerErrors((prev) => omit(prev, ['imageUrl']));
+    setClientErrors((prev) => omit(prev, ['imageUrl']));
+    onImageChanged?.(saved);
+  };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -287,23 +334,35 @@ export function ProductForm({ product, categories, categoriesError = false, onSa
         </Card>
 
         <Card as="section" padding="lg" title="Изображение" className={styles.section}>
-          <FormField
-            label="Ссылка на изображение"
-            id={FIELD_IDS.imageUrl}
-            optional
-            error={errorFor('imageUrl')}
-            hint="Адрес http(s) или путь на этом сайте. Без изображения показывается заглушка категории."
-          >
-            <Input
-              type="url"
-              value={values.imageUrl}
-              maxLength={IMAGE_URL_MAX}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="/images/product.png"
-              onChange={(e) => change({ imageUrl: e.target.value })}
+          <div className={styles.fields}>
+            <ProductImageField
+              product={product}
+              currentUrl={imageUrl}
+              categorySlug={selectedCategory?.slug}
+              name={values.name}
+              selected={image}
+              onSelect={setImage}
+              onImageChanged={imageChanged}
+              disabled={mutation.isPending}
             />
-          </FormField>
+            <FormField
+              label="Ссылка на изображение"
+              id={FIELD_IDS.imageUrl}
+              optional
+              error={errorFor('imageUrl')}
+              hint="Вместо загрузки файла можно указать адрес https:// или путь на этом сайте. Без изображения показывается заглушка категории."
+            >
+              <Input
+                type="url"
+                value={values.imageUrl}
+                maxLength={IMAGE_URL_MAX}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://example.com/photo.png"
+                onChange={(e) => change({ imageUrl: e.target.value })}
+              />
+            </FormField>
+          </div>
         </Card>
 
         {formError ? (
@@ -326,7 +385,7 @@ export function ProductForm({ product, categories, categoriesError = false, onSa
         <Card padding="md" className={styles.preview}>
           <p className={styles.previewLabel}>Предпросмотр</p>
           <ProductImage
-            src={imageUrl}
+            src={image?.preview ?? imageUrl}
             alt={values.name.trim() || 'Изображение товара'}
             categorySlug={selectedCategory?.slug}
             aspect="landscape"

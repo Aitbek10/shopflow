@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import type { PromoCodeQuote } from '../../../api/types';
 import type { CartLine } from '../../../cart/CartContext';
 import { productUrl } from '../../../lib/catalogUrl';
 import { formatCount, formatMoney } from '../../../lib/format';
@@ -9,10 +11,14 @@ export interface CheckoutSummaryProps {
   items: CartLine[];
   totalQuantity: number;
   totalAmount: number;
+  /** Applied promo code quote (discount line + new total). */
+  quote?: PromoCodeQuote;
+  /** Extra block under the totals (the promo code field). */
+  children?: ReactNode;
 }
 
 /** Read-only order summary on the checkout page (data of the server cart). */
-export function CheckoutSummary({ items, totalQuantity, totalAmount }: CheckoutSummaryProps) {
+export function CheckoutSummary({ items, totalQuantity, totalAmount, quote, children }: CheckoutSummaryProps) {
   return (
     <Card padding="lg" className={styles.card}>
       <div className={styles.head}>
@@ -51,9 +57,15 @@ export function CheckoutSummary({ items, totalQuantity, totalAmount }: CheckoutS
         <div className={styles.row}>
           <dt>Товары, {formatCount(totalQuantity)}</dt>
           <dd>
-            <Price value={totalAmount} size="sm" />
+            <Price value={quote ? quote.subtotal : totalAmount} size="sm" />
           </dd>
         </div>
+        {quote ? (
+          <div className={`${styles.row} ${styles.discount}`}>
+            <dt>Скидка по промокоду {quote.code}</dt>
+            <dd>−{formatMoney(quote.discount_amount)}</dd>
+          </div>
+        ) : null}
         <div className={styles.row}>
           <dt>Доставка</dt>
           <dd>не выполняется (демо)</dd>
@@ -61,10 +73,11 @@ export function CheckoutSummary({ items, totalQuantity, totalAmount }: CheckoutS
         <div className={`${styles.row} ${styles.total}`}>
           <dt>Итого</dt>
           <dd>
-            <Price value={totalAmount} size="lg" />
+            <Price value={quote ? quote.total : totalAmount} size="lg" />
           </dd>
         </div>
       </dl>
+      {children}
     </Card>
   );
 }

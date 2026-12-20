@@ -195,6 +195,7 @@ export default function CatalogPage() {
           highlight={q}
           stale={isPlaceholderData}
           label="Товары"
+          eagerCount={3}
         />
         <Pagination
           className={styles.pagination}

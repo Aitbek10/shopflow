@@ -101,3 +101,9 @@
   font-weight: var(--weight-semibold);
   color: var(--color-text);
 }
+
+.discount,
+.discount dd {
+  color: var(--color-success-text);
+  font-weight: var(--weight-semibold);
+}

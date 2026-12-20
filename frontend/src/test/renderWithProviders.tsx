@@ -20,6 +20,8 @@ import { AuthContext, type AuthContextValue } from '../auth/AuthContext';
 import { CartContext, type CartContextValue, type CartLine } from '../cart/CartContext';
 import { CartProvider } from '../cart/CartProvider';
 import type { GuestCartItem } from '../cart/guestCart';
+import { FavoritesContext, type FavoritesContextValue } from '../favorites/FavoritesContext';
+import { FavoritesProvider } from '../favorites/FavoritesProvider';
 import { ToastProvider } from '../ui/Toasts';
 import { adminUser, customerUser, token } from './fixtures';
 
@@ -87,6 +89,22 @@ export function createFakeCart(overrides: Partial<CartContextValue> = {}): CartC
   };
 }
 
+/** A complete FavoritesContextValue with a vi.fn() toggle; `isFavorite` derived from `ids`. */
+export function createFakeFavorites(overrides: Partial<FavoritesContextValue> = {}): FavoritesContextValue {
+  const ids = overrides.ids ?? [];
+  return {
+    mode: 'guest',
+    ids,
+    count: ids.length,
+    isLoading: false,
+    isMerging: false,
+    isFavorite: (id) => ids.includes(id),
+    isPending: () => false,
+    toggle: vi.fn(async (id: number) => !ids.includes(id)),
+    ...overrides,
+  };
+}
+
 /** Renders the current location as text: screen.getByTestId('location'). */
 export function LocationDisplay() {
   const location = useLocation();
@@ -105,6 +123,10 @@ export interface ProvidersOptions {
   cart?: Partial<CartContextValue> | 'real';
   /** Guest items for the real CartProvider. */
   guestItems?: GuestCartItem[];
+  /** Fake favorites overrides (default: none), or 'real' to use FavoritesProvider (with the fake auth). */
+  favorites?: Partial<FavoritesContextValue> | 'real';
+  /** Guest favorite ids for the real FavoritesProvider. */
+  guestFavoriteIds?: number[];
   queryClient?: QueryClient;
 }
 
@@ -122,6 +144,8 @@ type RenderProvidersResult = ReturnType<typeof render> & {
   user: ReturnType<typeof userEvent.setup>;
   queryClient: QueryClient;
   auth: AuthContextValue;
+  /** The fake favorites (null with favorites: 'real'). */
+  favorites: FavoritesContextValue | null;
 };
 
 export function renderWithProviders(
@@ -141,12 +165,22 @@ export function renderWithProviders(
     auth: authInput = 'anonymous',
     cart: cartInput = {},
     guestItems,
+    favorites: favoritesInput = {},
+    guestFavoriteIds,
     queryClient = createTestQueryClient(),
     ...renderOptions
   }: RenderProvidersOptions = {},
 ): RenderProvidersResult & { cart: CartContextValue | null } {
   const auth = createFakeAuth(authInput);
   const cart = cartInput === 'real' ? null : createFakeCart(cartInput);
+  const favorites = favoritesInput === 'real' ? null : createFakeFavorites(favoritesInput);
+
+  const favoritesLayer = (children: ReactNode) =>
+    favorites ? (
+      <FavoritesContext.Provider value={favorites}>{children}</FavoritesContext.Provider>
+    ) : (
+      <FavoritesProvider initialGuestIds={guestFavoriteIds}>{children}</FavoritesProvider>
+    );
 
   const cartLayer = (children: ReactNode) =>
     cart ? (
@@ -161,14 +195,16 @@ export function renderWithProviders(
         <ToastProvider>
           <AuthContext.Provider value={auth}>
             {cartLayer(
-              <>
-                <Routes>
-                  <Route path={path} element={ui} />
-                  {path !== '*' ? <Route path="*" element={null} /> : null}
-                  {extraRoutes}
-                </Routes>
-                <LocationDisplay />
-              </>,
+              favoritesLayer(
+                <>
+                  <Routes>
+                    <Route path={path} element={ui} />
+                    {path !== '*' ? <Route path="*" element={null} /> : null}
+                    {extraRoutes}
+                  </Routes>
+                  <LocationDisplay />
+                </>,
+              ),
             )}
           </AuthContext.Provider>
         </ToastProvider>
@@ -177,5 +213,5 @@ export function renderWithProviders(
   );
 
   const result = render(tree, renderOptions);
-  return { ...result, user: userEvent.setup(), queryClient, auth, cart };
+  return { ...result, user: userEvent.setup(), queryClient, auth, cart, favorites };
 }

@@ -4,7 +4,9 @@ import { Link, useParams } from 'react-router';
 import { catalogApi, isApiError } from '../../api';
 import type { Page, ProductListParams, ProductRead } from '../../api/types';
 import { useCart } from '../../cart/CartContext';
+import { FavoriteButton } from '../../favorites/FavoriteButton';
 import { catalogUrl } from '../../lib/catalogUrl';
+import { formatCount, formatRating, REVIEW_FORMS } from '../../lib/format';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import {
@@ -16,10 +18,12 @@ import {
   Price,
   ProductImage,
   QuantityStepper,
+  RatingStars,
   Skeleton,
   type BreadcrumbItem,
 } from '../../ui';
 import { NotFoundState } from './components/NotFoundState';
+import { ProductReviews, REVIEWS_ANCHOR } from './components/ProductReviews';
 import { ProductGrid, ProductGridSkeleton } from './components/ProductGrid';
 import { StockBadge } from './components/StockBadge';
 import { useAddToCart } from './hooks/useAddToCart';
@@ -147,6 +151,20 @@ function ProductDetails({ product }: { product: ProductRead }) {
               </Link>
             ) : null}
             <h1 className={styles.title}>{product.name}</h1>
+            <a href={`#${REVIEWS_ANCHOR}`} className={styles.ratingLink}>
+              {product.reviews_count > 0 && product.rating_avg ? (
+                <>
+                  <RatingStars value={product.rating_avg} size={16} />
+                  <span className={styles.ratingValue}>{formatRating(product.rating_avg)}</span>
+                  <span>{formatCount(product.reviews_count, REVIEW_FORMS)}</span>
+                </>
+              ) : (
+                <>
+                  <Icon name="star" size={16} />
+                  <span>Отзывов пока нет</span>
+                </>
+              )}
+            </a>
             <div className={styles.stock}>
               <StockBadge stock={product.stock} isActive={product.is_active} showInStock size="md" />
             </div>
@@ -191,6 +209,10 @@ function ProductDetails({ product }: { product: ProductRead }) {
               </div>
             </div>
 
+            <div className={styles.favoriteRow}>
+              <FavoriteButton productId={product.id} productName={product.name} variant="button" />
+            </div>
+
             {inCart > 0 ? (
               <p className={styles.inCart}>
                 <Icon name="checkCircle" size={18} />
@@ -226,6 +248,8 @@ function ProductDetails({ product }: { product: ProductRead }) {
           </section>
         </div>
       </div>
+
+      <ProductReviews product={product} />
 
       {category ? <RelatedProducts product={product} categorySlug={category.slug} /> : null}
     </div>

@@ -1,8 +1,8 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { catalogApi, ordersApi, usersApi } from '../../api';
+import { catalogApi, ordersApi, statsApi, usersApi } from '../../api';
 import { ORDER_STATUSES, type AdminOrderListParams, type ProductListParams } from '../../api/types';
-import { formatCount, formatDateTime, formatNumber, formatOrderNumber } from '../../lib/format';
+import { formatCount, formatDateTime, formatMoney, formatNumber, formatOrderNumber } from '../../lib/format';
 import { ORDER_STATUS_LABELS } from '../../lib/orderStatus';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -20,6 +20,8 @@ import {
   Table,
   tableCell,
 } from '../../ui';
+import { SalesBarChart } from './components/SalesBarChart';
+import { formatRevenue, revenuePoints } from './components/salesChartModel';
 import { StatCard } from './components/StatCard';
 import { TableSkeletonRows } from './components/TableSkeletonRows';
 import styles from './AdminDashboardPage.module.css';
@@ -30,6 +32,8 @@ const OUT_OF_STOCK: ProductListParams = { include_inactive: true, in_stock: fals
 const USERS_LOOKUP = { limit: 100, offset: 0 } as const;
 const RECENT_ORDERS: AdminOrderListParams = { limit: 5 };
 const ORDER_FORMS = ['заказ', 'заказа', 'заказов'] as const;
+/** Same period as the default of the statistics page (shared cache). */
+const SALES_DAYS = 30;
 
 function totalOf(query: { data?: { total: number }; isError: boolean }): number | null | undefined {
   if (query.data) return query.data.total;
@@ -66,6 +70,12 @@ export default function AdminDashboardPage() {
       };
     }),
   });
+
+  const salesQuery = useQuery({
+    queryKey: queryKeys.stats.sales(SALES_DAYS),
+    queryFn: ({ signal }) => statsApi.getSalesStats(SALES_DAYS, signal),
+  });
+  const sales = salesQuery.data;
 
   const outOfStock = totalOf(outOfStockQuery);
   const categoriesCount = categoriesQuery.data ? categoriesQuery.data.length : categoriesQuery.isError ? null : undefined;
@@ -138,6 +148,41 @@ export default function AdminDashboardPage() {
     );
   }
 
+  let salesContent;
+  if (salesQuery.isError) {
+    salesContent = (
+      <ErrorState
+        compact
+        headingAs="h3"
+        title="Не удалось загрузить статистику"
+        error={salesQuery.error}
+        onRetry={() => void salesQuery.refetch()}
+        retrying={salesQuery.isFetching}
+      />
+    );
+  } else if (!sales) {
+    salesContent = <Skeleton height={220} radius="var(--radius-md)" />;
+  } else if (sales.totals.orders === 0 && sales.totals.cancelled === 0) {
+    salesContent = (
+      <EmptyState
+        compact
+        headingAs="h3"
+        icon="chart"
+        title="За 30 дней заказов нет"
+        description="График выручки появится, когда на витрине оформят и оплатят демо-заказы."
+      />
+    );
+  } else {
+    salesContent = (
+      <>
+        <p className={styles.salesSummary}>
+          Выручка: <strong>{formatMoney(sales.totals.revenue)}</strong> · {formatCount(sales.totals.orders, ORDER_FORMS)}
+        </p>
+        <SalesBarChart title="Выручка" points={revenuePoints(sales.days)} format={formatRevenue} height={180} />
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader
@@ -185,6 +230,18 @@ export default function AdminDashboardPage() {
           <StatCard label="Пользователей" value={totalOf(usersQuery)} icon="users" to="/admin/users" />
         </li>
       </ul>
+
+      <section className={styles.salesPanel} aria-labelledby="dashboard-sales-title">
+        <div className={styles.panelHeader}>
+          <h2 id="dashboard-sales-title" className={styles.panelTitle}>
+            Выручка за 30 дней
+          </h2>
+          <LinkButton to="/admin/stats" variant="ghost" size="sm" iconRight={<Icon name="arrowRight" size={16} />}>
+            Подробная статистика
+          </LinkButton>
+        </div>
+        {salesContent}
+      </section>
 
       <div className={styles.columns}>
         <section className={styles.panel} aria-labelledby="dashboard-recent-title">

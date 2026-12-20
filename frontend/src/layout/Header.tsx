@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { useCart } from '../cart/CartContext';
+import { useFavorites } from '../favorites/FavoritesContext';
 import { cn } from '../lib/cn';
 import { catalogUrl } from '../lib/catalogUrl';
 import { DEMO_NOTICE } from '../lib/demo';
@@ -111,6 +112,23 @@ function CartButton() {
   );
 }
 
+function FavoritesButton() {
+  const { count } = useFavorites();
+  const label = count > 0 ? `Избранное: ${formatCount(count)}` : 'Избранное';
+  return (
+    <NavLink to="/account/favorites" className={styles.cartLink} aria-label={label} title={label}>
+      <span className={styles.cartIcon}>
+        <Icon name="heart" size={22} />
+        {count > 0 ? (
+          <span className={cn(styles.cartBadge, styles.favoritesBadge)} aria-hidden="true">
+            {count > 99 ? '99+' : count}
+          </span>
+        ) : null}
+      </span>
+    </NavLink>
+  );
+}
+
 function useLogout() {
   const { logout } = useAuth();
   const toast = useToast();
@@ -147,6 +165,7 @@ function AccountMenu() {
   const items: MenuItem[] = [
     { label: 'Мой профиль', icon: 'user', to: '/account' },
     { label: 'Мои заказы', icon: 'package', to: '/account/orders' },
+    { label: 'Избранное', icon: 'heart', to: '/account/favorites' },
   ];
   if (isAdmin) items.push({ label: 'Админ-панель', icon: 'shield', to: '/admin' });
   items.push({ type: 'separator' }, { label: 'Выйти', icon: 'logout', onSelect: doLogout, tone: 'danger' });
@@ -249,6 +268,7 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
           <nav className={styles.drawerSection} aria-label="Аккаунт">
             <p className={styles.drawerTitle}>{user ? (user.full_name?.trim() || user.email) : 'Аккаунт'}</p>
             <DrawerLink to="/cart" icon="cart" label="Корзина" onNavigate={onClose} />
+            <DrawerLink to="/account/favorites" icon="heart" label="Избранное" onNavigate={onClose} />
             {user ? (
               <>
                 <DrawerLink to="/account" icon="user" label="Мой профиль" onNavigate={onClose} />
@@ -324,6 +344,7 @@ export function Header() {
           >
             <Icon name="user" size={22} />
           </Link>
+          <FavoritesButton />
           <CartButton />
         </div>
       </div>

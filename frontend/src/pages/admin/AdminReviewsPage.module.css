@@ -1,0 +1,76 @@
+.productCell {
+  min-width: 160px;
+  max-width: 240px;
+}
+
+.productCell > a {
+  display: block;
+}
+
+.productCell > .storefrontLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.storefrontLink:hover {
+  color: var(--color-accent-text);
+}
+
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.textCell {
+  min-width: 240px;
+  max-width: 420px;
+}
+
+.text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.more {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.authorCell {
+  min-width: 180px;
+  max-width: 240px;
+}
+
+.authorCell > span {
+  display: block;
+}
+
+.authorName {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.verified {
+  margin-top: var(--space-1);
+}
+
+.edited {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}

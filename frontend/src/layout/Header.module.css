@@ -406,3 +406,8 @@
     display: none;
   }
 }
+
+.favoritesBadge {
+  background: var(--color-danger);
+  color: var(--color-accent-contrast);
+}

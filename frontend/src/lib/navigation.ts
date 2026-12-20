@@ -2,7 +2,14 @@
 export function safeNextPath(next: string | null | undefined, fallback = '/'): string {
   if (!next) return fallback;
   if (!next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return fallback;
-  if (next.startsWith('/login') || next.startsWith('/register')) return fallback;
+  if (
+    next.startsWith('/login') ||
+    next.startsWith('/register') ||
+    next.startsWith('/forgot-password') ||
+    next.startsWith('/reset-password')
+  ) {
+    return fallback;
+  }
   return next;
 }
 

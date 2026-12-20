@@ -5,6 +5,7 @@ import { mockFetch, type MockRequest } from '../../../test/fetchMock';
 import { adminUser, categories, customerUser, makeOrder, page } from '../../../test/fixtures';
 import { renderWithProviders } from '../../../test/renderWithProviders';
 import AdminDashboardPage from '../AdminDashboardPage';
+import { makeSalesStats } from './adminFixtures';
 
 const STATUS_TOTALS: Record<OrderStatus, number> = { pending: 2, paid: 1, shipped: 0, delivered: 4, cancelled: 1 };
 const recent = [makeOrder({ id: 42 }, 'pending'), makeOrder({ id: 41, user_id: 99 }, 'paid')];
@@ -26,6 +27,7 @@ describe('AdminDashboardPage', () => {
       { path: '/categories', body: categories },
       { path: '/users', body: page([adminUser, customerUser], { total: 6, limit: 100 }) },
       { path: '/orders/all', body: ordersAll },
+      { path: '/stats/sales', body: makeSalesStats(30) },
     ]);
     renderWithProviders(<AdminDashboardPage />, { route: '/admin', path: '/admin', auth: 'admin' });
     expect(screen.getByRole('heading', { level: 1, name: 'Обзор' })).toBeInTheDocument();
@@ -65,6 +67,13 @@ describe('AdminDashboardPage', () => {
     expect(statusCalls.every((c) => c.query.get('limit') === '1')).toBe(true);
     expect(api.callsTo('GET', '/orders/all').find((c) => !c.query.get('status'))?.query.get('limit')).toBe('5');
     expect(api.callsTo('GET', '/products').every((c) => c.query.get('include_inactive') === 'true')).toBe(true);
+
+    // Revenue chart for the last 30 days with a link to the full statistics.
+    const sales = screen.getByRole('region', { name: 'Выручка за 30 дней' });
+    expect(await within(sales).findByRole('img', { name: /^Выручка по дням/ })).toBeInTheDocument();
+    expect(within(sales).getByText(/150\s000\s₽/)).toBeInTheDocument();
+    expect(within(sales).getByRole('link', { name: 'Подробная статистика' })).toHaveAttribute('href', '/admin/stats');
+    expect(api.callsTo('GET', '/stats/sales')[0].query.get('days')).toBe('30');
   });
 
   it('shows dashes when counters fail to load', async () => {
@@ -73,9 +82,11 @@ describe('AdminDashboardPage', () => {
       { path: '/categories', body: categories },
       { path: '/users', body: page([adminUser]) },
       { path: '/orders/all', status: 500, body: { detail: 'Internal Server Error' } },
+      { path: '/stats/sales', status: 500, body: { detail: 'Internal Server Error' } },
     ]);
     renderWithProviders(<AdminDashboardPage />, { route: '/admin', path: '/admin', auth: 'admin' });
     expect(await screen.findByRole('link', { name: 'Товаров: нет данных' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Не удалось загрузить заказы' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Не удалось загрузить статистику' })).toBeInTheDocument();
   });
 });

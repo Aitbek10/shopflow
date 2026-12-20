@@ -1,7 +1,12 @@
 import type {
   AdminOrderListParams,
+  AdminReviewListParams,
+  FavoriteListParams,
   OrderListParams,
   ProductListParams,
+  PromoCodeListParams,
+  ReviewListParams,
+  StatsPeriod,
   UserListParams,
 } from '../api/types';
 
@@ -39,5 +44,34 @@ export const queryKeys = {
     all: ['users'] as const,
     list: (params: UserListParams = {}) => ['users', 'list', params] as const,
     detail: (id: number) => ['users', 'detail', id] as const,
+  },
+
+  /** The current user's favorites (removed on logout). */
+  favorites: {
+    all: ['favorites'] as const,
+    ids: () => ['favorites', 'ids'] as const,
+    list: (params: FavoriteListParams = {}) => ['favorites', 'list', params] as const,
+  },
+
+  reviews: {
+    all: ['reviews'] as const,
+    /** Public list of one product (depends on the caller: is_own / my_review). */
+    product: (productId: number, params: ReviewListParams = {}) =>
+      ['reviews', 'product', productId, params] as const,
+    productAll: (productId: number) => ['reviews', 'product', productId] as const,
+    admin: (params: AdminReviewListParams = {}) => ['reviews', 'admin', params] as const,
+  },
+
+  promoCodes: {
+    all: ['promo-codes'] as const,
+    list: (params: PromoCodeListParams = {}) => ['promo-codes', 'list', params] as const,
+    detail: (id: number) => ['promo-codes', 'detail', id] as const,
+    /** Quote of a code for the current cart (`cartKey` changes with the cart contents). */
+    quote: (code: string, cartKey: string) => ['promo-codes', 'quote', code, cartKey] as const,
+  },
+
+  stats: {
+    all: ['stats'] as const,
+    sales: (days: StatsPeriod) => ['stats', 'sales', days] as const,
   },
 } as const;

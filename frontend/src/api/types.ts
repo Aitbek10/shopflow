@@ -141,6 +141,9 @@ export interface ProductRead {
   image_url: string | null;
   category_id: number | null;
   category: CategoryShort | null;
+  /** Average rating like "4.33", or null when there are no reviews. */
+  rating_avg: DecimalString | null;
+  reviews_count: number;
   created_at: DateTimeString;
   updated_at: DateTimeString;
 }
@@ -154,6 +157,8 @@ export interface ProductShort {
   stock: number;
   is_active: boolean;
   image_url: string | null;
+  rating_avg?: DecimalString | null;
+  reviews_count?: number;
 }
 
 export interface ProductCreate {
@@ -184,7 +189,8 @@ export interface ProductUpdate {
   category_id?: number | null;
 }
 
-export const PRODUCT_SORTS = ['newest', 'price_asc', 'price_desc', 'name'] as const;
+/** "rating": best average first, more reviews win a tie, unrated products last. */
+export const PRODUCT_SORTS = ['newest', 'price_asc', 'price_desc', 'name', 'rating'] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
 export interface ProductListParams extends PageParams {
@@ -246,6 +252,12 @@ export interface OrderRead {
   id: number;
   user_id: number;
   status: OrderStatus;
+  /** Items before the discount. */
+  subtotal: DecimalString;
+  discount_amount: DecimalString;
+  /** The applied promo code (upper-case snapshot), or null. */
+  promo_code: string | null;
+  /** subtotal - discount_amount. */
   total_amount: DecimalString;
   shipping_address: string;
   contact_phone: string | null;
@@ -262,6 +274,8 @@ export interface OrderCreate {
   contact_phone?: string | null;
   /** up to 2000 chars. */
   comment?: string | null;
+  /** Optional promo code (<= 64 chars, case-insensitive, blank = none). */
+  promo_code?: string | null;
 }
 
 export interface OrderStatusUpdate {
@@ -277,3 +291,206 @@ export interface AdminOrderListParams extends OrderListParams {
 }
 
 export type UserListParams = PageParams;
+
+// ---------- Product images (admin upload) ----------
+
+/** Content types accepted by PUT /products/{id}/image (max 2 MB, SVG is never accepted). */
+export const PRODUCT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export type ProductImageType = (typeof PRODUCT_IMAGE_TYPES)[number];
+/** 2 MB, the backend limit (nginx allows a bit more so the API answers with a JSON 413). */
+export const PRODUCT_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+
+// ---------- Favorites ----------
+
+/** Max favorites per user (409 above). */
+export const FAVORITES_LIMIT = 200;
+
+export type FavoriteListParams = PageParams;
+
+// ---------- Reviews ----------
+
+export const REVIEW_TEXT_MAX = 2000;
+export type ReviewRating = 1 | 2 | 3 | 4 | 5;
+
+export interface ReviewRead {
+  id: number;
+  product_id: number;
+  rating: number;
+  text: string | null;
+  /** The author's full_name, or "Покупатель" (the email is never returned). */
+  author_name: string;
+  /** The author has a non-cancelled order with this product. */
+  verified_purchase: boolean;
+  /** Written by the caller (always false for anonymous requests). */
+  is_own: boolean;
+  created_at: DateTimeString;
+  updated_at: DateTimeString;
+}
+
+export interface RatingSummary {
+  /** "4.50", or null when there are no reviews. */
+  average: DecimalString | null;
+  count: number;
+  /** Reviews per star, keys "1".."5" (all present). */
+  distribution: Record<string, number>;
+}
+
+/** GET /products/{id}/reviews */
+export interface ProductReviews extends Page<ReviewRead> {
+  summary: RatingSummary;
+  /** The caller's own review of this product (anywhere in the list), or null. */
+  my_review: ReviewRead | null;
+}
+
+export interface ReviewCreate {
+  /** 1..5 */
+  rating: number;
+  /** <= 2000 chars, trimmed, empty -> null. */
+  text?: string | null;
+}
+
+export interface ReviewUpdate {
+  rating?: number;
+  text?: string | null;
+}
+
+export type ReviewListParams = PageParams;
+
+/** Admin moderation list item (GET /reviews). */
+export interface ReviewAdminRead {
+  id: number;
+  product_id: number;
+  product_name: string;
+  product_slug: string;
+  user_id: number;
+  author_email: string;
+  author_name: string;
+  rating: number;
+  text: string | null;
+  /** The author has a non-cancelled order with this product. */
+  verified_purchase: boolean;
+  created_at: DateTimeString;
+  updated_at: DateTimeString;
+}
+
+export interface AdminReviewListParams extends PageParams {
+  product_id?: number;
+  /** 1..5 */
+  rating?: number;
+}
+
+// ---------- Promo codes ----------
+
+export const DISCOUNT_TYPES = ['percent', 'fixed'] as const;
+export type DiscountType = (typeof DISCOUNT_TYPES)[number];
+
+export interface PromoCodeRead {
+  id: number;
+  code: string;
+  description: string | null;
+  discount_type: DiscountType;
+  /** Percent (1..90) or a fixed amount. */
+  value: DecimalString;
+  min_order_total: DecimalString;
+  max_uses: number | null;
+  used_count: number;
+  valid_from: DateTimeString | null;
+  valid_until: DateTimeString | null;
+  is_active: boolean;
+  created_at: DateTimeString;
+  updated_at: DateTimeString;
+}
+
+export interface PromoCodeCreate {
+  /** 3..32 chars: A-Z 0-9 _ - (upper-cased by the backend). */
+  code: string;
+  /** <= 255 chars. */
+  description?: string | null;
+  discount_type: DiscountType;
+  /** percent: 1..90; fixed: > 0. */
+  value: number | DecimalString;
+  /** >= 0, default 0. */
+  min_order_total?: number | DecimalString;
+  /** >= 1 or null (unlimited). */
+  max_uses?: number | null;
+  /** Timezone-aware ISO date-time. */
+  valid_from?: DateTimeString | null;
+  valid_until?: DateTimeString | null;
+  /** default true. */
+  is_active?: boolean;
+}
+
+/** PATCH /promo-codes/{id}: every field except `code` (a sent code is ignored). */
+export type PromoCodeUpdate = Partial<Omit<PromoCodeCreate, 'code'>>;
+
+export type PromoCodeListParams = PageParams;
+
+/** POST /cart/promo-code/check: what the code would do to the current cart. */
+export interface PromoCodeQuote {
+  code: string;
+  description: string | null;
+  discount_type: DiscountType;
+  value: DecimalString;
+  discount_amount: DecimalString;
+  subtotal: DecimalString;
+  total: DecimalString;
+}
+
+// ---------- Sales statistics (admin) ----------
+
+export const STATS_PERIODS = [7, 30, 90] as const;
+export type StatsPeriod = (typeof STATS_PERIODS)[number];
+
+export interface DailySales {
+  /** YYYY-MM-DD (UTC). */
+  date: string;
+  /** Non-cancelled orders created that day. */
+  orders: number;
+  /** Paid / shipped / delivered orders, after discounts. */
+  revenue: DecimalString;
+}
+
+export interface SalesTotals {
+  orders: number;
+  revenue: DecimalString;
+  average_order: DecimalString;
+  cancelled: number;
+}
+
+export interface TopProduct {
+  /** null when the product was deleted since. */
+  product_id: number | null;
+  name: string;
+  quantity: number;
+  /** Item prices before order-level discounts. */
+  revenue: DecimalString;
+}
+
+export interface SalesStats {
+  /** YYYY-MM-DD */
+  from: string;
+  to: string;
+  /** One entry per day of the period (days without orders included). */
+  days: DailySales[];
+  totals: SalesTotals;
+  by_status: Record<OrderStatus, number>;
+  /** At most 5. */
+  top_products: TopProduct[];
+}
+
+// ---------- Password reset ----------
+
+export interface PasswordResetRequest {
+  email: string;
+}
+
+export interface PasswordResetConfirm {
+  token: string;
+  /** 8..72 chars and <= 72 bytes. */
+  new_password: string;
+}
+
+/** {"detail": "..."} informational response (202 of the reset request). */
+export interface MessageResponse {
+  detail: string;
+}

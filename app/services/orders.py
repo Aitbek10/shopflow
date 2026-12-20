@@ -6,7 +6,9 @@ so concurrent checkouts cannot oversell and concurrent cancellations cannot rest
 Lock order (PostgreSQL): checkout locks the user row, then the products in the cart in
 ``product_id`` order, then the cart rows. Deleting a product also locks the product row before
 its cart rows (ON DELETE CASCADE), and cancellations touch products in ``product_id`` order, so
-the lock order is the same everywhere and these operations cannot deadlock each other.
+the lock order is the same everywhere and these operations cannot deadlock each other. A promo
+code row is always locked last (checkout redeems it after the products, cancellation gives the
+use back after restoring stock).
 
 Unpaid (``pending``) orders hold stock. To stop a single account from hoarding it, a user may
 have at most ``MAX_PENDING_ORDERS_PER_USER`` pending orders, and pending orders older than
@@ -37,6 +39,7 @@ from app.models import (
 from app.models.order import MAX_ORDER_TOTAL
 from app.schemas.common import MAX_INT32
 from app.schemas.order import OrderCreate
+from app.services import promo_codes as promo_service
 
 logger = logging.getLogger("app.services.orders")
 
@@ -123,8 +126,12 @@ def _check_pending_limit(db: Session, user: User) -> None:
         )
 
 
-def checkout(db: Session, user: User, data: OrderCreate) -> Order:
-    """Turn the user's cart into a pending order in a single transaction."""
+def checkout(db: Session, user: User, data: OrderCreate, *, client: str = "") -> Order:
+    """Turn the user's cart into a pending order in a single transaction.
+
+    With ``data.promo_code`` the discount is applied and one use of the code is counted (see
+    app.services.promo_codes); ``client`` is the caller's address for the code-guessing throttle.
+    """
     # Free the stock held by abandoned orders first (this commits on its own).
     expire_stale_orders(db)
 
@@ -161,13 +168,27 @@ def checkout(db: Session, user: User, data: OrderCreate) -> Order:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cart is empty")
 
         order_items = [_reserve_stock(db, cart_item) for cart_item in cart_items]
-        total = sum((item.unit_price * item.quantity for item in order_items), Decimal("0.00"))
-        if total > MAX_ORDER_TOTAL:
+        subtotal = sum((item.unit_price * item.quantity for item in order_items), Decimal("0.00"))
+        if subtotal > MAX_ORDER_TOTAL:
             raise _conflict("Order total is too large: split the cart into several orders")
+
+        discount, promo_code = Decimal("0.00"), None
+        if data.promo_code is not None:
+            # The user row is locked above, so the "one use per customer" check is race-free.
+            promo = promo_service.find_applicable(
+                db, user, data.promo_code, subtotal, client=client
+            )
+            discount = promo_service.compute_discount(promo, subtotal)
+            promo_code = promo.code
+            promo_service.redeem(db, promo)
+
         order = Order(
             user_id=user.id,
             status=OrderStatus.PENDING,
-            total_amount=total,
+            subtotal=subtotal,
+            discount_amount=discount,
+            promo_code=promo_code,
+            total_amount=max(subtotal - discount, Decimal("0.00")),
             shipping_address=data.shipping_address,
             contact_phone=data.contact_phone,
             comment=data.comment,
@@ -237,6 +258,8 @@ def _set_status(db: Session, order: Order, new_status: OrderStatus) -> Order:
             raise _conflict("Order status was changed concurrently, please retry")
         if new_status == OrderStatus.CANCELLED:
             _restore_stock(db, order)
+            if order.promo_code is not None:
+                promo_service.release(db, order.promo_code)
         db.commit()
     except Exception:
         db.rollback()

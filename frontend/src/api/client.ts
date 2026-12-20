@@ -31,6 +31,10 @@ export interface RequestOptions {
   json?: unknown;
   /** application/x-www-form-urlencoded body. */
   form?: Record<string, string | number | boolean | null | undefined>;
+  /** Raw body (e.g. an image file) sent with `contentType`. */
+  body?: Blob;
+  /** Content-Type of a raw `body` (defaults to the Blob's own type). */
+  contentType?: string;
   signal?: AbortSignal;
   /** Attach the bearer token when present (default true). */
   auth?: boolean;
@@ -210,6 +214,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   } else if (options.json !== undefined) {
     body = JSON.stringify(options.json);
     headers['Content-Type'] = 'application/json';
+  } else if (options.body !== undefined) {
+    body = options.body;
+    const type = options.contentType ?? options.body.type;
+    if (type) headers['Content-Type'] = type;
   }
 
   const token = options.auth === false ? null : (options.token ?? tokenStore.get());

@@ -46,6 +46,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     queryClient.removeQueries({ queryKey: queryKeys.cart });
     queryClient.removeQueries({ queryKey: queryKeys.orders.all });
     queryClient.removeQueries({ queryKey: queryKeys.users.all });
+    queryClient.removeQueries({ queryKey: queryKeys.favorites.all });
+    queryClient.removeQueries({ queryKey: queryKeys.promoCodes.all });
+    queryClient.removeQueries({ queryKey: queryKeys.stats.all });
+    // Reviews carry is_own / my_review of the caller.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all });
     // Admins may have seen inactive products.
     void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
   }, [queryClient]);

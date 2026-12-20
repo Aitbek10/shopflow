@@ -2,7 +2,8 @@
 
 ShopFlow is a **demo / portfolio pet project**, not a real shop. Every page must keep it that way:
 fictional products only, no marketing promises (no "быстрая доставка", "гарантия", "24/7", phone
-numbers, addresses, legal entities, payment logos, reviews or ratings), and never ask for card or payment data.
+numbers, addresses, legal entities, payment logos, made-up reviews or ratings — only the real ones visitors
+leave through the reviews feature), and never ask for card or payment data.
 Ready-made copy lives in `src/lib/demo.ts` (`DEMO_NOTICE`, `DEMO_ORDER_NOTICE`, `DEMO_ORDER_PLACED_NOTE`,
 `PROJECT_FEATURES`, `PROJECT_STACK`, `PET_PROJECT_NOTE`). The `DemoBanner` and footer note are already
 rendered on every page by `AppLayout`.
@@ -22,9 +23,11 @@ npm run build      # tsc -b && vite build
 
 ```
 src/
-  api/        client.ts (request, ApiError), types.ts (all backend schemas), auth/users/catalog/cart/orders.ts
+  api/        client.ts (request, ApiError), types.ts (all backend schemas),
+              auth/users/catalog/cart/orders/favorites/reviews/promoCodes/stats.ts
   auth/       AuthContext (useAuth), AuthProvider, guards (RequireAuth, RequireAdmin)
   cart/       CartContext (useCart), CartProvider, guestCart (pure logic)
+  favorites/  FavoritesContext (useFavorites), FavoritesProvider, guestFavorites, FavoriteButton
   layout/     AppLayout, Header, Footer, DemoBanner, AdminLayout, useCategories
   lib/        errors, format, orderStatus, queryKeys, storage, slugify, catalogUrl, navigation, demo, pagination, cn ...
   ui/         design-system components, exported from src/ui/index.ts
@@ -34,8 +37,9 @@ src/
     storefront/  HomePage, CatalogPage, ProductPage, NotFoundPage      -> storefront agent
     account/     CartPage, CheckoutPage, LoginPage, RegisterPage,
                  ProfilePage, OrdersPage, OrderPage                    -> account agent
-    admin/       AdminDashboardPage, AdminProductsPage, AdminProductEditPage,
-                 AdminCategoriesPage, AdminOrdersPage, AdminUsersPage  -> admin agent
+    admin/       AdminDashboardPage, AdminStatsPage, AdminProductsPage, AdminProductEditPage,
+                 AdminCategoriesPage, AdminOrdersPage, AdminUsersPage,
+                 AdminPromoCodesPage, AdminReviewsPage                 -> admin agent
 ```
 
 * Work **only inside your area folder** (`src/pages/<area>/**`). Page-specific components go to
@@ -56,7 +60,9 @@ src/
 | `/checkout` | account/CheckoutPage | RequireAuth |
 | `/account` | account/ProfilePage | RequireAuth |
 | `/account/orders`, `/account/orders/:id` | account/OrdersPage, OrderPage (remounted per id) | RequireAuth |
-| `/admin` … `/admin/users` | admin/* (`/admin/products/new` and `/admin/products/:id` share AdminProductEditPage; `useParams().id` is undefined for "new") | RequireAdmin + AdminLayout |
+| `/account/favorites` | account/FavoritesPage (guests see the favorites kept in the browser) | — |
+| `/forgot-password`, `/reset-password?token=` | account/ForgotPasswordPage, ResetPasswordPage | — |
+| `/admin` … `/admin/users`, `/admin/stats?days=7\|30\|90`, `/admin/promo-codes`, `/admin/reviews?rating=&product=` | admin/* (`/admin/products/new` and `/admin/products/:id` share AdminProductEditPage; `useParams().id` is undefined for "new") | RequireAdmin + AdminLayout |
 
 URL helpers (`src/lib/catalogUrl.ts`): `catalogUrl({ q, category, min_price, max_price, in_stock, sort, page })`,
 `productUrl(slug)`, `orderUrl(id)`. **Catalog URL contract:**
@@ -120,6 +126,16 @@ const cancel = useMutation({
 API modules (all return typed promises; list endpoints return `Page<T> = { items, total, limit, offset }`):
 
 * `authApi`: `register(data)`, `login(email, password)` — prefer `useAuth().login/register`.
+* `favoritesApi`: `listFavorites({limit, offset})`, `getFavoriteIds()`, `addFavorite(id)`, `removeFavorite(id)` — in
+  components use `useFavorites()` / `<FavoriteButton>` (optimistic, guest storage, merge on login).
+* `reviewsApi`: `listProductReviews(productId, {limit, offset})` → `ProductReviews` (`summary`, `my_review`),
+  `createReview(productId, {rating, text})`, `updateReview(id, data)`, `deleteReview(id)`, admin: `listAllReviews({product_id?, rating?, limit, offset})`.
+* `promoCodesApi`: `checkPromoCode(code)` → `PromoCodeQuote` (cart/checkout use `usePromoCode()`), admin:
+  `listPromoCodes`, `getPromoCode`, `createPromoCode`, `updatePromoCode`, `deletePromoCode`.
+* `statsApi`: admin `getSalesStats(7 | 30 | 90)` → `SalesStats`.
+* `catalogApi` admin images: `uploadProductImage(id, file)` (check with `validateProductImageFile` from
+  `lib/productImages` first: PNG/JPEG/WebP ≤ 2 MB, never SVG), `deleteProductImage(id)`.
+* `authApi`: `requestPasswordReset(email)`, `confirmPasswordReset(token, newPassword)`.
 * `usersApi`: `getMe()`, `updateMe({ full_name?, password?, current_password? })` → `UserMeUpdated` (with a NEW
   `access_token` after a password change), admin: `listUsers({limit, offset})`, `getUser(id)`, `updateUser(id, { full_name?, is_active?, is_admin? })`.
 * `catalogApi`: `listCategories()`, `getCategory(id)`, `createCategory`, `updateCategory`, `deleteCategory`;
@@ -143,6 +159,10 @@ API modules (all return typed promises; list endpoints return `Page<T> = { items
 | admin status change | `setQueryData(orders.detail(id), order)` + `queryKeys.orders.all` |
 | admin user update | `queryKeys.users.all` (+ `useAuth().refreshUser()` if it is the current user) |
 | profile update | `useAuth().setUser(updated)`; if `updated.access_token` → `useAuth().updateToken(updated.access_token)` |
+| review create/update/delete | `queryKeys.reviews.productAll(productId)`, `queryKeys.reviews.admin()` **and** `queryKeys.products.all` (rating_avg / reviews_count) |
+| product image upload/delete | `queryKeys.products.all` |
+| promo code create/update/delete (admin) | `queryKeys.promoCodes.all` |
+| order created with a promo code | additionally `queryKeys.promoCodes.all` (used_count) and `queryKeys.stats.all` |
 
 Money is a decimal **string** (`"24990.00"`): display with `<Price value={…} />` or `formatMoney()`, compute
 with `toNumber`, `multiplyMoney`, `sumMoney` (`src/lib/format.ts`). Dates: `formatDate`, `formatDateTime`.
@@ -204,7 +224,7 @@ Success/info toasts are polite live-region announcements, errors/warnings are as
 | `Button` | `variant` primary/secondary/ghost/danger, `size` sm/md/lg, `loading`, `fullWidth`, `iconLeft`, `iconRight`, all `<button>` props (`type` defaults to "button") |
 | `LinkButton` | router `<Link>` styled as Button: `to` + Button style props |
 | `IconButton` | `label` (required, a11y name), `icon`, `variant` (ghost), `size`, `round` |
-| `Icon` | `name` (cart, user, users, search, menu, close, chevronDown/Up/Left/Right, arrowLeft/Right, plus, minus, trash, edit, check, checkCircle, filter, logout, login, package, shield, info, alert, alertCircle, home, grid, tag, externalLink, code, refresh, phone, laptop, headphones, house, box), `size`, `title` (omit = decorative) |
+| `Icon` | `name` (cart, user, users, search, menu, close, chevronDown/Up/Left/Right, arrowLeft/Right, plus, minus, trash, edit, check, checkCircle, filter, logout, login, package, shield, info, alert, alertCircle, home, grid, tag, externalLink, code, refresh, phone, laptop, headphones, house, box, heart, star, percent, key, chart; pass `fill="currentColor"` for a filled heart/star), `size`, `title` (omit = decorative) |
 | `FormField` | `label`, `hint`, `error`, `required`, `optional`, `hideLabel`, `id`; child = one control |
 | `Input` | `size`, `invalid`, `iconLeft`, `endAdornment`, all `<input>` props |
 | `Textarea`, `Select` | `Select`: `options=[{value,label}]` or `<option>` children, `placeholder` (adds an empty option) |
@@ -223,6 +243,7 @@ Success/info toasts are polite live-region announcements, errors/warnings are as
 | `Modal` | `open`, `onClose`, `title`, `description`, `footer`, `size`, `initialFocus`, `closeOnOverlayClick` (focus trap, Esc, portal, scroll lock) |
 | `ConfirmDialog` | `open`, `title`, `message`, `confirmLabel`, `cancelLabel`, `tone` primary/danger, `loading`, `onConfirm`, `onCancel` |
 | `ProductImage` | `src` (image_url), `alt`, `categorySlug`, `aspect` square/landscape/wide/fill, `rounded`, `size` (sm for thumbnails), `priority` |
+| `RatingStars` | read-only stars: `value` (0..5, decimal string ok), `size`, `label` (default "Оценка 4,3 из 5") |
 | `Breadcrumbs` | `items=[{label, to?}]` |
 | `PageHeader` | `title` (h1), `description`, `breadcrumbs`, `actions` |
 | `SegmentedControl` | `options=[{value,label}]`, `value`, `onChange`, `label` (required), `fullWidth`, `scrollable` |
@@ -230,7 +251,8 @@ Success/info toasts are polite live-region announcements, errors/warnings are as
 | `Menu` | dropdown menu button: `trigger`, `triggerLabel`, `items=[{label, icon?, to?, onSelect?, tone?} | {type:'separator'}]`, `header`, `align` |
 | `useToast`, `useFocusTrap`, `useBodyScrollLock` | hooks |
 
-Products have no photos in the demo data: always render `ProductImage` with `categorySlug={product.category?.slug}`
+Demo products have SVG art (`/images/products/<slug>.svg`), others may have an uploaded photo or nothing:
+always render `ProductImage` with `src={product.image_url}` and `categorySlug={product.category?.slug}` (fallback icon)
 (cart lines: `line.product.category_slug`).
 
 ## 8. Styling

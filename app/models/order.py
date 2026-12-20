@@ -1,8 +1,8 @@
 import enum
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -35,9 +35,20 @@ ORDER_STATUS_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
 }
 
 
+def _subtotal_default(context: Any) -> Any:
+    # An order created without an explicit subtotal has no discount: subtotal = total.
+    return context.get_current_parameters()["total_amount"]
+
+
 class Order(TimestampMixin, UpdatedAtMixin, Base):
     __tablename__ = "orders"
-    __table_args__ = (CheckConstraint("total_amount >= 0", name="total_non_negative"),)
+    __table_args__ = (
+        CheckConstraint("total_amount >= 0", name="total_non_negative"),
+        CheckConstraint("subtotal >= 0", name="subtotal_non_negative"),
+        CheckConstraint("discount_amount >= 0", name="discount_non_negative"),
+        # Sales statistics select orders by creation date.
+        Index("ix_orders_created_at", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
@@ -53,7 +64,21 @@ class Order(TimestampMixin, UpdatedAtMixin, Base):
         index=True,
         nullable=False,
     )
+    # total_amount = subtotal - discount_amount (never below 0): what the customer pays.
     total_amount: Mapped[Decimal] = mapped_column(Numeric(ORDER_TOTAL_PRECISION, 2), nullable=False)
+    # Sum of the items before the discount.
+    subtotal: Mapped[Decimal] = mapped_column(
+        Numeric(ORDER_TOTAL_PRECISION, 2), default=_subtotal_default, nullable=False
+    )
+    discount_amount: Mapped[Decimal] = mapped_column(
+        Numeric(ORDER_TOTAL_PRECISION, 2),
+        default=Decimal("0.00"),
+        server_default="0",
+        nullable=False,
+    )
+    # Snapshot of the promo code string used at checkout (not a foreign key: the order keeps it
+    # even if the code is deleted later). Codes cannot be renamed, so it identifies the code.
+    promo_code: Mapped[str | None] = mapped_column(String(32))
     shipping_address: Mapped[str] = mapped_column(Text, nullable=False)
     contact_phone: Mapped[str | None] = mapped_column(String(32))
     comment: Mapped[str | None] = mapped_column(Text)

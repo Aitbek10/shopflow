@@ -97,6 +97,12 @@ class LoginThrottle:
         with self._lock:
             self._entries.pop(key, None)
 
+    def forget_account(self, account: str) -> None:
+        """Drop the failures recorded for ``account`` from every client (e.g. after a reset)."""
+        with self._lock:
+            for key in [key for key in self._entries if key[0] == account]:
+                del self._entries[key]
+
     def clear(self) -> None:
         with self._lock:
             self._entries.clear()

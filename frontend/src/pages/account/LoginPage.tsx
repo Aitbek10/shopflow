@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatRetryAfter } from '../../lib/format';
@@ -10,7 +10,7 @@ import authStyles from './components/AuthForm.module.css';
 import { AuthShell } from './components/AuthShell';
 import { PasswordInput } from './components/PasswordInput';
 import { useApiFormError } from './hooks/useApiFormError';
-import { withNext } from './links';
+import { isPasswordResetDone, withNext, type ForgotPasswordState } from './links';
 import { hasErrors, validateEmail, validateLoginPassword, type FieldErrors } from './validation';
 
 type Field = 'email' | 'password';
@@ -31,6 +31,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [params] = useSearchParams();
+  const location = useLocation();
+  const passwordReset = isPasswordResetDone(location.state);
   const rawNext = params.get('next');
   const next = safeNextPath(rawNext);
   /** Only a validated, non-default ?next is passed on to links. */
@@ -105,14 +107,22 @@ export default function LoginPage() {
     }
   };
 
-  const notice = nextNotice(safeNext);
+  const notice = passwordReset ? null : nextNotice(safeNext);
   const locked = formError.retryIn > 0;
 
   return (
     <AuthShell
       title="Вход"
       description="Войдите, чтобы оформлять демо-заказы и смотреть их историю."
-      notice={notice ? <Alert tone="info">{notice}</Alert> : null}
+      notice={
+        passwordReset ? (
+          <Alert tone="success" role="status" title="Пароль изменён">
+            Войдите с новым паролем.
+          </Alert>
+        ) : notice ? (
+          <Alert tone="info">{notice}</Alert>
+        ) : null
+      }
       footer={
         <>
           Нет аккаунта? <Link to={withNext('/register', safeNext)}>Зарегистрироваться</Link>
@@ -143,6 +153,13 @@ export default function LoginPage() {
             onChange={(e) => onFieldChange('password', e.target.value)}
           />
         </FormField>
+        <Link
+          to="/forgot-password"
+          state={{ email: email.trim() } satisfies ForgotPasswordState}
+          className={authStyles.forgot}
+        >
+          Забыли пароль?
+        </Link>
 
         {formError.message ? (
           <Alert tone="danger" role="alert">

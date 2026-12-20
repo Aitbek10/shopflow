@@ -49,20 +49,23 @@ describe('product form model', () => {
     expect(errors.name).toBe('Не более 200 символов.');
     expect(errors.slug).toMatch(/Только строчные латинские буквы/);
     expect(errors.stock).toBe('Введите целое неотрицательное число.');
-    expect(errors.imageUrl).toMatch(/http:\/\/, https:\/\/ или \//);
+    expect(errors.imageUrl).toMatch(/https:\/\/ или \//);
     expect(validateProduct({ ...EMPTY_PRODUCT_VALUES, name: 'A', slug: 'a--b', price: '1' }).slug).toBeDefined();
     expect(validateProduct({ ...EMPTY_PRODUCT_VALUES, name: 'A', slug: 'a-b-1', price: '1', stock: '2147483648' }).stock).toBe(
       'Слишком большое число.',
     );
   });
 
-  it('accepts http(s) and root-relative image URLs only', () => {
+  it('accepts https and root-relative image URLs only', () => {
     expect(validateImageUrl('')).toBeNull();
     expect(validateImageUrl('/images/a.png')).toBeNull();
     expect(validateImageUrl('https://example.com/a.png')).toBeNull();
     expect(validateImageUrl('//example.com/a.png')).not.toBeNull();
     expect(validateImageUrl('javascript:alert(1)')).not.toBeNull();
     expect(validateImageUrl('https://exa mple.com')).not.toBeNull();
+    expect(validateImageUrl('http://example.com/a.png')).toMatch(/https:\/\//);
+    expect(validateImageUrl('/\\example.com/a.png')).not.toBeNull();
+    expect(validateImageUrl('/api/v1/products/5/image?v=0123456789ab')).toBeNull();
   });
 
   it('builds a trimmed create payload with nulls for empty optional fields', () => {

@@ -42,6 +42,7 @@ export const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
   { value: 'price_asc', label: 'Сначала дешевле' },
   { value: 'price_desc', label: 'Сначала дороже' },
   { value: 'name', label: 'По названию' },
+  { value: 'rating', label: 'Сначала с высоким рейтингом' },
 ];
 
 export const PRICE_RANGE_ERROR = 'Минимальная цена не может быть больше максимальной.';

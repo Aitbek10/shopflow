@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cn } from '../lib/cn';
+import { isDemoArt } from '../lib/productImages';
 import { productVisualKind, type ProductVisualKind } from '../lib/productVisual';
 import styles from './ProductImage.module.css';
 
@@ -90,8 +91,9 @@ export interface ProductImageProps {
 }
 
 /**
- * Product picture: the real image (lazy, object-fit: contain) when `src` is set, otherwise -
- * or when loading fails - a category gradient with a large line icon.
+ * Product picture: the real image (lazy, object-fit: contain; demo art /images/products/*.svg
+ * fills the frame) when `src` is set, otherwise - or when loading fails - a category gradient
+ * with a large line icon. The frame has a fixed aspect ratio, so nothing shifts while loading.
  */
 export function ProductImage({
   src,
@@ -106,6 +108,8 @@ export function ProductImage({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImage = Boolean(src) && failedSrc !== src;
   const kind = productVisualKind(categorySlug);
+  // Demo art is drawn edge to edge on its own gradient; photos are fitted on a plain surface.
+  const art = isDemoArt(src);
 
   return (
     <span
@@ -121,11 +125,14 @@ export function ProductImage({
     >
       {showImage && src ? (
         <img
-          className={styles.image}
+          className={cn(styles.image, art && styles.art)}
           src={src}
           alt={alt}
+          width={400}
+          height={400}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
+          fetchPriority={priority ? 'high' : undefined}
           onError={() => setFailedSrc(src)}
         />
       ) : (

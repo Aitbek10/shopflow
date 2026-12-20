@@ -75,10 +75,23 @@ def test_other_build_files_are_served(spa_client: TestClient) -> None:
     assert response.headers["cache-control"] == NO_CACHE
 
 
-def test_missing_asset_is_404_not_html(spa_client: TestClient) -> None:
-    response = spa_client.get("/assets/old-build-123.js")
+@pytest.mark.parametrize("path", ["/assets/old-build-123.js", "/images/products/missing.svg"])
+def test_missing_static_file_is_404_not_html(spa_client: TestClient, path: str) -> None:
+    response = spa_client.get(path)
     assert response.status_code == 404
     assert response.headers["content-type"].startswith("application/json")
+
+
+def test_demo_product_images_are_served(spa_client: TestClient, dist_dir: Path) -> None:
+    (dist_dir / "images" / "products").mkdir(parents=True)
+    (dist_dir / "images" / "products" / "vega-14.svg").write_text(
+        "<svg xmlns='http://www.w3.org/2000/svg'/>", "utf-8"
+    )
+    response = spa_client.get("/images/products/vega-14.svg")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/svg+xml; charset=utf-8"
+    assert response.headers["cache-control"] == NO_CACHE
+    assert response.headers["content-security-policy"] == CONTENT_SECURITY_POLICY
 
 
 @pytest.mark.parametrize(

@@ -121,14 +121,20 @@ export function parseStock(input: string): StockResult {
   return { value };
 }
 
-/** Image URL: absolute http(s) or a root-relative path ("/images/x.png"). */
+/**
+ * Image URL: absolute https (the CSP allows only https images) or a same-origin path
+ * ("/images/x.png"; not "//host" or "/\\host"). Same rule as the backend.
+ */
 export function validateImageUrl(input: string): string | null {
   const url = input.trim();
   if (!url) return null;
   if (url.length > IMAGE_URL_MAX) return `Не более ${IMAGE_URL_MAX} символов.`;
-  if (/\s/.test(url)) return 'Ссылка не должна содержать пробелов.';
-  if (url.startsWith('/') && !url.startsWith('//')) return null;
-  if (/^https?:\/\//i.test(url)) {
+  // eslint-disable-next-line no-control-regex
+  if (/[\s\u0000-\u001f\u007f]/.test(url)) return 'Ссылка не должна содержать пробелов.';
+  if (url.startsWith('/')) {
+    return url.startsWith('//') || url.startsWith('/\\') ? 'Некорректный путь: используйте один символ «/» в начале.' : null;
+  }
+  if (/^https:\/\//i.test(url)) {
     try {
       new URL(url);
       return null;
@@ -136,7 +142,8 @@ export function validateImageUrl(input: string): string | null {
       return 'Некорректная ссылка.';
     }
   }
-  return 'Ссылка должна начинаться с http://, https:// или / (путь на этом сайте).';
+  if (/^http:\/\//i.test(url)) return 'Используйте https://: ссылки http:// не показываются на сайте.';
+  return 'Ссылка должна начинаться с https:// или / (путь на этом сайте).';
 }
 
 /** Usable preview URL or null. */

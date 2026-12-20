@@ -16,6 +16,7 @@ class Product(TimestampMixin, UpdatedAtMixin, Base):
     __table_args__ = (
         CheckConstraint("price >= 0", name="price_non_negative"),
         CheckConstraint("stock >= 0", name="stock_non_negative"),
+        CheckConstraint("reviews_count >= 0", name="reviews_count_non_negative"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -28,6 +29,13 @@ class Product(TimestampMixin, UpdatedAtMixin, Base):
     image_url: Mapped[str | None] = mapped_column(String(500))
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL"), index=True
+    )
+    # Denormalized from the reviews table: app.services.reviews recomputes both in the same
+    # transaction as every review change, so the catalog can show and sort by the rating
+    # without a join. NULL rating = no reviews yet.
+    rating_avg: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
+    reviews_count: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
     )
 
     category: Mapped["Category | None"] = relationship(back_populates="products", lazy="joined")

@@ -37,7 +37,12 @@ export type IconName =
   | 'laptop'
   | 'headphones'
   | 'house'
-  | 'box';
+  | 'box'
+  | 'heart'
+  | 'star'
+  | 'percent'
+  | 'key'
+  | 'chart';
 
 const PATHS: Record<IconName, ReactNode> = {
   cart: (
@@ -205,6 +210,26 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" />
     </>
   ),
+  /** Pass fill="currentColor" for the filled (active) heart. */
+  heart: (
+    <path d="M12 20.3s-7.4-4.5-9.1-9.3C1.7 7.5 4 4.4 7.3 4.4c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.1 9.3-9.1 9.3Z" />
+  ),
+  /** Pass fill="currentColor" for a filled star. */
+  star: <path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6Z" />,
+  percent: (
+    <>
+      <path d="M19 5 5 19" />
+      <circle cx="7" cy="7" r="2.5" />
+      <circle cx="17" cy="17" r="2.5" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="8" cy="15" r="4.5" />
+      <path d="m11.3 11.7 8.2-8.2M16.5 6.5l2.5 2.5M14 9l2 2" />
+    </>
+  ),
+  chart: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />,
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

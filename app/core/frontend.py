@@ -35,6 +35,9 @@ CONTENT_SECURITY_POLICY = (
 ASSET_CACHE = "public, max-age=31536000, immutable"  # file names under /assets/ carry a hash
 NO_CACHE = "no-cache"  # index.html and other unhashed files: always revalidate
 
+# Directories of the build that only hold files: a missing file there is a 404, never index.html.
+STATIC_FILE_PREFIXES = ("assets/", "images/")
+
 # Paths that belong to the backend: an unknown path under them is a JSON 404, never index.html.
 BACKEND_PREFIXES = ("/api/", "/docs", "/redoc")
 
@@ -104,8 +107,9 @@ def mount_frontend(app: FastAPI, dist_dir: str) -> None:
             is_asset = full_path.startswith("assets/")
             return file_response(request, candidate, ASSET_CACHE if is_asset else NO_CACHE)
 
-        if full_path.startswith("assets/"):
-            # A missing hashed asset (an old build) must be a 404, not the HTML page.
+        if full_path.startswith(STATIC_FILE_PREFIXES):
+            # A missing hashed asset (an old build) or product picture must be a 404, not the
+            # HTML page (the storefront then shows its placeholder).
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
         # Client-side routes (/catalog, /product/..., /admin/...) all get the SPA shell.
         return file_response(request, index, NO_CACHE)

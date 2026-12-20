@@ -18,6 +18,45 @@
 
 .media {
   position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+/* Gentle zoom of the picture when the card is hovered. */
+.media img {
+  transition: transform var(--transition-slow);
+}
+
+.inner:hover .media img {
+  transform: scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inner:hover .media img {
+    transform: none;
+  }
+}
+
+/* Above the stretched link so the heart stays clickable. */
+.favorite {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 2;
+  display: flex;
+}
+
+.rating {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.ratingValue {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
 }
 
 .badge {

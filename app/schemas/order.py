@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from app.models.order import OrderStatus
 from app.schemas.common import InputModel
@@ -13,6 +13,13 @@ class OrderCreate(InputModel):
     shipping_address: str = Field(min_length=5, max_length=1000)
     contact_phone: str | None = Field(default=None, max_length=32)
     comment: str | None = Field(default=None, max_length=2000)
+    # Optional discount code, case-insensitive; blank means "no code".
+    promo_code: str | None = Field(default=None, max_length=64)
+
+    @field_validator("promo_code")
+    @classmethod
+    def _blank_promo_code_is_none(cls, value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
 
 
 class OrderStatusUpdate(InputModel):
@@ -39,7 +46,10 @@ class OrderRead(BaseModel):
     id: int
     user_id: int
     status: OrderStatus
-    total_amount: Decimal
+    subtotal: Decimal  # items before the discount
+    discount_amount: Decimal
+    promo_code: str | None
+    total_amount: Decimal  # subtotal - discount_amount: what the customer pays
     shipping_address: str
     contact_phone: str | None
     comment: str | None

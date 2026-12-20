@@ -1,7 +1,8 @@
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import AfterValidator
 
 from app.api.deps import AdminUser, DbSession, OptionalUser
@@ -10,6 +11,7 @@ from app.models import Product, User
 from app.schemas.common import Page, reject_nul
 from app.schemas.product import ProductCreate, ProductRead, ProductSort, ProductUpdate
 from app.services import catalog
+from app.services import images as image_service
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -86,6 +88,111 @@ def update_product(
 ) -> Product:
     product = catalog.get_product(db, product_id, include_inactive=True)
     return catalog.update_product(db, product, payload)
+
+
+@dataclass(frozen=True, slots=True)
+class ImageUpload:
+    data: bytes
+    content_type: str
+
+
+async def read_image_upload(request: Request, _admin: AdminUser) -> ImageUpload:
+    """The raw request body, read only after the admin check and never beyond the size limit."""
+    content_type = image_service.normalize_content_type(request.headers.get("content-type"))
+    if content_type not in image_service.ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=image_service.UNSUPPORTED_TYPE,
+        )
+    too_large = HTTPException(
+        status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=image_service.TOO_LARGE
+    )
+    declared = request.headers.get("content-length")
+    if (
+        declared is not None
+        and declared.isdigit()
+        and int(declared) > image_service.MAX_IMAGE_BYTES
+    ):
+        raise too_large
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > image_service.MAX_IMAGE_BYTES:
+            raise too_large
+    return ImageUpload(data=bytes(body), content_type=content_type)
+
+
+@router.put(
+    "/{product_id}/image",
+    response_model=ProductRead,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                mime: {"schema": {"type": "string", "format": "binary"}}
+                for mime in image_service.ALLOWED_IMAGE_TYPES
+            },
+        }
+    },
+)
+def upload_product_image(
+    product_id: IdPath, db: DbSession, upload: Annotated[ImageUpload, Depends(read_image_upload)]
+) -> Product:
+    """Upload the product photo (admin): the raw file as the request body.
+
+    Content-Type `image/png`, `image/jpeg` or `image/webp`, at most 2 MB (413 above). The file
+    must really be of the declared type (415 otherwise; SVG, GIF and other formats are refused).
+    The image is stored in the database and `image_url` becomes
+    `/api/v1/products/{id}/image?v=<version>`.
+    """
+    product = catalog.get_product(db, product_id, include_inactive=True)
+    return image_service.save_image(db, product, upload.data, upload.content_type)
+
+
+@router.delete("/{product_id}/image", response_model=ProductRead)
+def delete_product_image(product_id: IdPath, db: DbSession, _admin: AdminUser) -> Product:
+    """Remove the uploaded photo (admin). Demo products get their demo art back, others none."""
+    product = catalog.get_product(db, product_id, include_inactive=True)
+    return image_service.delete_image(db, product)
+
+
+@router.get(
+    "/{product_id}/image",
+    response_class=Response,
+    responses={200: {"content": {mime: {} for mime in image_service.ALLOWED_IMAGE_TYPES}}},
+)
+def get_product_image(
+    product_id: IdPath,
+    request: Request,
+    db: DbSession,
+    user: OptionalUser,
+    v: Annotated[str | None, Query(max_length=64)] = None,
+) -> Response:
+    """The uploaded photo (public for active products; admins also see inactive ones).
+
+    Cached for a year when `v` matches the current version (the URL changes with every upload),
+    otherwise revalidated with the ETag.
+    """
+    product = catalog.get_product(db, product_id, include_inactive=_is_admin(user))
+    image = image_service.get_image(db, product_id)
+    etag = f'"{image.sha256}"'
+    if not product.is_active:
+        cache_control = "private, no-cache"  # visible to admins only
+    elif v is not None and v == image_service.image_version(image.sha256):
+        cache_control = "public, max-age=31536000, immutable"
+    else:
+        cache_control = "no-cache"
+    headers = {
+        "ETag": etag,
+        "Cache-Control": cache_control,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Disposition": "inline",
+    }
+    if_none_match = request.headers.get("if-none-match", "")
+    if etag in [tag.strip() for tag in if_none_match.split(",")]:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return Response(content=image.data, media_type=image.content_type, headers=headers)
 
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)

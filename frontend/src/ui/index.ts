@@ -44,6 +44,7 @@ export { Modal, ConfirmDialog, type ModalProps, type ConfirmDialogProps } from '
 export { ToastProvider } from './Toasts';
 export { useToast, type ToastApi, type ToastOptions, type ToastTone } from './toastContext';
 export { ProductImage, type ProductImageProps } from './ProductImage';
+export { RatingStars, type RatingStarsProps } from './RatingStars';
 export { Breadcrumbs, type BreadcrumbItem, type BreadcrumbsProps } from './Breadcrumbs';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from './SegmentedControl';

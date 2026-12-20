@@ -82,3 +82,24 @@ export function deleteProduct(id: number): Promise<void> {
 export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return request<HealthResponse>('/health', { signal, auth: false });
 }
+
+// ---------- Product images (admin) ----------
+
+/**
+ * Admin: PUT /products/{id}/image - the raw file as the body (PNG, JPEG or WebP, max 2 MB).
+ * `image_url` becomes "/api/v1/products/{id}/image?v=<hash>". Check the file first with
+ * `validateProductImageFile` (lib/productImages). Errors: 400 empty, 413 too large,
+ * 415 unsupported type / content mismatch, 409 concurrent change.
+ */
+export function uploadProductImage(id: number, file: Blob): Promise<ProductRead> {
+  return request<ProductRead>(`/products/${id}/image`, {
+    method: 'PUT',
+    body: file,
+    contentType: file.type,
+  });
+}
+
+/** Admin: DELETE /products/{id}/image - demo products get their demo art back, others null. Idempotent. */
+export function deleteProductImage(id: number): Promise<ProductRead> {
+  return request<ProductRead>(`/products/${id}/image`, { method: 'DELETE' });
+}

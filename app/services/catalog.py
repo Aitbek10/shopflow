@@ -33,6 +33,14 @@ _PRODUCT_ORDERING: dict[ProductSort, tuple[ColumnElement[Any], ...]] = {
     ProductSort.PRICE_DESC: (Product.price.desc(), Product.id.asc()),
     # lower() gives the same case-insensitive order on PostgreSQL and SQLite.
     ProductSort.NAME: (func.lower(Product.name).asc(), Product.id.asc()),
+    # Best rated first; products without reviews (NULL rating) last on every database
+    # ("IS NULL" sorts false before true). Ties: more reviews first.
+    ProductSort.RATING: (
+        Product.rating_avg.is_(None).asc(),
+        Product.rating_avg.desc(),
+        Product.reviews_count.desc(),
+        Product.id.asc(),
+    ),
 }
 
 

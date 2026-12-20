@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { errorMessage } from '../../api';
 import { useCart, type CartLine } from '../../cart/CartContext';
 import { DEMO_ORDER_NOTICE } from '../../lib/demo';
-import { formatCount } from '../../lib/format';
+import { formatCount, formatMoney } from '../../lib/format';
 import { loginPath } from '../../lib/navigation';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -25,7 +25,9 @@ import {
 } from '../../ui';
 import styles from './CartPage.module.css';
 import { CartLineItem } from './components/CartLineItem';
+import { PromoCodeField } from './components/PromoCodeField';
 import { useCartLineChecks } from './hooks/useCartLineChecks';
+import { usePromoCode } from './hooks/usePromoCode';
 import { withNext } from './links';
 
 const BREADCRUMBS = [{ label: 'Главная', to: '/' }, { label: 'Корзина' }];
@@ -64,6 +66,8 @@ export default function CartPage() {
   const [clearing, setClearing] = useState(false);
   const { checks, problemLines, hasProblems, anyPriceChanged } = useCartLineChecks(cart.items, cart.mode);
   const isGuest = cart.mode === 'guest';
+  const promo = usePromoCode();
+  const quote = promo.quote;
 
   // Fresh stock / availability for the server cart every time the page is opened.
   useEffect(() => {
@@ -185,16 +189,24 @@ export default function CartPage() {
               <div className={styles.totalRow}>
                 <dt>Товары, {formatCount(cart.totalQuantity)}</dt>
                 <dd>
-                  <Price value={cart.totalAmount} size="sm" />
+                  <Price value={quote ? quote.subtotal : cart.totalAmount} size="sm" />
                 </dd>
               </div>
+              {quote ? (
+                <div className={`${styles.totalRow} ${styles.discount}`}>
+                  <dt>Скидка по промокоду {quote.code}</dt>
+                  <dd>−{formatMoney(quote.discount_amount)}</dd>
+                </div>
+              ) : null}
               <div className={`${styles.totalRow} ${styles.grandTotal}`}>
                 <dt>Итого</dt>
                 <dd>
-                  <Price value={cart.totalAmount} size="lg" />
+                  <Price value={quote ? quote.total : cart.totalAmount} size="lg" />
                 </dd>
               </div>
             </dl>
+
+            <PromoCodeField promo={promo} loginNext="/cart" />
             {isGuest && anyPriceChanged ? (
               <p className={styles.hint}>Цены некоторых товаров изменились — сумма пересчитается после входа.</p>
             ) : null}

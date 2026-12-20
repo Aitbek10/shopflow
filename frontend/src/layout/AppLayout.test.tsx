@@ -76,6 +76,9 @@ describe('AppLayout', () => {
     renderLayout({ route: '/admin', auth: 'admin' });
     const nav = await screen.findByRole('navigation', { name: 'Разделы админ-панели' });
     expect(within(nav).getByRole('link', { name: 'Обзор' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Статистика' })).toHaveAttribute('href', '/admin/stats');
+    expect(within(nav).getByRole('link', { name: 'Промокоды' })).toHaveAttribute('href', '/admin/promo-codes');
+    expect(within(nav).getByRole('link', { name: 'Отзывы' })).toHaveAttribute('href', '/admin/reviews');
     expect(screen.getByRole('complementary', { name: 'Демо-проект' })).toBeInTheDocument();
   });
 });

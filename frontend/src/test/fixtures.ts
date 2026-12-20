@@ -7,7 +7,10 @@ import type {
   OrderStatus,
   Page,
   ProductRead,
+  ProductReviews,
   ProductShort,
+  PromoCodeQuote,
+  ReviewRead,
   UserRead,
 } from '../api/types';
 import type { CartLine } from '../cart/CartContext';
@@ -43,6 +46,8 @@ export function makeProduct(overrides: Partial<ProductRead> = {}): ProductRead {
     image_url: null,
     category_id: category?.id ?? null,
     category,
+    rating_avg: null,
+    reviews_count: 0,
     created_at: CREATED,
     updated_at: CREATED,
     ...overrides,
@@ -118,11 +123,15 @@ export function makeOrder(overrides: Partial<OrderRead> = {}, status: OrderStatu
     { product_id: 1, product_name: 'Смартфон Nova X1', unit_price: '24990.00', quantity: 1, subtotal: '24990.00' },
     { product_id: 8, product_name: 'Наушники Pulse ANC', unit_price: '8990.00', quantity: 2, subtotal: '17980.00' },
   ];
+  const subtotal = toDecimalString(items.reduce((a, i) => a + Number(i.subtotal), 0));
   return {
     id: 42,
     user_id: customerUser.id,
     status,
-    total_amount: toDecimalString(items.reduce((a, i) => a + Number(i.subtotal), 0)),
+    subtotal,
+    discount_amount: '0.00',
+    promo_code: null,
+    total_amount: subtotal,
     shipping_address: 'г. Демоград, ул. Тестовая, д. 1',
     contact_phone: null,
     comment: null,
@@ -140,5 +149,49 @@ export const orders: OrderRead[] = [
   makeOrder({ id: 39 }, 'delivered'),
   makeOrder({ id: 38 }, 'cancelled'),
 ];
+
+/** Review fixture (ReviewRead). */
+export function makeReview(overrides: Partial<ReviewRead> = {}): ReviewRead {
+  return {
+    id: 501,
+    product_id: 1,
+    rating: 5,
+    text: 'Отличный вымышленный смартфон.',
+    author_name: 'Анна',
+    verified_purchase: false,
+    is_own: false,
+    created_at: '2026-12-18T10:00:00Z',
+    updated_at: '2026-12-18T10:00:00Z',
+    ...overrides,
+  };
+}
+
+export function makeProductReviews(
+  items: ReviewRead[],
+  overrides: Partial<ProductReviews> = {},
+): ProductReviews {
+  const distribution: Record<string, number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+  for (const r of items) distribution[String(r.rating)] += 1;
+  const avg = items.length ? items.reduce((a, r) => a + r.rating, 0) / items.length : null;
+  return {
+    items,
+    total: items.length,
+    limit: 5,
+    offset: 0,
+    summary: { average: avg === null ? null : avg.toFixed(2), count: items.length, distribution },
+    my_review: items.find((r) => r.is_own) ?? null,
+    ...overrides,
+  };
+}
+
+export const promoQuote: PromoCodeQuote = {
+  code: 'DEMO10',
+  description: 'Скидка 10% для знакомства с демо-магазином',
+  discount_type: 'percent',
+  value: '10.00',
+  discount_amount: '2499.00',
+  subtotal: '24990.00',
+  total: '22491.00',
+};
 
 export const token = 'header.eyJzdWIiOiIyIiwiZXhwIjo0MTAyNDQ0ODAwfQ.signature';

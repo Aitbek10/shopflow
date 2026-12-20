@@ -54,6 +54,8 @@ export const STORAGE_KEYS = {
   guestCart: 'shopflow.guestCart',
   demoBannerCollapsed: 'shopflow.demoBannerCollapsed',
   cartCategoryHints: 'shopflow.cartCategoryHints',
+  guestFavorites: 'shopflow.guestFavorites',
+  promoCode: 'shopflow.promoCode',
 } as const;
 
 function getSession(): Storage | null {

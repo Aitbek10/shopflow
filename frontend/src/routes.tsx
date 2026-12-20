@@ -17,6 +17,9 @@ const RegisterPage = lazy(() => import('./pages/account/RegisterPage'));
 const ProfilePage = lazy(() => import('./pages/account/ProfilePage'));
 const OrdersPage = lazy(() => import('./pages/account/OrdersPage'));
 const OrderPage = lazy(() => import('./pages/account/OrderPage'));
+const FavoritesPage = lazy(() => import('./pages/account/FavoritesPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/account/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/account/ResetPasswordPage'));
 // Admin
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
 const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage'));
@@ -24,6 +27,9 @@ const AdminProductEditPage = lazy(() => import('./pages/admin/AdminProductEditPa
 const AdminCategoriesPage = lazy(() => import('./pages/admin/AdminCategoriesPage'));
 const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
+const AdminStatsPage = lazy(() => import('./pages/admin/AdminStatsPage'));
+const AdminPromoCodesPage = lazy(() => import('./pages/admin/AdminPromoCodesPage'));
+const AdminReviewsPage = lazy(() => import('./pages/admin/AdminReviewsPage'));
 
 /** Remounts the page when a URL param changes (fresh state per product/order). */
 function KeyedByParam({ param, component: Page }: { param: string; component: ComponentType }) {
@@ -41,6 +47,10 @@ export function AppRoutes() {
         <Route path="cart" element={<CartPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+        {/* Guests see the favorites kept in this browser. */}
+        <Route path="account/favorites" element={<FavoritesPage />} />
 
         <Route element={<RequireAuth />}>
           <Route path="checkout" element={<CheckoutPage />} />
@@ -58,6 +68,9 @@ export function AppRoutes() {
             <Route path="categories" element={<AdminCategoriesPage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="users" element={<AdminUsersPage />} />
+            <Route path="stats" element={<AdminStatsPage />} />
+            <Route path="promo-codes" element={<AdminPromoCodesPage />} />
+            <Route path="reviews" element={<AdminReviewsPage />} />
           </Route>
         </Route>
 

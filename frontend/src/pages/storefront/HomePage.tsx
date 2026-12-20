@@ -17,6 +17,14 @@ import styles from './HomePage.module.css';
 
 const NEW_PRODUCTS_PARAMS: ProductListParams = { sort: 'newest', limit: 8 };
 
+/** Decorative demo art in the hero (the category icon stays underneath as a fallback). */
+const HERO_ART = [
+  { src: '/images/products/nova-x-128gb.svg', icon: CATEGORY_ICONS.smartphones, className: styles.artSmartphones },
+  { src: '/images/products/vega-14.svg', icon: CATEGORY_ICONS.laptops, className: styles.artLaptops },
+  { src: '/images/products/bassline-700.svg', icon: CATEGORY_ICONS.audio, className: styles.artAudio },
+  { src: '/images/products/lumi-e27.svg', icon: CATEGORY_ICONS['smart-home'], className: styles.artSmartHome },
+];
+
 function Hero() {
   return (
     <section className={styles.hero} aria-labelledby="home-title">
@@ -42,18 +50,12 @@ function Hero() {
         </div>
       </div>
       <div className={styles.heroArt} aria-hidden="true">
-        <span className={cn(styles.artTile, styles.artSmartphones)}>
-          <Icon name={CATEGORY_ICONS.smartphones} size={44} strokeWidth={1.4} />
-        </span>
-        <span className={cn(styles.artTile, styles.artLaptops)}>
-          <Icon name={CATEGORY_ICONS.laptops} size={52} strokeWidth={1.4} />
-        </span>
-        <span className={cn(styles.artTile, styles.artAudio)}>
-          <Icon name={CATEGORY_ICONS.audio} size={48} strokeWidth={1.4} />
-        </span>
-        <span className={cn(styles.artTile, styles.artSmartHome)}>
-          <Icon name={CATEGORY_ICONS['smart-home']} size={46} strokeWidth={1.4} />
-        </span>
+        {HERO_ART.map((art) => (
+          <span key={art.src} className={cn(styles.artTile, art.className)}>
+            <Icon name={art.icon} size={46} strokeWidth={1.4} />
+            <img className={styles.artImage} src={art.src} alt="" width={400} height={400} decoding="async" />
+          </span>
+        ))}
       </div>
     </section>
   );

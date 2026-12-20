@@ -26,7 +26,9 @@ import {
 } from '../../ui';
 import styles from './CheckoutPage.module.css';
 import { CheckoutSummary } from './components/CheckoutSummary';
+import { PromoCodeField } from './components/PromoCodeField';
 import { LINE_PROBLEM_TEXT, useCartLineChecks } from './hooks/useCartLineChecks';
+import { isPromoError, promoErrorMessage, usePromoCode } from './hooks/usePromoCode';
 import type { JustPlacedState } from './links';
 import {
   ADDRESS_MAX,
@@ -66,6 +68,9 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { problemLines, hasProblems, checks } = useCartLineChecks(cart.items, cart.mode);
+  const promo = usePromoCode();
+  /** The promo code was rejected when placing the order. */
+  const [promoFailure, setPromoFailure] = useState<{ code: string; message: string } | null>(null);
 
   const [values, setValues] = useState<Record<Field, string>>({ address: '', phone: '', comment: '' });
   const [errors, setErrors] = useState<FieldErrors<Field>>({});
@@ -88,7 +93,9 @@ export default function CheckoutPage() {
   const placeOrder = useMutation({
     mutationFn: (data: OrderCreate) => ordersApi.createOrder(data),
     onSuccess: (order) => {
+      if (order.promo_code) promo.remove();
       queryClient.setQueryData(queryKeys.orders.detail(order.id), order);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.promoCodes.all });
       // The backend empties the cart on checkout.
       queryClient.setQueryData(queryKeys.cart, EMPTY_CART);
       void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
@@ -102,6 +109,13 @@ export default function CheckoutPage() {
         toast.info('Корзина пуста — добавьте товары, чтобы оформить заказ.');
         void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
         navigate('/cart', { replace: true });
+        return;
+      }
+      if (isPromoError(error)) {
+        // The code stopped working (expired, limit reached, ...): nothing was ordered.
+        setPromoFailure({ code: promo.code ?? '', message: promoErrorMessage(error) });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.promoCodes.all });
+        requestAnimationFrame(() => formErrorRef.current?.focus());
         return;
       }
       setFormError(error instanceof ApiError ? error : new ApiError({ status: 0, message: errorMessage(error) }));
@@ -148,10 +162,12 @@ export default function CheckoutPage() {
     }
     submittingRef.current = true;
     setFormError(null);
+    setPromoFailure(null);
     placeOrder.mutate({
       shipping_address: values.address.trim(),
       contact_phone: optionalText(values.phone),
       comment: optionalText(values.comment),
+      ...(promo.code ? { promo_code: promo.code } : {}),
     });
   };
 
@@ -298,6 +314,28 @@ export default function CheckoutPage() {
             </Alert>
           ) : null}
 
+          {promoFailure ? (
+            <div ref={formErrorRef} tabIndex={-1} className={styles.formError}>
+              <Alert tone="warning" role="alert" title={`Промокод ${promoFailure.code} не сработал`}>
+                {promoFailure.message} Заказ не оформлен.{' '}
+                {promo.code ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      promo.remove();
+                      setPromoFailure(null);
+                    }}
+                  >
+                    Убрать промокод
+                  </Button>
+                ) : (
+                  'Промокод убран — можно оформить заказ без скидки.'
+                )}
+              </Alert>
+            </div>
+          ) : null}
+
           {formError ? (
             <div ref={formErrorRef} tabIndex={-1} className={styles.formError}>
               <Alert tone="danger" role="alert" title="Не удалось оформить заказ">
@@ -331,7 +369,14 @@ export default function CheckoutPage() {
         </form>
 
         <aside aria-labelledby="checkout-summary-title" className={styles.aside}>
-          <CheckoutSummary items={cart.items} totalQuantity={cart.totalQuantity} totalAmount={cart.totalAmount} />
+          <CheckoutSummary
+            items={cart.items}
+            totalQuantity={cart.totalQuantity}
+            totalAmount={cart.totalAmount}
+            quote={promo.quote}
+          >
+            <PromoCodeField promo={promo} loginNext="/checkout" />
+          </CheckoutSummary>
         </aside>
       </div>
     );

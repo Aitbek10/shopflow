@@ -17,6 +17,7 @@ export function AccountNav() {
   const items: NavItem[] = [
     { to: '/account', label: 'Профиль', icon: 'user', end: true },
     { to: '/account/orders', label: 'Мои заказы', icon: 'package' },
+    { to: '/account/favorites', label: 'Избранное', icon: 'heart' },
     { to: '/cart', label: 'Корзина', icon: 'cart' },
   ];
   if (isAdmin) items.push({ to: '/admin', label: 'Админ-панель', icon: 'shield' });

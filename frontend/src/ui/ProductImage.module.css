@@ -46,6 +46,20 @@
   background: var(--color-surface);
 }
 
+/* Demo art: drawn on its own gradient, cropped to the frame (the device sits in the safe centre). */
+.art {
+  padding: 0;
+  object-fit: cover;
+  background: transparent;
+  transition: transform var(--transition-slow);
+}
+
+@media (prefers-color-scheme: dark) {
+  .art {
+    filter: brightness(0.8) saturate(1.05);
+  }
+}
+
 .placeholder {
   position: absolute;
   inset: 0;

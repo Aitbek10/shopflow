@@ -2,8 +2,10 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import type { ProductRead } from '../../../api/types';
 import { useCart } from '../../../cart/CartContext';
+import { FavoriteButton } from '../../../favorites/FavoriteButton';
 import { productUrl } from '../../../lib/catalogUrl';
-import { Button, Card, Icon, Price, ProductImage, Skeleton } from '../../../ui';
+import { formatCount, formatRating, REVIEW_FORMS } from '../../../lib/format';
+import { Button, Card, Icon, Price, ProductImage, RatingStars, Skeleton } from '../../../ui';
 import { useAddToCart } from '../hooks/useAddToCart';
 import { isPurchasable } from '../stock';
 import { Highlight } from './Highlight';
@@ -16,15 +18,23 @@ export interface ProductCardProps {
   highlight?: string | null;
   /** Heading level of the product name (h3 inside a section with an h2). Default h3. */
   headingAs?: 'h2' | 'h3' | 'h4';
+  /** Eager-load the picture (first cards above the fold). */
+  priority?: boolean;
   className?: string;
 }
 
 /**
- * Product tile: category placeholder image, category, name (the whole card links to the product page),
- * price, stock badge and an "В корзину" button (disabled when out of stock).
+ * Product tile: picture (or category placeholder), favorite heart, category, name (the whole card
+ * links to the product page), rating, price, stock badge and an "В корзину" button (disabled when out of stock).
  * Reusable across areas: import { ProductCard } from 'src/pages/storefront/components/ProductCard'.
  */
-export function ProductCard({ product, highlight, headingAs: Heading = 'h3', className }: ProductCardProps) {
+export function ProductCard({
+  product,
+  highlight,
+  headingAs: Heading = 'h3',
+  priority = false,
+  className,
+}: ProductCardProps) {
   const cart = useCart();
   const addToCart = useAddToCart();
   const [busy, setBusy] = useState(false);
@@ -53,9 +63,13 @@ export function ProductCard({ product, highlight, headingAs: Heading = 'h3', cla
             categorySlug={product.category?.slug}
             aspect="landscape"
             rounded="sm"
+            priority={priority}
           />
           <span className={styles.badge}>
             <StockBadge stock={product.stock} isActive={product.is_active} />
+          </span>
+          <span className={styles.favorite}>
+            <FavoriteButton productId={product.id} productName={product.name} />
           </span>
         </div>
 
@@ -66,6 +80,18 @@ export function ProductCard({ product, highlight, headingAs: Heading = 'h3', cla
               <Highlight text={product.name} query={highlight} />
             </Link>
           </Heading>
+          {product.reviews_count > 0 && product.rating_avg ? (
+            <p className={styles.rating}>
+              <RatingStars value={product.rating_avg} size={14} />
+              <span className={styles.ratingValue} aria-hidden="true">
+                {formatRating(product.rating_avg)}
+              </span>
+              <span className={styles.ratingCount}>
+                <span aria-hidden="true">({product.reviews_count})</span>
+                <span className="visually-hidden">, {formatCount(product.reviews_count, REVIEW_FORMS)}</span>
+              </span>
+            </p>
+          ) : null}
 
           <div className={styles.footer}>
             <div className={styles.priceBlock}>

@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from app import initial_data
 from app.core.config import DEFAULT_SECRET_KEY, EXAMPLE_DB_PASSWORD, Settings
 from app.core.security import verify_password
-from app.models import Category, Product, User
+from app.models import Category, Product, PromoCode, User
 from tests.conftest import API, login
 
 STRONG_KEY = "k" * 40
@@ -252,3 +252,86 @@ def test_production_accepts_real_secrets():
         DATABASE_URL="postgresql+psycopg://shopflow:s3cr3t-Db_pass@db:5432/shopflow",
     )
     assert settings.ENVIRONMENT == "production"
+
+
+# ---------- demo art and demo promo codes ----------
+
+
+def test_demo_products_get_demo_art(db, configure):
+    configure(FIRST_ADMIN_EMAIL=None, SEED_DEMO_DATA=True)
+
+    initial_data.init_data(db)
+
+    images = dict(db.execute(select(Product.slug, Product.image_url)).all())
+    assert images == {
+        demo.slug: f"/images/products/{demo.slug}.svg" for demo in initial_data.DEMO_PRODUCTS
+    }
+
+
+def test_demo_art_backfilled_for_an_existing_catalog(db, configure, create_product):
+    """A catalog seeded by an older version (no pictures) gets them on the next start."""
+    old_demo = create_product(slug="vega-14")
+    custom_picture = create_product(slug="boom-mini")
+    custom_picture.image_url = "https://img.example.com/boom.png"
+    not_demo = create_product(slug="my-own-product")
+    db.commit()
+    configure(FIRST_ADMIN_EMAIL=None, SEED_DEMO_DATA=True)
+
+    initial_data.init_data(db)
+    initial_data.init_data(db)  # idempotent
+
+    db.expire_all()
+    assert db.get(Product, old_demo.id).image_url == "/images/products/vega-14.svg"
+    assert db.get(Product, custom_picture.id).image_url == "https://img.example.com/boom.png"
+    assert db.get(Product, not_demo.id).image_url is None
+
+
+def test_no_demo_art_or_promo_codes_without_seed_flag(db, configure, create_product):
+    product = create_product(slug="vega-14")
+    configure(FIRST_ADMIN_EMAIL=None, SEED_DEMO_DATA=False)
+
+    initial_data.init_data(db)
+
+    db.expire_all()
+    assert db.get(Product, product.id).image_url is None
+    assert _count(db, PromoCode) == 0
+
+
+def test_demo_promo_codes_seeded_once(db, configure, create_product):
+    create_product()  # an existing catalog still gets the promo codes
+    configure(FIRST_ADMIN_EMAIL=None, SEED_DEMO_DATA=True)
+
+    initial_data.init_data(db)
+    initial_data.init_data(db)
+
+    codes = {promo.code: promo for promo in db.scalars(select(PromoCode))}
+    assert set(codes) == {"DEMO10", "WELCOME500", "SUMMER2025"}
+    assert (codes["DEMO10"].discount_type, codes["DEMO10"].value) == ("percent", 10)
+    assert (codes["WELCOME500"].value, codes["WELCOME500"].min_order_total) == (500, 3000)
+    assert codes["SUMMER2025"].valid_until is not None
+
+
+def test_demo_promo_codes_not_seeded_when_codes_exist(db, configure):
+    db.add(PromoCode(code="MINE", discount_type="fixed", value=1))
+    db.commit()
+    configure(FIRST_ADMIN_EMAIL=None, SEED_DEMO_DATA=True)
+
+    initial_data.init_data(db)
+
+    assert db.scalars(select(PromoCode.code)).all() == ["MINE"]
+
+
+def test_demo_promo_codes_work_at_checkout(db, client, configure, create_user):
+    configure(FIRST_ADMIN_EMAIL=None, SEED_DEMO_DATA=True)
+    initial_data.init_data(db)
+    create_user("buyer@example.com")
+    headers = login(client, "buyer@example.com")
+    product = db.scalar(select(Product).where(Product.slug == "boom-mini"))  # 4490.00
+    client.post(f"{API}/cart/items", json={"product_id": product.id}, headers=headers)
+
+    def check(code):
+        return client.post(f"{API}/cart/promo-code/check", json={"code": code}, headers=headers)
+
+    assert check("demo10").json()["total"] == "4041.00"
+    assert check("WELCOME500").json()["total"] == "3990.00"
+    assert check("summer2025").json()["detail"] == "Promo code has expired"
