@@ -1,4 +1,5 @@
 import { accessToken, bearer, expect, expectNoSidewaysScroll, test } from './support/test';
+import type { OrderRead, Page, ReviewAdminRead } from '../src/api/types';
 
 // Every test opens the admin panel as the shared read-only demo admin.
 test.use({
@@ -63,7 +64,51 @@ test.describe('order contacts', () => {
   });
 });
 
+/** One row for each list that is empty in a new database (as in CI); the values are long on purpose. */
+const listedOrder: OrderRead = {
+  id: 1001,
+  user_id: 1,
+  status: 'delivered',
+  subtotal: '124990.00',
+  discount_amount: '12499.00',
+  promo_code: 'DEMO10',
+  total_amount: '112491.00',
+  shipping_address: 'г. Демоград, ул. Примерная, д. 1',
+  contact_phone: null,
+  comment: null,
+  items: [
+    {
+      product_id: 1,
+      product_name: 'Беспроводные наушники Wave TWS',
+      unit_price: '124990.00',
+      quantity: 1,
+      subtotal: '124990.00',
+    },
+  ],
+  created_at: '2026-01-15T10:00:00Z',
+  updated_at: '2026-01-15T10:00:00Z',
+};
+const listedReview: ReviewAdminRead = {
+  id: 1001,
+  product_id: 1,
+  product_name: 'Беспроводные наушники Wave TWS',
+  product_slug: 'wave-tws',
+  user_id: 1,
+  author_email: 'i***@e***.com',
+  author_name: 'Скрыто в демо-режиме',
+  rating: 5,
+  text: 'Пользуюсь каждый день, всё устраивает. '.repeat(6).trim(),
+  verified_purchase: true,
+  created_at: '2026-01-15T10:00:00Z',
+  updated_at: '2026-01-15T10:00:00Z',
+};
+
 test('wide tables scroll inside their own block, never the whole page', async ({ page }) => {
+  // Only the layout is checked here, so the rows do not depend on what the database holds.
+  const listOf = <T>(row: T): Page<T> => ({ items: [row], total: 1, limit: 20, offset: 0 });
+  await page.route(/\/api\/v1\/orders\/all(\?|$)/, (route) => route.fulfill({ json: listOf(listedOrder) }));
+  await page.route(/\/api\/v1\/reviews(\?|$)/, (route) => route.fulfill({ json: listOf(listedReview) }));
+
   for (const [path, table] of [
     ['/admin/products', 'Товары'],
     ['/admin/orders', 'Заказы'],
