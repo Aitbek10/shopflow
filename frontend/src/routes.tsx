@@ -9,6 +9,7 @@ const HomePage = lazy(() => import('./pages/storefront/HomePage'));
 const CatalogPage = lazy(() => import('./pages/storefront/CatalogPage'));
 const ProductPage = lazy(() => import('./pages/storefront/ProductPage'));
 const NotFoundPage = lazy(() => import('./pages/storefront/NotFoundPage'));
+const ComparePage = lazy(() => import('./pages/storefront/ComparePage'));
 // Account
 const CartPage = lazy(() => import('./pages/account/CartPage'));
 const CheckoutPage = lazy(() => import('./pages/account/CheckoutPage'));
@@ -44,6 +45,7 @@ export function AppRoutes() {
         <Route index element={<HomePage />} />
         <Route path="catalog" element={<CatalogPage />} />
         <Route path="product/:slug" element={<KeyedByParam param="slug" component={ProductPage} />} />
+        <Route path="compare" element={<ComparePage />} />
         <Route path="cart" element={<CartPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />

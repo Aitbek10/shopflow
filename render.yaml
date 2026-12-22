@@ -31,6 +31,22 @@ services:
         generateValue: true # read it in the dashboard: service -> Environment
       - key: SEED_DEMO_DATA
         value: "true"
+      # One-click demo login: a personal demo shopper or the shared read-only demo admin.
+      - key: DEMO_LOGIN_ENABLED
+        value: "true"
+      # The visitor's IP address for the per-client limits (demo login, password guessing, ...).
+      # Render's edge (Cloudflare) sets this header itself and refuses requests that bring their
+      # own; X-Forwarded-For, in contrast, can be forged here.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      # Optional: a Telegram message about every new (demo) order. Both empty = off.
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false # the token from @BotFather (secret)
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      # Optional: error monitoring in Sentry. Empty = off.
+      - key: SENTRY_DSN
+        sync: false
       # One small instance: one worker. Expired unpaid orders are cancelled lazily (at checkout)
       # instead of by a background loop, so an idle database can scale to zero.
       - key: WEB_CONCURRENCY

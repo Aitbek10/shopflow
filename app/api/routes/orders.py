@@ -1,12 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, BackgroundTasks, Query, status
 
 from app.api.deps import AdminUser, ClientAddress, CurrentUser, DbSession
 from app.api.params import IdPath, IdQuery, Limit, Offset
+from app.core.config import settings
 from app.models.order import Order, OrderStatus
 from app.schemas.common import Page
 from app.schemas.order import OrderCreate, OrderRead, OrderStatusUpdate
+from app.services import notifications
 from app.services import orders as order_service
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -25,7 +27,11 @@ def _page(orders: list[Order], total: int, limit: int, offset: int) -> Page[Orde
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_order(
-    data: OrderCreate, db: DbSession, current_user: CurrentUser, client: ClientAddress
+    data: OrderCreate,
+    db: DbSession,
+    current_user: CurrentUser,
+    client: ClientAddress,
+    background_tasks: BackgroundTasks,
 ) -> OrderRead:
     """Checkout: create a pending order from the current user's cart and empty the cart.
 
@@ -36,9 +42,21 @@ def create_order(
     Optional `promo_code`: the discount is applied (`subtotal`, `discount_amount`,
     `total_amount`); invalid codes give the same 400/404 answers as
     `POST /cart/promo-code/check`. Cancelling the order gives the use of the code back.
+
+    With TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID set, a Telegram message about the new order
+    (number, total, item count; no personal data) is sent after the response.
     """
     order = order_service.checkout(db, current_user, data, client=client)
-    return OrderRead.model_validate(order)
+    created = OrderRead.model_validate(order)
+    if settings.telegram_enabled:
+        # The order is committed; the message goes out after the response has been sent.
+        background_tasks.add_task(
+            notifications.notify_new_order, notifications.OrderNotice.from_order(order)
+        )
+        # FastAPI closes the session only after the background tasks: give the database
+        # connection back now, so a slow Telegram never holds one (and an open transaction).
+        db.close()
+    return created
 
 
 @router.get("")

@@ -1,4 +1,5 @@
 import type { ProductRead } from '../../../api/types';
+import { useI18n } from '../../../i18n';
 import { cn } from '../../../lib/cn';
 import { ProductCard, ProductCardSkeleton } from './ProductCard';
 import styles from './ProductGrid.module.css';
@@ -57,17 +58,18 @@ export interface ProductGridSkeletonProps {
   className?: string;
 }
 
-/** Skeleton grid + a polite "Загрузка…" status for screen readers. */
+/** Skeleton grid + a polite "Loading…" status for screen readers. */
 export function ProductGridSkeleton({
   count = 8,
   variant = 'catalog',
-  label = 'Загружаем товары…',
+  label,
   className,
 }: ProductGridSkeletonProps) {
+  const { t } = useI18n();
   return (
     <div className={className}>
       <p role="status" className="visually-hidden">
-        {label}
+        {label ?? t('catalog.loading')}
       </p>
       <ul role="list" aria-hidden="true" className={cn(styles.grid, styles[variant])}>
         {Array.from({ length: count }, (_, i) => (

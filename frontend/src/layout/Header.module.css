@@ -92,16 +92,6 @@
   }
 }
 
-.searchForm {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.searchInput {
-  flex: 1;
-  min-width: 0;
-}
-
 .actions {
   flex: none;
   display: flex;
@@ -239,6 +229,18 @@
   font-size: var(--text-xs);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Language switch: in the bar from 560px (narrower phones find it in the menu drawer). */
+.language {
+  display: none;
+}
+
+@media (min-width: 560px) {
+  .language {
+    display: inline-flex;
+    margin-right: var(--space-1);
+  }
 }
 
 /* ---------- Category nav ---------- */
@@ -410,4 +412,33 @@
 .favoritesBadge {
   background: var(--color-danger);
   color: var(--color-accent-contrast);
+}
+
+/* Comparison link: in the bar from 480px (narrower phones reach it through the menu drawer). */
+.cartLink.compareLink {
+  display: none;
+}
+
+@media (min-width: 480px) {
+  .cartLink.compareLink {
+    display: inline-flex;
+  }
+}
+
+.compareBadge {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.demoBadge {
+  flex: none;
+  margin-left: var(--space-1);
+  vertical-align: middle;
+}
+
+.menuHeaderNote {
+  margin-top: var(--space-1);
+  color: var(--color-highlight-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
 }

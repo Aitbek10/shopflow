@@ -2,8 +2,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Fragment, useState, type FormEvent } from 'react';
 import { ordersApi, usersApi } from '../../api';
 import type { AdminOrderListParams, OrderStatus, UserRead } from '../../api/types';
-import { formatCount, formatDateTime, formatOrderNumber } from '../../lib/format';
-import { ORDER_STATUS_OPTIONS, isOrderStatus } from '../../lib/orderStatus';
+import { msg, useI18n, type I18nValue, type Message } from '../../i18n/admin';
+import { formatDateTime, formatOrderNumber } from '../../lib/format';
+import { isOrderStatus, orderStatusOptions } from '../../lib/orderStatus';
 import { pageCount, pageToOffset } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -35,16 +36,11 @@ const COLUMNS = 7;
 const USERS_LOOKUP_PARAMS = { limit: 100, offset: 0 } as const;
 
 type StatusFilter = OrderStatus | 'all';
-const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'Все' },
-  ...ORDER_STATUS_OPTIONS,
-];
-
-const ORDER_FORMS = ['заказ', 'заказа', 'заказов'] as const;
 
 function UserFilter({ value, onApply }: { value: number | null; onApply: (id: number | null) => void }) {
+  const { t, tm } = useI18n();
   const [text, setText] = useState(value ? String(value) : '');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Message | null>(null);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -56,7 +52,7 @@ function UserFilter({ value, onApply }: { value: number | null; onApply: (id: nu
     }
     const id = parseId(trimmed);
     if (id === null) {
-      setError('Введите ID пользователя — целое число больше нуля.');
+      setError(msg('adminOrders.customerIdInvalid'));
       return;
     }
     setError(null);
@@ -64,19 +60,24 @@ function UserFilter({ value, onApply }: { value: number | null; onApply: (id: nu
   };
 
   return (
-    <form className={styles.userFilter} onSubmit={onSubmit} noValidate aria-label="Фильтр по покупателю">
-      <FormField label="ID покупателя" error={error}>
+    <form className={styles.userFilter} onSubmit={onSubmit} noValidate aria-label={t('adminOrders.customerFilter')}>
+      <FormField label={t('adminOrders.customerId')} error={tm(error)}>
         <Input
           inputMode="numeric"
           autoComplete="off"
           value={text}
-          placeholder="Например, 2"
+          placeholder={t('adminOrders.customerIdPlaceholder')}
           onChange={(e) => {
             setText(e.target.value);
             setError(null);
           }}
           endAdornment={
-            <IconButton type="submit" label="Показать заказы покупателя" icon={<Icon name="search" size={16} />} size="sm" />
+            <IconButton
+              type="submit"
+              label={t('adminOrders.customerIdApply')}
+              icon={<Icon name="search" size={16} />}
+              size="sm"
+            />
           }
         />
       </FormField>
@@ -84,12 +85,13 @@ function UserFilter({ value, onApply }: { value: number | null; onApply: (id: nu
   );
 }
 
-function customerLabel(user: UserRead | undefined, userId: number): string {
-  return user ? user.email : `Пользователь ID ${userId}`;
+function customerLabel(t: I18nValue['t'], user: UserRead | undefined, userId: number): string {
+  return user ? user.email : t('adminOrders.unknownCustomer', { id: userId });
 }
 
 export default function AdminOrdersPage() {
-  useDocumentTitle('Заказы — админ-панель');
+  const { t, lang } = useI18n();
+  useDocumentTitle(t('admin.pageTitle', { section: t('layout.adminOrders') }));
   const { searchParams, page, update, setPage } = useListParams();
 
   const statusParam = searchParams.get('status');
@@ -123,12 +125,16 @@ export default function AdminOrdersPage() {
     update({ open: expandedId === id ? null : id }, { resetPage: false, replace: true });
 
   const resetFilters = () => update({ status: null, user: null, open: null });
+  const statusOptions: { value: StatusFilter; label: string }[] = [
+    { value: 'all', label: t('admin.all') },
+    ...orderStatusOptions(lang),
+  ];
 
   let content;
   if (ordersQuery.isError && !data) {
     content = (
       <ErrorState
-        title="Не удалось загрузить заказы"
+        title={t('orders.listError')}
         error={ordersQuery.error}
         onRetry={() => void ordersQuery.refetch()}
         retrying={ordersQuery.isFetching}
@@ -139,32 +145,32 @@ export default function AdminOrdersPage() {
       data.total > 0 ? (
         <EmptyState
           icon="package"
-          title="На этой странице ничего нет"
-          description="Похоже, список изменился. Вернитесь на первую страницу."
-          action={<Button onClick={() => setPage(1)}>На первую страницу</Button>}
+          title={t('admin.emptyPage')}
+          description={t('admin.emptyPageText')}
+          action={<Button onClick={() => setPage(1)}>{t('admin.toFirstPage')}</Button>}
         />
       ) : hasFilters ? (
         <EmptyState
           icon="search"
-          title="Заказов не найдено"
-          description="С такими фильтрами заказов нет. Попробуйте другой статус или сбросьте фильтры."
+          title={t('adminOrders.nothingFound')}
+          description={t('adminOrders.nothingFoundText')}
           action={
             <Button variant="secondary" onClick={resetFilters}>
-              Сбросить фильтры
+              {t('catalog.resetFilters')}
             </Button>
           }
         />
       ) : (
         <EmptyState
           icon="package"
-          title="Заказов пока нет"
-          description="Демо-заказы появятся здесь, когда покупатели оформят их на витрине."
+          title={t('orders.emptyTitle')}
+          description={t('adminOrders.emptyText')}
         />
       );
   } else {
     content = (
       <Table
-        caption="Заказы"
+        caption={t('layout.adminOrders')}
         captionHidden
         minWidth={820}
         aria-busy={ordersQuery.isFetching || undefined}
@@ -172,18 +178,18 @@ export default function AdminOrdersPage() {
       >
         <thead>
           <tr>
-            <th scope="col">Заказ</th>
-            <th scope="col">Дата</th>
-            <th scope="col">Покупатель</th>
+            <th scope="col">{t('orders.order')}</th>
+            <th scope="col">{t('admin.colDate')}</th>
+            <th scope="col">{t('admin.colCustomer')}</th>
             <th scope="col" className={tableCell.num}>
-              Товаров
+              {t('adminOrders.colItems')}
             </th>
             <th scope="col" className={tableCell.num}>
-              Сумма
+              {t('admin.colAmount')}
             </th>
-            <th scope="col">Статус</th>
+            <th scope="col">{t('admin.colStatus')}</th>
             <th scope="col" className={tableCell.actions}>
-              <span className="visually-hidden">Детали</span>
+              <span className="visually-hidden">{t('adminOrders.details')}</span>
             </th>
           </tr>
         </thead>
@@ -196,6 +202,7 @@ export default function AdminOrdersPage() {
               const detailsId = `order-${order.id}-details`;
               const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
               const customer = usersById.get(order.user_id);
+              const customerName = customerLabel(t, customer, order.user_id);
               const number = formatOrderNumber(order.id);
               return (
                 <Fragment key={order.id}>
@@ -208,11 +215,11 @@ export default function AdminOrdersPage() {
                       <button
                         type="button"
                         className={shared.linkButton}
-                        title="Показать все заказы этого покупателя"
-                        aria-label={`Показать заказы покупателя ${customerLabel(customer, order.user_id)}`}
+                        title={t('adminOrders.ordersOfTitle')}
+                        aria-label={t('adminOrders.ordersOf', { customer: customerName })}
                         onClick={() => update({ user: order.user_id, open: null })}
                       >
-                        {customerLabel(customer, order.user_id)}
+                        {customerName}
                       </button>
                     </td>
                     <td className={tableCell.num}>{quantity}</td>
@@ -228,11 +235,11 @@ export default function AdminOrdersPage() {
                         size="sm"
                         aria-expanded={open}
                         aria-controls={open ? detailsId : undefined}
-                        aria-label={`Детали заказа ${number}`}
+                        aria-label={t('adminOrders.detailsOf', { number })}
                         iconRight={<Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} />}
                         onClick={() => toggle(order.id)}
                       >
-                        Детали
+                        {t('adminOrders.details')}
                       </Button>
                     </td>
                   </tr>
@@ -257,16 +264,16 @@ export default function AdminOrdersPage() {
   return (
     <>
       <PageHeader
-        title="Заказы"
-        description="Демо-заказы всех покупателей: оплата и доставка не выполняются, статус меняется вручную."
-        breadcrumbs={[{ label: 'Админ-панель', to: '/admin' }, { label: 'Заказы' }]}
+        title={t('layout.adminOrders')}
+        description={t('adminOrders.description')}
+        breadcrumbs={[{ label: t('common.adminPanel'), to: '/admin' }, { label: t('layout.adminOrders') }]}
       />
 
       <div className={styles.filters}>
         <div className={styles.statusFilter}>
           <SegmentedControl
-            label="Статус заказа"
-            options={STATUS_FILTER_OPTIONS}
+            label={t('orders.status')}
+            options={statusOptions}
             value={status ?? 'all'}
             onChange={(value) => update({ status: value === 'all' ? null : value, open: null })}
             scrollable
@@ -278,17 +285,19 @@ export default function AdminOrdersPage() {
       <div className={shared.summary}>
         <p role="status">
           {data
-            ? `Найдено: ${formatCount(data.total, ORDER_FORMS)}`
+            ? t('admin.found', { items: t('common.orderCount', { count: data.total }) })
             : ordersQuery.isPending
-              ? 'Загрузка заказов…'
+              ? t('adminOrders.loading')
               : ''}
         </p>
         <div className={styles.activeFilters}>
           {userId ? (
             <span className={shared.chip}>
-              Покупатель: {filterUser ? `${filterUser.email} (ID ${userId})` : `ID ${userId}`}
+              {t('adminOrders.customerChip', {
+                customer: filterUser ? `${filterUser.email} (ID ${userId})` : `ID ${userId}`,
+              })}
               <IconButton
-                label="Сбросить фильтр по покупателю"
+                label={t('adminOrders.resetCustomer')}
                 icon={<Icon name="close" size={14} />}
                 size="sm"
                 round
@@ -298,13 +307,13 @@ export default function AdminOrdersPage() {
           ) : null}
           {hasFilters ? (
             <Button variant="ghost" size="sm" iconLeft={<Icon name="close" size={16} />} onClick={resetFilters}>
-              Сбросить фильтры
+              {t('catalog.resetFilters')}
             </Button>
           ) : null}
         </div>
       </div>
 
-      <h2 className="visually-hidden">Список заказов</h2>
+      <h2 className="visually-hidden">{t('adminOrders.listTitle')}</h2>
       {content}
 
       {data && data.total > ADMIN_ORDERS_PAGE_SIZE ? (
@@ -313,7 +322,7 @@ export default function AdminOrdersPage() {
             page={page}
             pageCount={pageCount(data.total, ADMIN_ORDERS_PAGE_SIZE)}
             onPageChange={setPage}
-            label="Страницы списка заказов"
+            label={t('adminOrders.pages')}
           />
         </div>
       ) : null}

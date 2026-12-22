@@ -1,13 +1,16 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { catalogApi, isApiError } from '../../api';
-import type { Page, ProductListParams, ProductRead } from '../../api/types';
+import type { Page, ProductRead } from '../../api/types';
 import { useCart } from '../../cart/CartContext';
+import { CompareButton } from '../../compare/CompareButton';
 import { FavoriteButton } from '../../favorites/FavoriteButton';
+import { useI18n } from '../../i18n';
 import { catalogUrl } from '../../lib/catalogUrl';
-import { formatCount, formatRating, REVIEW_FORMS } from '../../lib/format';
+import { formatRating } from '../../lib/format';
 import { queryKeys } from '../../lib/queryKeys';
+import { recordRecentlyViewed } from '../../lib/recentlyViewed';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import {
   Alert,
@@ -25,12 +28,14 @@ import {
 import { NotFoundState } from './components/NotFoundState';
 import { ProductReviews, REVIEWS_ANCHOR } from './components/ProductReviews';
 import { ProductGrid, ProductGridSkeleton } from './components/ProductGrid';
+import { RecentlyViewedSection } from './components/RecentlyViewedSection';
 import { StockBadge } from './components/StockBadge';
 import { useAddToCart } from './hooks/useAddToCart';
 import styles from './ProductPage.module.css';
 import { isPurchasable, maxOrderQuantity } from './stock';
 
-const RELATED_LIMIT = 4;
+const SIMILAR_LIMIT = 4;
+const RECENT_LIMIT = 4;
 
 /** Instant render from any cached product list while the product itself loads. */
 function findCachedProduct(client: QueryClient, slug: string): ProductRead | undefined {
@@ -46,6 +51,7 @@ function isNotFound(error: unknown): boolean {
 }
 
 export default function ProductPage() {
+  const { t } = useI18n();
   const { slug = '' } = useParams();
   const queryClient = useQueryClient();
   const { data: product, isError, error, refetch, isFetching } = useQuery<ProductRead, Error, ProductRead, ReturnType<typeof queryKeys.products.bySlug>>({
@@ -56,15 +62,15 @@ export default function ProductPage() {
   });
 
   const notFound = slug === '' || (isError && isNotFound(error));
-  useDocumentTitle(notFound ? 'Товар не найден' : (product?.name ?? 'Товар'));
+  useDocumentTitle(notFound ? t('product.notFoundTitle') : (product?.name ?? t('product.product')));
 
   if (notFound) {
     return (
       <div className="container page">
         <NotFoundState
           icon="box"
-          title="Товар не найден"
-          description="Возможно, его убрали из демо-каталога или в ссылке опечатка. Загляните в каталог — там много вымышленных гаджетов."
+          title={t('product.notFoundTitle')}
+          description={t('product.notFoundText')}
         />
       </div>
     );
@@ -74,7 +80,7 @@ export default function ProductPage() {
     return (
       <div className="container page">
         <ErrorState
-          title="Не удалось загрузить товар"
+          title={t('product.loadError')}
           error={error}
           onRetry={() => void refetch()}
           retrying={isFetching}
@@ -89,11 +95,13 @@ export default function ProductPage() {
 }
 
 function ProductDetails({ product }: { product: ProductRead }) {
+  const { t, rich } = useI18n();
   const cart = useCart();
   const addToCart = useAddToCart();
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const descriptionId = useId();
+  const specsId = useId();
 
   const purchasable = isPurchasable(product);
   const inCart = cart.getQuantity(product.id);
@@ -103,6 +111,11 @@ function ProductDetails({ product }: { product: ProductRead }) {
   const canAdd = purchasable && remaining > 0;
   const pending = busy || cart.isPending(product.id);
   const category = product.category;
+
+  // Remember the product for "Recently viewed" (hidden products are visible to admins only).
+  useEffect(() => {
+    if (product.is_active) recordRecentlyViewed(product.id);
+  }, [product.id, product.is_active]);
 
   const onAdd = async () => {
     setBusy(true);
@@ -115,8 +128,8 @@ function ProductDetails({ product }: { product: ProductRead }) {
   };
 
   const breadcrumbs: BreadcrumbItem[] = [
-    { label: 'Главная', to: '/' },
-    { label: 'Каталог', to: '/catalog' },
+    { label: t('common.home'), to: '/' },
+    { label: t('common.catalog'), to: '/catalog' },
   ];
   if (category) breadcrumbs.push({ label: category.name, to: catalogUrl({ category: category.slug }) });
   breadcrumbs.push({ label: product.name });
@@ -156,12 +169,12 @@ function ProductDetails({ product }: { product: ProductRead }) {
                 <>
                   <RatingStars value={product.rating_avg} size={16} />
                   <span className={styles.ratingValue}>{formatRating(product.rating_avg)}</span>
-                  <span>{formatCount(product.reviews_count, REVIEW_FORMS)}</span>
+                  <span>{t('common.reviewCount', { count: product.reviews_count })}</span>
                 </>
               ) : (
                 <>
                   <Icon name="star" size={16} />
-                  <span>Отзывов пока нет</span>
+                  <span>{t('common.noReviews')}</span>
                 </>
               )}
             </a>
@@ -174,12 +187,12 @@ function ProductDetails({ product }: { product: ProductRead }) {
             <Price value={product.price} size="xl" />
 
             {!product.is_active ? (
-              <Alert tone="warning" title="Товар скрыт из каталога">
-                Его видят только администраторы, добавить в корзину нельзя.
+              <Alert tone="warning" title={t('product.hiddenTitle')}>
+                {t('product.hiddenText')}
               </Alert>
             ) : product.stock <= 0 ? (
-              <Alert tone="info" title="Нет в наличии">
-                Этот товар закончился. Посмотрите похожие товары ниже.
+              <Alert tone="info" title={t('common.outOfStock')}>
+                {t('product.soldOutText')}
               </Alert>
             ) : null}
 
@@ -191,7 +204,6 @@ function ProductDetails({ product }: { product: ProductRead }) {
                   min={1}
                   max={stepperMax}
                   disabled={!canAdd || pending}
-                  label="Количество"
                 />
               </div>
               <div className={styles.addButton}>
@@ -201,98 +213,130 @@ function ProductDetails({ product }: { product: ProductRead }) {
                   iconLeft={<Icon name="cart" size={20} />}
                   disabled={!canAdd}
                   loading={pending}
-                  loadingLabel="Добавляем в корзину…"
+                  loadingLabel={t('product.addingToCart')}
                   onClick={onAdd}
                 >
-                  В корзину
+                  {t('common.addToCart')}
                 </Button>
               </div>
             </div>
 
             <div className={styles.favoriteRow}>
               <FavoriteButton productId={product.id} productName={product.name} variant="button" />
+              <CompareButton productId={product.id} productName={product.name} variant="button" />
             </div>
 
             {inCart > 0 ? (
               <p className={styles.inCart}>
                 <Icon name="checkCircle" size={18} />
                 <span>
-                  В корзине: {inCart} шт.{' '}
-                  <Link to="/cart" className={styles.cartLink}>
-                    Перейти в корзину
-                  </Link>
+                  {rich('product.inCart', {
+                    count: inCart,
+                    link: (
+                      <Link to="/cart" className={styles.cartLink}>
+                        {t('common.goToCart')}
+                      </Link>
+                    ),
+                  })}
                 </span>
               </p>
             ) : null}
             {purchasable && remaining === 0 ? (
-              <p className={styles.limitNote}>В корзине уже максимальное количество, доступное для заказа.</p>
+              <p className={styles.limitNote}>{t('product.maxInCart')}</p>
             ) : null}
 
             <p className={styles.demoNote}>
               <Icon name="info" size={16} />
-              <span>
-                Демо-товар: купить его нельзя. Оформление заказа работает в учебном режиме — без оплаты и доставки.
-              </span>
+              <span>{t('product.demoNote')}</span>
             </p>
           </div>
 
           <section className={styles.description} aria-labelledby={descriptionId}>
             <h2 id={descriptionId} className={styles.sectionTitle}>
-              Описание
+              {t('product.description')}
             </h2>
             {paragraphs.length > 0 ? (
               paragraphs.map((text, i) => <p key={i}>{text}</p>)
             ) : (
-              <p className="muted">Описание пока не добавлено.</p>
+              <p className="muted">{t('product.noDescription')}</p>
             )}
           </section>
+
+          {product.specs.length > 0 ? (
+            <section className={styles.description} aria-labelledby={specsId}>
+              <h2 id={specsId} className={styles.sectionTitle}>
+                {t('product.specs')}
+              </h2>
+              <dl className={styles.specs}>
+                {product.specs.map((spec) => (
+                  <div key={spec.name} className={styles.spec}>
+                    <dt>{spec.name}</dt>
+                    <dd>{spec.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
         </div>
       </div>
 
       <ProductReviews product={product} />
 
-      {category ? <RelatedProducts product={product} categorySlug={category.slug} /> : null}
+      <SimilarProducts product={product} />
+
+      <RecentlyViewedSection
+        excludeId={product.id}
+        limit={RECENT_LIMIT}
+        className={styles.related}
+        titleClassName={styles.sectionTitle}
+      />
     </div>
   );
 }
 
-function RelatedProducts({ product, categorySlug }: { product: ProductRead; categorySlug: string }) {
+/** "Similar products" from GET /products/{id}/similar (hidden while empty or on errors). */
+function SimilarProducts({ product }: { product: ProductRead }) {
+  const { t } = useI18n();
   const headingId = useId();
-  const params: ProductListParams = { category_slug: categorySlug, sort: 'newest', limit: RELATED_LIMIT + 1 };
+  const category = product.category;
   const { data, isPending, isError } = useQuery({
-    queryKey: queryKeys.products.list(params),
-    queryFn: ({ signal }) => catalogApi.listProducts(params, signal),
+    queryKey: queryKeys.products.similar(product.id, SIMILAR_LIMIT),
+    queryFn: ({ signal }) => catalogApi.getSimilarProducts(product.id, SIMILAR_LIMIT, signal),
+    staleTime: 60 * 1000,
   });
 
-  const items = data?.items.filter((p) => p.id !== product.id).slice(0, RELATED_LIMIT) ?? [];
-  // Related products are a bonus: hide the section on errors or when there is nothing to show.
+  const items = data?.filter((p) => p.id !== product.id) ?? [];
+  // Similar products are a bonus: hide the section on errors or when there is nothing to show.
   if (isError || (!isPending && items.length === 0)) return null;
 
   return (
     <section className={styles.related} aria-labelledby={headingId}>
       <div className={styles.relatedHeader}>
         <h2 id={headingId} className={styles.sectionTitle}>
-          Похожие товары
+          {t('product.similar')}
         </h2>
-        <Link to={catalogUrl({ category: categorySlug })} className={styles.relatedLink}>
-          Все в категории
-          <Icon name="arrowRight" size={16} />
-        </Link>
+        {category ? (
+          <Link to={catalogUrl({ category: category.slug })} className={styles.relatedLink}>
+            {t('product.allInCategory')}
+            <Icon name="arrowRight" size={16} />
+          </Link>
+        ) : null}
       </div>
       {isPending ? (
-        <ProductGridSkeleton count={RELATED_LIMIT} variant="wide" label="Загружаем похожие товары…" />
+        <ProductGridSkeleton count={SIMILAR_LIMIT} variant="wide" label={t('product.loadingSimilar')} />
       ) : (
-        <ProductGrid products={items} variant="wide" label="Похожие товары" />
+        <ProductGrid products={items} variant="wide" label={t('product.similar')} />
       )}
     </section>
   );
 }
 
 function ProductPageSkeleton() {
+  const { t } = useI18n();
   return (
     <div className="container page">
       <p role="status" className="visually-hidden">
-        Загружаем товар…
+        {t('product.loading')}
       </p>
       <div aria-hidden="true">
         <Skeleton variant="text" width="40%" className={styles.breadcrumbs} />

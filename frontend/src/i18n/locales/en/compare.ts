@@ -1,0 +1,32 @@
+import type { TranslationOf } from '../../types';
+import type { compare as ru } from '../ru/compare';
+
+export const compare: TranslationOf<typeof ru> = {
+  title: 'Compare products',
+  description: 'Compare up to {max} products by price, availability and specifications. Products and specifications are fictional.',
+  clear: 'Clear comparison',
+  cleared: 'The comparison list is empty now',
+  loading: 'Loading products to compare…',
+  loadError: 'Could not load the products to compare',
+  emptyTitle: 'Nothing to compare yet',
+  emptyText: 'Press “Compare” on a product card or on the product page — you can add up to {max} products here.',
+  goneTitle: 'These products are no longer available',
+  goneText: 'They were removed from the demo catalog. Clear the comparison and choose other products.',
+  missingOne: 'One product is no longer in the demo catalog and is not shown.',
+  missingMany: '{items} are no longer in the demo catalog and are not shown.',
+  removeMissing: 'Remove from comparison',
+  removeNamed: 'Remove from comparison: {name}',
+  inCompare: 'Comparing: {items}',
+  addMore: 'add more',
+  onlyDifferences: 'Differences only',
+  hiddenRows: 'Identical rows hidden: {number}',
+  hideSame: 'Hide the rows that are the same for all products',
+  needTwo: 'Add at least two products',
+  caption: 'Product comparison: {names}',
+  attribute: 'Specification',
+  noData: 'no data',
+  differences: 'Differences',
+  allSame: 'All the specifications shown are the same.',
+  buy: 'Buy',
+  demoNote: 'Demo storefront: the specifications are fictional and the products cannot really be bought.',
+};

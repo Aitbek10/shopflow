@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { errorMessage } from '../api/client';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
@@ -44,7 +45,7 @@ export function EmptyState({
 
 export interface ErrorStateProps {
   title?: ReactNode;
-  /** An error (ApiError -> its Russian message) or a ready message. */
+  /** An error (ApiError -> its message in the UI language) or a ready message. */
   error?: unknown;
   message?: ReactNode;
   onRetry?: () => void;
@@ -58,7 +59,7 @@ export interface ErrorStateProps {
 
 /** Error block with an optional "Повторить" button (role="alert"). */
 export function ErrorState({
-  title = 'Не удалось загрузить данные',
+  title,
   error,
   message,
   onRetry,
@@ -68,13 +69,14 @@ export function ErrorState({
   headingAs: Heading = 'h2',
   className,
 }: ErrorStateProps) {
-  const text = message ?? (error !== undefined ? errorMessage(error) : 'Попробуйте обновить страницу.');
+  const { t } = useI18n();
+  const text = message ?? (error !== undefined ? errorMessage(error) : t('ui.loadErrorHint'));
   return (
     <div role="alert" className={cn(styles.state, styles.error, compact && styles.compact, className)}>
       <span className={styles.iconWrap}>
         <Icon name="alertCircle" size={30} />
       </span>
-      <Heading className={styles.title}>{title}</Heading>
+      <Heading className={styles.title}>{title ?? t('ui.loadErrorTitle')}</Heading>
       <p className={styles.description}>{text}</p>
       {onRetry || action ? (
         <div className={styles.actions}>
@@ -85,7 +87,7 @@ export function ErrorState({
               loading={retrying}
               iconLeft={<Icon name="refresh" size={16} />}
             >
-              Повторить
+              {t('common.retry')}
             </Button>
           ) : null}
           {action}

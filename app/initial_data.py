@@ -9,7 +9,8 @@ The script is idempotent and is run by the Docker entrypoint on every container 
 
 * ``FIRST_ADMIN_EMAIL`` / ``FIRST_ADMIN_PASSWORD`` only bootstrap an EMPTY shop. As soon as any
   administrator exists they are ignored, so rights revoked through the API are never granted
-  back on a restart. While there is no administrator yet:
+  back on a restart (the read-only demo admin does not count: it cannot run the shop). While
+  there is no administrator yet:
 
   - if no user has that email, the admin is created with ``FIRST_ADMIN_PASSWORD``;
   - an existing user with that email is promoted only if ``FIRST_ADMIN_PASSWORD`` is that
@@ -21,6 +22,8 @@ The script is idempotent and is run by the Docker entrypoint on every container 
   - and there are no products yet, demo categories and products are inserted;
   - demo products without a picture get their demo art (``/images/products/<slug>.svg``, static
     files of the storefront). This also upgrades catalogs seeded by an older version;
+  - demo products without specifications get their demo specifications (fictional, for the
+    comparison table). Specifications an admin has entered are never overwritten;
   - and there are no promo codes yet, the demo promo codes are inserted (fictional discounts
     on fictional goods).
 """
@@ -31,7 +34,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import Text, cast, exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -63,6 +66,8 @@ class DemoProduct(NamedTuple):
     price: Decimal
     stock: int
     description: str
+    # (name, value) rows of the comparison table; the names are the same within a category.
+    specs: tuple[tuple[str, str], ...] = ()
 
 
 DEMO_CATEGORIES: tuple[DemoCategory, ...] = (
@@ -80,6 +85,15 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("24990.00"),
         25,
         'Экран 6,5" AMOLED 120 Гц, 8 ГБ ОЗУ, 128 ГБ памяти, аккумулятор 5000 мА·ч.',
+        (
+            ("Экран", '6,5" AMOLED, 120 Гц'),
+            ("Процессор", "8 ядер, до 2,4 ГГц"),
+            ("Оперативная память", "8 ГБ"),
+            ("Встроенная память", "128 ГБ"),
+            ("Основная камера", "50 Мп"),
+            ("Аккумулятор", "5000 мА·ч"),
+            ("Вес", "189 г"),
+        ),
     ),
     DemoProduct(
         "smartphones",
@@ -88,6 +102,15 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("39990.00"),
         12,
         "Флагманская камера 200 Мп, 12 ГБ ОЗУ, 256 ГБ памяти, быстрая зарядка 67 Вт.",
+        (
+            ("Экран", '6,7" AMOLED, 120 Гц'),
+            ("Процессор", "8 ядер, до 3,0 ГГц"),
+            ("Оперативная память", "12 ГБ"),
+            ("Встроенная память", "256 ГБ"),
+            ("Основная камера", "200 Мп"),
+            ("Аккумулятор", "5000 мА·ч, зарядка 67 Вт"),
+            ("Вес", "205 г"),
+        ),
     ),
     DemoProduct(
         "smartphones",
@@ -96,6 +119,15 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("12490.00"),
         40,
         'Компактный смартфон с экраном 6,1", NFC и двумя SIM-картами.',
+        (
+            ("Экран", '6,1" IPS, 60 Гц'),
+            ("Процессор", "8 ядер, до 2,0 ГГц"),
+            ("Оперативная память", "4 ГБ"),
+            ("Встроенная память", "64 ГБ"),
+            ("Основная камера", "13 Мп"),
+            ("Аккумулятор", "4000 мА·ч"),
+            ("Вес", "168 г"),
+        ),
     ),
     DemoProduct(
         "laptops",
@@ -104,6 +136,15 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("64990.00"),
         8,
         'Лёгкий ноутбук 1,2 кг: 14" IPS, 16 ГБ ОЗУ, SSD 512 ГБ, до 12 часов работы.',
+        (
+            ("Экран", '14" IPS, 1920×1200'),
+            ("Процессор", "8 ядер, до 4,4 ГГц"),
+            ("Оперативная память", "16 ГБ"),
+            ("Накопитель", "SSD 512 ГБ"),
+            ("Видеокарта", "Встроенная"),
+            ("Время работы", "До 12 часов"),
+            ("Вес", "1,2 кг"),
+        ),
     ),
     DemoProduct(
         "laptops",
@@ -112,6 +153,15 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("119990.00"),
         5,
         '16" экран 2.5K, 32 ГБ ОЗУ, SSD 1 ТБ, алюминиевый корпус.',
+        (
+            ("Экран", '16" IPS, 2560×1600'),
+            ("Процессор", "12 ядер, до 4,8 ГГц"),
+            ("Оперативная память", "32 ГБ"),
+            ("Накопитель", "SSD 1 ТБ"),
+            ("Видеокарта", "Встроенная"),
+            ("Время работы", "До 10 часов"),
+            ("Вес", "1,9 кг"),
+        ),
     ),
     DemoProduct(
         "laptops",
@@ -120,6 +170,15 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("94990.00"),
         0,
         '15,6" 165 Гц, дискретная видеокарта, 16 ГБ ОЗУ, SSD 1 ТБ. Временно нет в наличии.',
+        (
+            ("Экран", '15,6" IPS, 165 Гц'),
+            ("Процессор", "8 ядер, до 4,6 ГГц"),
+            ("Оперативная память", "16 ГБ"),
+            ("Накопитель", "SSD 1 ТБ"),
+            ("Видеокарта", "Дискретная, 8 ГБ"),
+            ("Время работы", "До 5 часов"),
+            ("Вес", "2,3 кг"),
+        ),
     ),
     DemoProduct(
         "audio",
@@ -128,6 +187,14 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("7990.00"),
         60,
         "Активное шумоподавление, до 30 часов работы с кейсом, защита IPX4.",
+        (
+            ("Тип", "Внутриканальные, беспроводные (TWS)"),
+            ("Подключение", "Bluetooth 5.3"),
+            ("Время работы", "До 30 часов с кейсом"),
+            ("Шумоподавление", "Активное"),
+            ("Защита от воды", "IPX4"),
+            ("Вес", "48 г с кейсом"),
+        ),
     ),
     DemoProduct(
         "audio",
@@ -136,6 +203,14 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("12990.00"),
         18,
         "Bluetooth 5.3, мощный бас, складная конструкция, до 50 часов работы.",
+        (
+            ("Тип", "Накладные, складные"),
+            ("Подключение", "Bluetooth 5.3, кабель 3,5 мм"),
+            ("Время работы", "До 50 часов"),
+            ("Шумоподавление", "Пассивное"),
+            ("Защита от воды", "Нет"),
+            ("Вес", "220 г"),
+        ),
     ),
     DemoProduct(
         "audio",
@@ -144,6 +219,14 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("4490.00"),
         35,
         "Компактная колонка 10 Вт с защитой от воды IP67.",
+        (
+            ("Тип", "Портативная колонка, 10 Вт"),
+            ("Подключение", "Bluetooth 5.3"),
+            ("Время работы", "До 12 часов"),
+            ("Шумоподавление", "Нет"),
+            ("Защита от воды", "IP67"),
+            ("Вес", "290 г"),
+        ),
     ),
     DemoProduct(
         "smart-home",
@@ -152,6 +235,13 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("5990.00"),
         30,
         "Голосовой ассистент, управление умным домом, музыка и будильники.",
+        (
+            ("Тип", "Умная колонка с голосовым ассистентом"),
+            ("Подключение", "Wi-Fi 2,4/5 ГГц, Bluetooth 5.0"),
+            ("Питание", "От сети, адаптер 15 Вт"),
+            ("Управление", "Голосом и из приложения"),
+            ("Вес", "450 г"),
+        ),
     ),
     DemoProduct(
         "smart-home",
@@ -160,6 +250,13 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("990.00"),
         100,
         "Wi-Fi лампа E27, 16 млн цветов, регулировка яркости и расписания.",
+        (
+            ("Тип", "Умная лампа E27, 9 Вт, 16 млн цветов"),
+            ("Подключение", "Wi-Fi 2,4 ГГц"),
+            ("Питание", "От сети 220 В"),
+            ("Управление", "Приложение, расписания, голосовые команды"),
+            ("Вес", "60 г"),
+        ),
     ),
     DemoProduct(
         "smart-home",
@@ -168,11 +265,19 @@ DEMO_PRODUCTS: tuple[DemoProduct, ...] = (
         Decimal("1290.00"),
         75,
         "Управление питанием со смартфона, таймеры и учёт энергопотребления.",
+        (
+            ("Тип", "Умная розетка, до 16 А"),
+            ("Подключение", "Wi-Fi 2,4 ГГц"),
+            ("Питание", "От сети 220 В"),
+            ("Управление", "Приложение, таймеры, учёт энергопотребления"),
+            ("Вес", "85 г"),
+        ),
     ),
 )
 
 
 DEMO_PRODUCT_SLUGS = frozenset(demo.slug for demo in DEMO_PRODUCTS)
+_DEMO_SPECS = {demo.slug: demo.specs for demo in DEMO_PRODUCTS}
 # Static pictures of the demo products, shipped with the storefront (frontend/public).
 DEMO_IMAGE_DIR = "/images/products"
 
@@ -180,6 +285,11 @@ DEMO_IMAGE_DIR = "/images/products"
 def demo_image_url(slug: str) -> str | None:
     """The demo art for a demo product's slug, None for any other product."""
     return f"{DEMO_IMAGE_DIR}/{slug}.svg" if slug in DEMO_PRODUCT_SLUGS else None
+
+
+def demo_specs(slug: str) -> list[dict[str, str]]:
+    """The demo specifications of a demo product's slug ([] for any other product)."""
+    return [{"name": name, "value": value} for name, value in _DEMO_SPECS.get(slug, ())]
 
 
 class DemoPromoCode(NamedTuple):
@@ -244,7 +354,8 @@ def ensure_first_admin(db: Session) -> None:
     email, password = _validated_admin_credentials(
         settings.FIRST_ADMIN_EMAIL, settings.FIRST_ADMIN_PASSWORD
     )
-    if db.scalar(select(exists().where(User.is_admin.is_(True)))):
+    # The demo admin (app.services.demo) is read-only: it must not stand in for a real one.
+    if db.scalar(select(exists().where(User.is_admin.is_(True), User.is_demo.is_(False)))):
         # Admins are managed through the API from now on. In particular, an account whose
         # admin rights were revoked must not get them back on the next container start.
         logger.info("An administrator already exists: FIRST_ADMIN_* settings are not used")
@@ -318,6 +429,7 @@ def seed_demo_data(db: Session) -> None:
             is_active=True,
             image_url=demo_image_url(demo.slug),
             category_id=categories[demo.category_slug].id,
+            specs=demo_specs(demo.slug),
         )
         for demo in DEMO_PRODUCTS
     )
@@ -345,6 +457,28 @@ def backfill_demo_images(db: Session) -> None:
         logger.info("Demo art set for %d demo product(s)", updated)
 
 
+def backfill_demo_specs(db: Session) -> None:
+    """Give demo products that have no specifications their demo specifications (idempotent).
+
+    Only products whose specifications are still empty are touched (a compare-and-set, so an
+    admin's edit is never overwritten). This also fills in catalogs seeded by older versions.
+    """
+    if not settings.SEED_DEMO_DATA:
+        return
+    updated = 0
+    for slug in sorted(DEMO_PRODUCT_SLUGS):
+        result = db.execute(
+            update(Product)
+            .where(Product.slug == slug, cast(Product.specs, Text) == "[]")
+            .values(specs=demo_specs(slug))
+            .execution_options(synchronize_session=False)
+        )
+        updated += result.rowcount  # type: ignore[attr-defined]
+    db.commit()
+    if updated:
+        logger.info("Demo specifications set for %d demo product(s)", updated)
+
+
 def seed_demo_promo_codes(db: Session) -> None:
     """Insert the demo promo codes if enabled and there are no promo codes yet."""
     if not settings.SEED_DEMO_DATA:
@@ -360,6 +494,7 @@ def init_data(db: Session) -> None:
     ensure_first_admin(db)
     seed_demo_data(db)
     backfill_demo_images(db)
+    backfill_demo_specs(db)
     seed_demo_promo_codes(db)
 
 

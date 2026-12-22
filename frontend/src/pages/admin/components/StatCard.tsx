@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useI18n } from '../../../i18n/admin';
 import { cn } from '../../../lib/cn';
 import { formatNumber } from '../../../lib/format';
 import { Icon, Skeleton, type IconName } from '../../../ui';
@@ -18,7 +19,9 @@ export interface StatCardProps {
 
 /** Dashboard summary tile: the whole card is a link to the related admin list. */
 export function StatCard({ label, value, icon, to, note, tone = 'default' }: StatCardProps) {
-  const valueText = value === undefined ? 'загрузка' : value === null ? 'нет данных' : formatNumber(value);
+  const { t } = useI18n();
+  const valueText =
+    value === undefined ? t('admin.loading') : value === null ? t('admin.noData') : formatNumber(value);
   return (
     <Link to={to} className={cn(styles.card, tone === 'warning' && styles.warning)} aria-label={`${label}: ${valueText}`}>
       <span className={styles.icon} aria-hidden="true">

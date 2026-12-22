@@ -28,6 +28,8 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       environment: 'jsdom',
+      // Unit tests only: e2e/ belongs to Playwright (npm run test:e2e).
+      include: ['src/**/*.test.{ts,tsx}'],
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
       css: { modules: { classNameStrategy: 'non-scoped' } },

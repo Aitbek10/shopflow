@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { catalogApi, errorMessage } from '../../api';
 import type { ProductListParams, ProductRead, ProductSort } from '../../api/types';
-import { formatCount } from '../../lib/format';
+import { translate, useI18n, type PlainKey } from '../../i18n/admin';
 import { pageCount, pageToOffset } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
@@ -30,6 +30,7 @@ import {
   useToast,
 } from '../../ui';
 import { TableSkeletonRows } from './components/TableSkeletonRows';
+import { useAdminReadOnly } from './hooks/useAdminReadOnly';
 import { parseId, useListParams } from './hooks/useListParams';
 import shared from './admin.module.css';
 
@@ -38,16 +39,16 @@ const COLUMNS = 6;
 
 type StockFilter = '' | 'in' | 'out';
 
-const STOCK_OPTIONS = [
-  { value: 'in', label: 'В наличии' },
-  { value: 'out', label: 'Нет в наличии' },
+const STOCK_OPTIONS: { value: Exclude<StockFilter, ''>; label: PlainKey }[] = [
+  { value: 'in', label: 'common.inStock' },
+  { value: 'out', label: 'common.outOfStock' },
 ];
 
-const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
-  { value: 'newest', label: 'Сначала новые' },
-  { value: 'name', label: 'По названию' },
-  { value: 'price_asc', label: 'Сначала дешевле' },
-  { value: 'price_desc', label: 'Сначала дороже' },
+const SORT_OPTIONS: { value: ProductSort; label: PlainKey }[] = [
+  { value: 'newest', label: 'catalog.sortNewest' },
+  { value: 'name', label: 'catalog.sortName' },
+  { value: 'price_asc', label: 'catalog.sortPriceAsc' },
+  { value: 'price_desc', label: 'catalog.sortPriceDesc' },
 ];
 
 function parseSort(value: string | null): ProductSort {
@@ -55,11 +56,13 @@ function parseSort(value: string | null): ProductSort {
 }
 
 export default function AdminProductsPage() {
-  useDocumentTitle('Товары — админ-панель');
+  const { t } = useI18n();
+  useDocumentTitle(t('admin.pageTitle', { section: t('common.products') }));
   const toast = useToast();
   const queryClient = useQueryClient();
   const categories = useCategories();
   const { searchParams, page, update, setPage } = useListParams();
+  const { lock } = useAdminReadOnly();
 
   const q = (searchParams.get('q') ?? '').trim();
   const categoryId = parseId(searchParams.get('category'));
@@ -104,7 +107,7 @@ export default function AdminProductsPage() {
       queryClient.removeQueries({ queryKey: queryKeys.products.detail(product.id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-      toast.success(`Товар «${product.name}» удалён`);
+      toast.success(translate('adminProducts.deleted', { name: product.name }));
       if (data && data.items.length === 1 && page > 1) setPage(page - 1);
     },
     onError: (error) => {
@@ -124,7 +127,7 @@ export default function AdminProductsPage() {
   if (productsQuery.isError && !data) {
     content = (
       <ErrorState
-        title="Не удалось загрузить товары"
+        title={t('catalog.loadError')}
         error={productsQuery.error}
         onRetry={() => void productsQuery.refetch()}
         retrying={productsQuery.isFetching}
@@ -135,29 +138,29 @@ export default function AdminProductsPage() {
       data.total > 0 ? (
         <EmptyState
           icon="box"
-          title="На этой странице ничего нет"
-          description="Похоже, список изменился. Вернитесь на первую страницу."
-          action={<Button onClick={() => setPage(1)}>На первую страницу</Button>}
+          title={t('admin.emptyPage')}
+          description={t('admin.emptyPageText')}
+          action={<Button onClick={() => setPage(1)}>{t('admin.toFirstPage')}</Button>}
         />
       ) : hasFilters ? (
         <EmptyState
           icon="search"
-          title="Ничего не найдено"
-          description="Попробуйте изменить запрос или сбросить фильтры."
+          title={t('catalog.nothingFound')}
+          description={t('adminProducts.nothingFoundText')}
           action={
             <Button variant="secondary" onClick={resetFilters}>
-              Сбросить фильтры
+              {t('catalog.resetFilters')}
             </Button>
           }
         />
       ) : (
         <EmptyState
           icon="box"
-          title="Товаров пока нет"
-          description="Добавьте первый вымышленный товар для демо-витрины."
+          title={t('adminProducts.empty')}
+          description={t('adminProducts.emptyText')}
           action={
             <LinkButton to="/admin/products/new" iconLeft={<Icon name="plus" size={18} />}>
-              Добавить товар
+              {t('adminProducts.add')}
             </LinkButton>
           }
         />
@@ -165,7 +168,7 @@ export default function AdminProductsPage() {
   } else {
     content = (
       <Table
-        caption="Товары"
+        caption={t('common.products')}
         captionHidden
         minWidth={760}
         aria-busy={productsQuery.isFetching || undefined}
@@ -173,17 +176,17 @@ export default function AdminProductsPage() {
       >
         <thead>
           <tr>
-            <th scope="col">Товар</th>
-            <th scope="col">Категория</th>
+            <th scope="col">{t('product.product')}</th>
+            <th scope="col">{t('common.category')}</th>
             <th scope="col" className={tableCell.num}>
-              Цена
+              {t('common.price')}
             </th>
             <th scope="col" className={tableCell.num}>
-              Остаток
+              {t('adminProducts.colStock')}
             </th>
-            <th scope="col">Статус</th>
+            <th scope="col">{t('admin.colStatus')}</th>
             <th scope="col" className={tableCell.actions}>
-              <span className="visually-hidden">Действия</span>
+              <span className="visually-hidden">{t('admin.colActions')}</span>
             </th>
           </tr>
         </thead>
@@ -212,15 +215,21 @@ export default function AdminProductsPage() {
                     </span>
                   </div>
                 </td>
-                <td>{product.category ? product.category.name : <span className={tableCell.muted}>Без категории</span>}</td>
+                <td>
+                  {product.category ? (
+                    product.category.name
+                  ) : (
+                    <span className={tableCell.muted}>{t('adminProducts.noCategory')}</span>
+                  )}
+                </td>
                 <td className={tableCell.num}>
                   <Price value={product.price} size="sm" />
                 </td>
                 <td className={tableCell.num}>
                   {product.stock === 0 ? (
-                    <span className={shared.stockZero} title="Нет в наличии">
+                    <span className={shared.stockZero} title={t('common.outOfStock')}>
                       <Icon name="alertCircle" size={14} /> 0
-                      <span className="visually-hidden"> — нет в наличии</span>
+                      <span className="visually-hidden"> — {t('adminProducts.zeroStock')}</span>
                     </span>
                   ) : (
                     product.stock
@@ -229,11 +238,11 @@ export default function AdminProductsPage() {
                 <td>
                   {product.is_active ? (
                     <Badge tone="green" dot>
-                      Активен
+                      {t('adminProducts.active')}
                     </Badge>
                   ) : (
                     <Badge tone="gray" dot>
-                      Скрыт
+                      {t('adminProducts.hidden')}
                     </Badge>
                   )}
                 </td>
@@ -243,15 +252,16 @@ export default function AdminProductsPage() {
                     variant="secondary"
                     size="sm"
                     iconLeft={<Icon name="edit" size={16} />}
-                    aria-label={`Изменить «${product.name}»`}
+                    aria-label={t('adminProducts.editNamed', { name: product.name })}
                   >
-                    Изменить
+                    {t('common.edit')}
                   </LinkButton>
                   <IconButton
-                    label={`Удалить «${product.name}»`}
+                    label={t('adminProducts.deleteNamed', { name: product.name })}
                     icon={<Icon name="trash" size={18} />}
                     size="sm"
                     onClick={() => setToDelete(product)}
+                    {...lock}
                   />
                 </td>
               </tr>
@@ -265,47 +275,52 @@ export default function AdminProductsPage() {
   return (
     <>
       <PageHeader
-        title="Товары"
-        description="Все товары демо-витрины, включая скрытые. Данные вымышленные."
-        breadcrumbs={[{ label: 'Админ-панель', to: '/admin' }, { label: 'Товары' }]}
+        title={t('common.products')}
+        description={t('adminProducts.description')}
+        breadcrumbs={[{ label: t('common.adminPanel'), to: '/admin' }, { label: t('common.products') }]}
         actions={
           <LinkButton to="/admin/products/new" iconLeft={<Icon name="plus" size={18} />}>
-            Добавить товар
+            {t('adminProducts.add')}
           </LinkButton>
         }
       />
 
-      <form className={shared.toolbar} role="search" aria-label="Фильтры товаров" onSubmit={(e) => e.preventDefault()}>
-        <FormField label="Поиск" className={shared.toolbarGrow}>
+      <form
+        className={shared.toolbar}
+        role="search"
+        aria-label={t('adminProducts.filters')}
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <FormField label={t('catalog.search')} className={shared.toolbarGrow}>
           <Input
             type="search"
             value={search}
             maxLength={200}
-            placeholder="Название или описание"
+            placeholder={t('adminProducts.searchPlaceholder')}
             iconLeft={<Icon name="search" size={18} />}
             onChange={(e) => setSearch(e.target.value)}
           />
         </FormField>
-        <FormField label="Категория" className={shared.toolbarItem}>
+        <FormField label={t('common.category')} className={shared.toolbarItem}>
           <Select
             value={categoryId ? String(categoryId) : ''}
-            placeholder="Все категории"
+            placeholder={t('adminProducts.allCategories')}
             options={categoryOptions}
             onChange={(e) => update({ category: e.target.value })}
           />
         </FormField>
-        <FormField label="Наличие" className={shared.toolbarItem}>
+        <FormField label={t('common.availability')} className={shared.toolbarItem}>
           <Select
             value={stock}
-            placeholder="Все"
-            options={STOCK_OPTIONS}
+            placeholder={t('admin.all')}
+            options={STOCK_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
             onChange={(e) => update({ stock: e.target.value })}
           />
         </FormField>
-        <FormField label="Сортировка" className={shared.toolbarItem}>
+        <FormField label={t('catalog.sort')} className={shared.toolbarItem}>
           <Select
             value={sort}
-            options={SORT_OPTIONS}
+            options={SORT_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
             onChange={(e) => update({ sort: e.target.value === 'newest' ? null : e.target.value })}
           />
         </FormField>
@@ -313,11 +328,15 @@ export default function AdminProductsPage() {
 
       <div className={shared.summary}>
         <p role="status">
-          {data ? `Найдено: ${formatCount(data.total)}` : productsQuery.isPending ? 'Загрузка товаров…' : ''}
+          {data
+            ? t('admin.found', { items: t('common.productCount', { count: data.total }) })
+            : productsQuery.isPending
+              ? t('adminProducts.loading')
+              : ''}
         </p>
         {hasFilters ? (
           <Button variant="ghost" size="sm" iconLeft={<Icon name="close" size={16} />} onClick={resetFilters}>
-            Сбросить фильтры
+            {t('catalog.resetFilters')}
           </Button>
         ) : null}
       </div>
@@ -330,7 +349,7 @@ export default function AdminProductsPage() {
             page={page}
             pageCount={pageCount(data.total, ADMIN_PRODUCTS_PAGE_SIZE)}
             onPageChange={setPage}
-            label="Страницы списка товаров"
+            label={t('adminProducts.pages')}
           />
         </div>
       ) : null}
@@ -338,13 +357,9 @@ export default function AdminProductsPage() {
       <ConfirmDialog
         open={toDelete !== null}
         tone="danger"
-        title="Удалить товар?"
-        message={
-          toDelete
-            ? `«${toDelete.name}» будет удалён без возможности восстановления и исчезнет из корзин. В оформленных заказах сохранятся его название и цена. Чтобы временно убрать товар с витрины, лучше снимите отметку «Показывать на витрине».`
-            : undefined
-        }
-        confirmLabel="Удалить"
+        title={t('adminProducts.deleteTitle')}
+        message={toDelete ? t('adminProducts.deleteText', { name: toDelete.name }) : undefined}
+        confirmLabel={t('common.delete')}
         loading={remove.isPending}
         onConfirm={() => toDelete && remove.mutate(toDelete)}
         onCancel={() => setToDelete(null)}

@@ -26,6 +26,7 @@ function setup(product: ProductRead | null, options: Parameters<typeof renderWit
       body: product ?? { detail: 'Product not found' },
     },
     { path: '/products', body: page(related) },
+    { path: /^\/products\/\d+\/similar$/, body: related.filter((p) => p.id !== product?.id) },
   ]);
   const slug = product?.slug ?? 'missing-product';
   const utils = renderWithProviders(<ProductPage />, { route: `/product/${slug}`, path: '/product/:slug', ...options });
@@ -56,8 +57,30 @@ describe('ProductPage', () => {
       .getAllByRole('article')
       .map((a) => within(a).getByRole('heading').textContent);
     expect(names).toEqual(['Смартфон Nova Lite', 'Смартфон Orbit 5', 'Смартфон Orbit Mini', 'Смартфон Orbit Max']);
-    const relatedRequest = api.callsTo('GET', '/products')[0];
-    expect(relatedRequest.query.get('category_slug')).toBe('smartphones');
+    const similarRequest = api.callsTo('GET', `/products/${phone.id}/similar`)[0];
+    expect(similarRequest.query.get('limit')).toBe('4');
+    expect(within(relatedSection).getByRole('link', { name: /Все в категории/ })).toHaveAttribute(
+      'href',
+      '/catalog?category=smartphones',
+    );
+  });
+
+  it('lists the specifications, and leaves the section out when there are none', async () => {
+    const { unmount } = setup({
+      ...phone,
+      specs: [
+        { name: 'Экран', value: '6,5″ AMOLED' },
+        { name: 'Вес', value: '180 г' },
+      ],
+    });
+    const section = await screen.findByRole('region', { name: 'Характеристики' });
+    expect(within(section).getAllByRole('term').map((el) => el.textContent)).toEqual(['Экран', 'Вес']);
+    expect(within(section).getAllByRole('definition').map((el) => el.textContent)).toEqual(['6,5″ AMOLED', '180 г']);
+    unmount();
+
+    setup({ ...phone, specs: [] });
+    await screen.findByRole('heading', { level: 1, name: 'Смартфон Nova X1' });
+    expect(screen.queryByRole('region', { name: 'Характеристики' })).not.toBeInTheDocument();
   });
 
   it('adds the chosen quantity to the cart and offers a link to the cart', async () => {

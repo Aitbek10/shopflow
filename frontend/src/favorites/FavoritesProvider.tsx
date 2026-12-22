@@ -4,7 +4,7 @@ import { ApiError } from '../api/client';
 import * as favoritesApi from '../api/favorites';
 import { FAVORITES_LIMIT } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { formatCount } from '../lib/format';
+import { translate } from '../i18n';
 import { queryKeys } from '../lib/queryKeys';
 import { STORAGE_KEYS } from '../lib/storage';
 import { useToast } from '../ui/toastContext';
@@ -25,10 +25,12 @@ export interface FavoritesProviderProps {
  * Must be inside AuthProvider, QueryClientProvider and ToastProvider.
  */
 export function FavoritesProvider({ children, initialGuestIds }: FavoritesProviderProps) {
-  const { status } = useAuth();
+  const { status, isDemoAdmin } = useAuth();
   const queryClient = useQueryClient();
   const toast = useToast();
   const isServer = status === 'authenticated';
+  // The read-only demo admin cannot store anything: keep the guest favorites for a later login.
+  const canMerge = isServer && !isDemoAdmin;
 
   const [guestIds, setGuestIds] = useState<number[]>(() => initialGuestIds ?? loadGuestFavorites());
   const [pending, setPending] = useState<ReadonlySet<number>>(() => new Set());
@@ -52,7 +54,7 @@ export function FavoritesProvider({ children, initialGuestIds }: FavoritesProvid
 
   // ---- move guest favorites into the account after login ----
   useEffect(() => {
-    if (!isServer || guestIds.length === 0 || mergeInFlight.current) return;
+    if (!canMerge || guestIds.length === 0 || mergeInFlight.current) return;
     mergeInFlight.current = true;
     const ids = guestIds;
     void (async () => {
@@ -77,16 +79,16 @@ export function FavoritesProvider({ children, initialGuestIds }: FavoritesProvid
       if (limitReached) {
         toast.show({
           tone: 'warning',
-          title: 'Не всё избранное перенесено',
-          message: `В избранном аккаунта уже ${FAVORITES_LIMIT} товаров — это максимум.`,
+          title: translate('favorites.mergeLimitTitle'),
+          message: translate('favorites.mergeLimitText', { limit: FAVORITES_LIMIT }),
         });
       } else if (added > 0) {
-        toast.info(`Избранное из браузера перенесено в аккаунт: ${formatCount(added)}`);
+        toast.info(translate('favorites.merged', { items: translate('common.productCount', { count: added }) }));
       }
     })().finally(() => {
       mergeInFlight.current = false;
     });
-  }, [isServer, guestIds, queryClient, toast]);
+  }, [canMerge, guestIds, queryClient, toast]);
 
   // ---- cross-tab sync of the guest favorites ----
   useEffect(() => {
@@ -155,12 +157,12 @@ export function FavoritesProvider({ children, initialGuestIds }: FavoritesProvid
       ids,
       count: ids.length,
       isLoading: isServer && idsQuery.isPending,
-      isMerging: isServer && guestIds.length > 0,
+      isMerging: canMerge && guestIds.length > 0,
       isFavorite: (productId) => set.has(productId),
       isPending: (productId) => pending.has(productId),
       toggle,
     };
-  }, [isServer, serverIds, guestIds, idsQuery.isPending, pending, toggle]);
+  }, [isServer, canMerge, serverIds, guestIds, idsQuery.isPending, pending, toggle]);
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
 }

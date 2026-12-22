@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ApiError, authApi } from '../../api';
-import { DEMO_RESET_EMAIL_NOTE } from '../../lib/demo';
+import { useI18n, type Message } from '../../i18n';
 import { formatRetryAfter } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { Alert, Button, FormField, Input } from '../../ui';
@@ -16,15 +16,12 @@ function initialEmail(state: unknown): string {
   return typeof email === 'string' ? email.slice(0, 320) : '';
 }
 
-/** The same text for any email: the page never tells whether an account exists. */
-const RESET_REQUESTED_MESSAGE =
-  'Если аккаунт с таким email существует и активен, мы создали ссылку для сброса пароля. Она действует ограниченное время.';
-
 export default function ForgotPasswordPage() {
-  useDocumentTitle('Восстановление пароля');
+  const { t, tm, rich } = useI18n();
+  useDocumentTitle(t('auth.forgotTitle'));
   const location = useLocation();
   const [email, setEmail] = useState(() => initialEmail(location.state));
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState<Message | undefined>();
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const submittingRef = useRef(false);
@@ -51,7 +48,7 @@ export default function ForgotPasswordPage() {
       requestAnimationFrame(() => doneRef.current?.focus());
     } catch (e) {
       formError.report(e);
-      if (e instanceof ApiError && e.fieldErrors.email) setError(e.fieldErrors.email);
+      if (e instanceof ApiError && e.fieldMessages.email) setError(e.fieldMessages.email);
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -60,21 +57,18 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell
-      title="Восстановление пароля"
-      description="Укажите email аккаунта — мы создадим ссылку, по которой можно задать новый пароль."
-      footer={
-        <>
-          Вспомнили пароль? <Link to="/login">Войти</Link>
-        </>
-      }
+      title={t('auth.forgotTitle')}
+      description={t('auth.forgotDescription')}
+      footer={rich('auth.remembered', { link: <Link to="/login">{t('common.logIn')}</Link> })}
     >
       {sent ? (
         <div ref={doneRef} tabIndex={-1} className={authStyles.form}>
-          <Alert tone="success" role="status" title="Запрос принят">
-            {RESET_REQUESTED_MESSAGE}
+          <Alert tone="success" role="status" title={t('auth.requestAccepted')}>
+            {/* The same text for any email: the page never tells whether an account exists. */}
+            {t('auth.requestAcceptedText')}
           </Alert>
-          <Alert tone="info" title="Демо-режим">
-            {DEMO_RESET_EMAIL_NOTE}
+          <Alert tone="info" title={t('demo.mode')}>
+            {t('demo.resetEmailNote')}
           </Alert>
           <Button
             variant="secondary"
@@ -84,12 +78,12 @@ export default function ForgotPasswordPage() {
               formError.clear();
             }}
           >
-            Отправить запрос ещё раз
+            {t('auth.requestAgain')}
           </Button>
         </div>
       ) : (
-        <form className={authStyles.form} onSubmit={onSubmit} noValidate aria-label="Восстановление пароля">
-          <FormField label="Email" error={error} required>
+        <form className={authStyles.form} onSubmit={onSubmit} noValidate aria-label={t('auth.forgotTitle')}>
+          <FormField label={t('common.email')} error={tm(error)} required>
             <Input
               ref={emailRef}
               type="email"
@@ -107,7 +101,7 @@ export default function ForgotPasswordPage() {
             />
           </FormField>
 
-          <Alert tone="info">{DEMO_RESET_EMAIL_NOTE}</Alert>
+          <Alert tone="info">{t('demo.resetEmailNote')}</Alert>
 
           {formError.message ? (
             <Alert tone="danger" role="alert">
@@ -121,10 +115,10 @@ export default function ForgotPasswordPage() {
             fullWidth
             className={authStyles.submit}
             loading={submitting}
-            loadingLabel="Отправляем…"
+            loadingLabel={t('auth.sending')}
             disabled={locked}
           >
-            {locked ? `Повторите через ${formatRetryAfter(formError.retryIn)}` : 'Получить ссылку'}
+            {locked ? t('common.retryIn', { wait: formatRetryAfter(formError.retryIn) }) : t('auth.getLink')}
           </Button>
         </form>
       )}

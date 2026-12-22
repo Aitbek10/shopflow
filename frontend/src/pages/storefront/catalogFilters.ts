@@ -4,6 +4,7 @@
  * Pure functions, unit-tested in catalogFilters.test.ts.
  */
 import { PRODUCT_SORTS, type ProductListParams, type ProductSort } from '../../api/types';
+import { LOCALES, msg, translate, type Message, type PlainKey } from '../../i18n';
 import { catalogUrl } from '../../lib/catalogUrl';
 import { currencyCode, formatMoney } from '../../lib/format';
 import { pageToOffset, parsePage } from '../../lib/pagination';
@@ -37,22 +38,22 @@ export const DEFAULT_FILTERS: CatalogFilters = {
   page: 1,
 };
 
-export const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
-  { value: 'newest', label: 'Сначала новые' },
-  { value: 'price_asc', label: 'Сначала дешевле' },
-  { value: 'price_desc', label: 'Сначала дороже' },
-  { value: 'name', label: 'По названию' },
-  { value: 'rating', label: 'Сначала с высоким рейтингом' },
+export const SORT_OPTIONS: { value: ProductSort; labelKey: PlainKey }[] = [
+  { value: 'newest', labelKey: 'catalog.sortNewest' },
+  { value: 'price_asc', labelKey: 'catalog.sortPriceAsc' },
+  { value: 'price_desc', labelKey: 'catalog.sortPriceDesc' },
+  { value: 'name', labelKey: 'catalog.sortName' },
+  { value: 'rating', labelKey: 'catalog.sortRating' },
 ];
 
-export const PRICE_RANGE_ERROR = 'Минимальная цена не может быть больше максимальной.';
-export const PRICE_FORMAT_ERROR = 'Введите сумму числом, например 15000.';
+export const PRICE_RANGE_ERROR = msg('errors.priceRange');
+export const PRICE_FORMAT_ERROR = msg('catalog.priceFormat');
 
 /** Currency sign for price inputs ("₽" for RUB). */
 export const CURRENCY_SIGN: string = (() => {
   const code = currencyCode ?? 'RUB';
   try {
-    const parts = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: code }).formatToParts(0);
+    const parts = new Intl.NumberFormat(LOCALES.ru, { style: 'currency', currency: code }).formatToParts(0);
     return parts.find((p) => p.type === 'currency')?.value ?? code;
   } catch {
     return code;
@@ -77,7 +78,7 @@ export function normalizePrice(raw: string | null | undefined): string | null {
 }
 
 /** Inline validation of the price range (null = OK). Both values must already be normalized. */
-export function priceRangeError(minPrice: string, maxPrice: string): string | null {
+export function priceRangeError(minPrice: string, maxPrice: string): Message | null {
   if (minPrice === '' || maxPrice === '') return null;
   return Number(minPrice) > Number(maxPrice) ? PRICE_RANGE_ERROR : null;
 }
@@ -136,22 +137,22 @@ export function toProductListParams(filters: CatalogFilters): ProductListParams 
   return params;
 }
 
-/** Number of active narrowing filters (category, price, availability) - for the mobile "Фильтры" button. */
+/** Number of active narrowing filters (category, price, availability) - for the mobile "Filters" button. */
 export function activeFilterCount(filters: CatalogFilters): number {
   return (
     (filters.category ? 1 : 0) + (filters.minPrice || filters.maxPrice ? 1 : 0) + (filters.inStock ? 1 : 0)
   );
 }
 
-/** True when any filter or search is set (used by "Сбросить фильтры"). */
+/** True when any filter or search is set (used by "Reset filters"). */
 export function hasAnyFilter(filters: CatalogFilters): boolean {
   return activeFilterCount(filters) > 0 || filters.q !== '';
 }
 
-/** "от 1 000 ₽", "до 5 000 ₽", "1 000 – 5 000 ₽" */
+/** "от 1 000 ₽", "до 5 000 ₽", "1 000 ₽ – 5 000 ₽" in the current language. */
 export function formatPriceRange(minPrice: string, maxPrice: string): string {
   if (minPrice && maxPrice) return `${formatMoney(minPrice)} – ${formatMoney(maxPrice)}`;
-  if (minPrice) return `от ${formatMoney(minPrice)}`;
-  if (maxPrice) return `до ${formatMoney(maxPrice)}`;
+  if (minPrice) return translate('catalog.priceFrom', { price: formatMoney(minPrice) });
+  if (maxPrice) return translate('catalog.priceTo', { price: formatMoney(maxPrice) });
   return '';
 }

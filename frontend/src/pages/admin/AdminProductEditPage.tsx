@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { catalogApi, errorMessage, isApiError } from '../../api';
 import type { ProductRead } from '../../api/types';
+import { translate, useI18n } from '../../i18n/admin';
 import { productUrl } from '../../lib/catalogUrl';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -19,16 +20,18 @@ import {
   useToast,
 } from '../../ui';
 import { ProductForm } from './components/ProductForm';
+import { useAdminReadOnly } from './hooks/useAdminReadOnly';
 import { parseId } from './hooks/useListParams';
 import styles from './AdminProductEditPage.module.css';
 
 const LIST_PATH = '/admin/products';
 
 function FormSkeleton() {
+  const { t } = useI18n();
   return (
     <div className={styles.skeleton} aria-busy="true">
       <p role="status" className="visually-hidden">
-        Загрузка товара…
+        {t('adminProducts.loadingOne')}
       </p>
       <div className={styles.skeletonMain}>
         <Skeleton height={320} radius="var(--radius-md)" />
@@ -40,6 +43,7 @@ function FormSkeleton() {
 }
 
 export default function AdminProductEditPage() {
+  const { t } = useI18n();
   const { id: idParam } = useParams();
   const isNew = idParam === undefined;
   const productId = isNew ? null : parseId(idParam);
@@ -48,6 +52,7 @@ export default function AdminProductEditPage() {
   const queryClient = useQueryClient();
   const categories = useCategories();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const { lock } = useAdminReadOnly();
 
   const productQuery = useQuery({
     queryKey: queryKeys.products.detail(productId ?? 0),
@@ -56,14 +61,14 @@ export default function AdminProductEditPage() {
   });
   const product = productQuery.data;
 
-  useDocumentTitle(
-    isNew ? 'Новый товар — админ-панель' : product ? `${product.name} — админ-панель` : 'Товар — админ-панель',
-  );
+  // "Новый товар" / the product name / "Товар" while it loads: the title and the last breadcrumb.
+  const section = isNew ? t('adminProducts.newTitle') : (product?.name ?? t('product.product'));
+  useDocumentTitle(t('admin.pageTitle', { section }));
 
   const onSaved = (saved: ProductRead, mode: 'create' | 'update') => {
     queryClient.setQueryData(queryKeys.products.detail(saved.id), saved);
     void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
-    toast.success(mode === 'create' ? `Товар «${saved.name}» создан` : `Изменения в «${saved.name}» сохранены`);
+    toast.success(translate(mode === 'create' ? 'adminProducts.created' : 'adminProducts.saved', { name: saved.name }));
     navigate(LIST_PATH);
   };
 
@@ -80,7 +85,9 @@ export default function AdminProductEditPage() {
       queryClient.removeQueries({ queryKey: queryKeys.products.detail(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-      toast.success(product ? `Товар «${product.name}» удалён` : 'Товар удалён');
+      toast.success(
+        product ? translate('adminProducts.deleted', { name: product.name }) : translate('adminProducts.deletedUnnamed'),
+      );
       navigate(LIST_PATH);
     },
     onError: (error) => {
@@ -90,17 +97,17 @@ export default function AdminProductEditPage() {
   });
 
   const breadcrumbs = [
-    { label: 'Админ-панель', to: '/admin' },
-    { label: 'Товары', to: LIST_PATH },
-    { label: isNew ? 'Новый товар' : (product?.name ?? 'Товар') },
+    { label: t('common.adminPanel'), to: '/admin' },
+    { label: t('common.products'), to: LIST_PATH },
+    { label: section },
   ];
 
   if (isNew) {
     return (
       <>
         <PageHeader
-          title="Новый товар"
-          description="Товары демо-проекта вымышленные: не используйте реальные бренды и модели."
+          title={t('adminProducts.newTitle')}
+          description={t('adminProducts.newText')}
           breadcrumbs={breadcrumbs}
         />
         <ProductForm
@@ -119,12 +126,12 @@ export default function AdminProductEditPage() {
   if (notFound) {
     return (
       <>
-        <PageHeader title="Товар не найден" breadcrumbs={breadcrumbs} />
+        <PageHeader title={t('product.notFoundTitle')} breadcrumbs={breadcrumbs} />
         <EmptyState
           icon="box"
-          title="Такого товара нет"
-          description="Возможно, он был удалён или ссылка неверна."
-          action={<LinkButton to={LIST_PATH}>К списку товаров</LinkButton>}
+          title={t('adminProducts.missing')}
+          description={t('adminProducts.missingText')}
+          action={<LinkButton to={LIST_PATH}>{t('adminProducts.toList')}</LinkButton>}
         />
       </>
     );
@@ -133,9 +140,9 @@ export default function AdminProductEditPage() {
   if (productQuery.isError) {
     return (
       <>
-        <PageHeader title="Товар" breadcrumbs={breadcrumbs} />
+        <PageHeader title={t('product.product')} breadcrumbs={breadcrumbs} />
         <ErrorState
-          title="Не удалось загрузить товар"
+          title={t('product.loadError')}
           error={productQuery.error}
           onRetry={() => void productQuery.refetch()}
           retrying={productQuery.isFetching}
@@ -147,7 +154,7 @@ export default function AdminProductEditPage() {
   if (!product || categories.isPending) {
     return (
       <>
-        <PageHeader title="Товар" breadcrumbs={breadcrumbs} />
+        <PageHeader title={t('product.product')} breadcrumbs={breadcrumbs} />
         <FormSkeleton />
       </>
     );
@@ -156,7 +163,7 @@ export default function AdminProductEditPage() {
   return (
     <>
       <PageHeader
-        title="Редактирование товара"
+        title={t('adminProducts.editTitle')}
         description={product.name}
         breadcrumbs={breadcrumbs}
         actions={
@@ -167,15 +174,16 @@ export default function AdminProductEditPage() {
               size="sm"
               iconLeft={<Icon name="externalLink" size={16} />}
             >
-              На витрине
+              {t('admin.onStorefront')}
             </LinkButton>
             <Button
               variant="danger"
               size="sm"
               iconLeft={<Icon name="trash" size={16} />}
               onClick={() => setConfirmDelete(true)}
+              {...lock}
             >
-              Удалить
+              {t('common.delete')}
             </Button>
           </>
         }
@@ -191,9 +199,9 @@ export default function AdminProductEditPage() {
       <ConfirmDialog
         open={confirmDelete}
         tone="danger"
-        title="Удалить товар?"
-        message={`«${product.name}» будет удалён без возможности восстановления и исчезнет из корзин. В оформленных заказах сохранятся его название и цена. Чтобы временно убрать товар с витрины, лучше снимите отметку «Показывать на витрине».`}
-        confirmLabel="Удалить"
+        title={t('adminProducts.deleteTitle')}
+        message={t('adminProducts.deleteText', { name: product.name })}
+        confirmLabel={t('common.delete')}
         loading={remove.isPending}
         onConfirm={() => remove.mutate(product.id)}
         onCancel={() => setConfirmDelete(false)}

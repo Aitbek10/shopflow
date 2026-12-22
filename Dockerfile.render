@@ -37,7 +37,8 @@ LABEL org.opencontainers.image.title="ShopFlow (storefront + API)" \
 # FRONTEND_DIST_DIR makes the API serve the storefront (app/core/frontend.py).
 # FORWARDED_ALLOW_IPS=127.0.0.1: X-Forwarded-* headers are NOT trusted. A platform proxy
 # usually appends to a client-supplied X-Forwarded-For, so trusting it would let any client pick
-# its own IP address (and bypass the per-IP part of the login throttle).
+# its own IP address (and bypass the per-IP limits). A platform with a header clients cannot forge
+# names it in CLIENT_IP_HEADER instead (render.yaml: CF-Connecting-IP).
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:${PATH}" \

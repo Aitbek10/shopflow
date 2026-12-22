@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import { Button, IconButton } from './Button';
 import { Icon, type IconName } from './Icon';
@@ -15,6 +16,7 @@ const ICONS: Record<ToastTone, IconName> = {
 const MAX_TOASTS = 4;
 
 function Toast({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: number) => void }) {
+  const { t } = useI18n();
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
@@ -51,7 +53,7 @@ function Toast({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: number)
         ) : null}
       </div>
       <IconButton
-        label="Закрыть уведомление"
+        label={t('ui.closeNotification')}
         icon={<Icon name="close" size={16} />}
         size="sm"
         onClick={() => onDismiss(toast.id)}
@@ -66,9 +68,11 @@ export interface ToastProviderProps {
 
 /**
  * Toast notifications. Polite live region for success/info, assertive for errors/warnings.
- * Use via `const toast = useToast(); toast.success('Товар добавлен в корзину')`.
+ * Use via `const toast = useToast(); toast.success(translate('cart.cleared'))`. A toast keeps the
+ * language it was shown in.
  */
 export function ToastProvider({ children }: ToastProviderProps) {
+  const { t } = useI18n();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
 
@@ -108,21 +112,21 @@ export function ToastProvider({ children }: ToastProviderProps) {
     [show, dismiss],
   );
 
-  const polite = toasts.filter((t) => t.tone === 'success' || t.tone === 'info');
-  const assertive = toasts.filter((t) => t.tone === 'error' || t.tone === 'warning');
+  const polite = toasts.filter((item) => item.tone === 'success' || item.tone === 'info');
+  const assertive = toasts.filter((item) => item.tone === 'error' || item.tone === 'warning');
 
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <section className={styles.region} aria-label="Уведомления">
+      <section className={styles.region} aria-label={t('ui.notifications')}>
         <ol className={styles.list} aria-live="assertive" aria-relevant="additions text">
-          {assertive.map((t) => (
-            <Toast key={t.id} toast={t} onDismiss={dismiss} />
+          {assertive.map((item) => (
+            <Toast key={item.id} toast={item} onDismiss={dismiss} />
           ))}
         </ol>
         <ol className={styles.list} aria-live="polite" aria-relevant="additions text">
-          {polite.map((t) => (
-            <Toast key={t.id} toast={t} onDismiss={dismiss} />
+          {polite.map((item) => (
+            <Toast key={item.id} toast={item} onDismiss={dismiss} />
           ))}
         </ol>
       </section>

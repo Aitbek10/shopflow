@@ -3,11 +3,13 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { catalogApi, errorMessage, reviewsApi } from '../../api';
 import type { AdminReviewListParams, ProductListParams, ReviewAdminRead } from '../../api/types';
+import { translate, useI18n } from '../../i18n/admin';
 import { productUrl } from '../../lib/catalogUrl';
 import { cn } from '../../lib/cn';
-import { formatCount, formatDateTime, REVIEW_FORMS } from '../../lib/format';
+import { formatDateTime } from '../../lib/format';
 import { pageCount, pageToOffset } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
+import { systemText } from '../../lib/systemText';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import {
   Badge,
@@ -27,6 +29,7 @@ import {
   useToast,
 } from '../../ui';
 import { TableSkeletonRows } from './components/TableSkeletonRows';
+import { useAdminReadOnly } from './hooks/useAdminReadOnly';
 import { parseId, useListParams } from './hooks/useListParams';
 import shared from './admin.module.css';
 import styles from './AdminReviewsPage.module.css';
@@ -38,10 +41,7 @@ const LONG_TEXT = 240;
 /** Product names for the filter (the backend caps limit at 100). */
 const PRODUCT_OPTIONS_PARAMS: ProductListParams = { include_inactive: true, sort: 'name', limit: 100 };
 
-const RATING_OPTIONS = [5, 4, 3, 2, 1].map((r) => ({
-  value: String(r),
-  label: formatCount(r, ['звезда', 'звезды', 'звёзд']),
-}));
+const RATINGS = [5, 4, 3, 2, 1] as const;
 
 function parseRating(value: string | null): number | null {
   return value && /^[1-5]$/.test(value) ? Number(value) : null;
@@ -49,6 +49,7 @@ function parseRating(value: string | null): number | null {
 
 /** Long texts are clamped to a few lines with a "show all" toggle. */
 function ReviewText({ text }: { text: string }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const textId = useId();
   const long = text.length > LONG_TEXT;
@@ -65,7 +66,7 @@ function ReviewText({ text }: { text: string }) {
           aria-controls={textId}
           onClick={() => setExpanded((v) => !v)}
         >
-          {expanded ? 'Свернуть' : 'Показать полностью'}
+          {expanded ? t('adminReviews.collapse') : t('adminReviews.expand')}
         </button>
       ) : null}
     </>
@@ -73,7 +74,8 @@ function ReviewText({ text }: { text: string }) {
 }
 
 export default function AdminReviewsPage() {
-  useDocumentTitle('Отзывы — админ-панель');
+  const { t } = useI18n();
+  useDocumentTitle(t('admin.pageTitle', { section: t('reviews.title') }));
   const toast = useToast();
   const queryClient = useQueryClient();
   const { searchParams, page, update, setPage } = useListParams();
@@ -102,21 +104,25 @@ export default function AdminReviewsPage() {
   });
   const productOptions = (productsQuery.data?.items ?? []).map((p) => ({
     value: String(p.id),
-    label: p.is_active ? p.name : `${p.name} (скрыт)`,
+    label: p.is_active ? p.name : t('adminReviews.hiddenProduct', { name: p.name }),
   }));
   if (productId !== null && !productOptions.some((o) => o.value === String(productId))) {
     const fromList = data?.items.find((r) => r.product_id === productId);
-    productOptions.unshift({ value: String(productId), label: fromList?.product_name ?? `Товар ID ${productId}` });
+    productOptions.unshift({
+      value: String(productId),
+      label: fromList?.product_name ?? t('adminReviews.unknownProduct', { id: productId }),
+    });
   }
 
   const [toDelete, setToDelete] = useState<ReviewAdminRead | null>(null);
+  const { lock } = useAdminReadOnly();
   const remove = useMutation({
     mutationFn: (review: ReviewAdminRead) => reviewsApi.deleteReview(review.id),
     onSuccess: (_data, review) => {
       setToDelete(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
-      toast.success(`Отзыв о «${review.product_name}» удалён`);
+      toast.success(translate('adminReviews.deleted', { name: review.product_name }));
       if (data && data.items.length === 1 && page > 1) setPage(page - 1);
     },
     onError: (error) => {
@@ -131,7 +137,7 @@ export default function AdminReviewsPage() {
   if (reviewsQuery.isError && !data) {
     content = (
       <ErrorState
-        title="Не удалось загрузить отзывы"
+        title={t('reviews.loadError')}
         error={reviewsQuery.error}
         onRetry={() => void reviewsQuery.refetch()}
         retrying={reviewsQuery.isFetching}
@@ -142,32 +148,32 @@ export default function AdminReviewsPage() {
       data.total > 0 ? (
         <EmptyState
           icon="star"
-          title="На этой странице ничего нет"
-          description="Похоже, список изменился. Вернитесь на первую страницу."
-          action={<Button onClick={() => setPage(1)}>На первую страницу</Button>}
+          title={t('admin.emptyPage')}
+          description={t('admin.emptyPageText')}
+          action={<Button onClick={() => setPage(1)}>{t('admin.toFirstPage')}</Button>}
         />
       ) : hasFilters ? (
         <EmptyState
           icon="search"
-          title="Ничего не найдено"
-          description="Попробуйте изменить или сбросить фильтры."
+          title={t('catalog.nothingFound')}
+          description={t('adminReviews.nothingFoundText')}
           action={
             <Button variant="secondary" onClick={resetFilters}>
-              Сбросить фильтры
+              {t('catalog.resetFilters')}
             </Button>
           }
         />
       ) : (
         <EmptyState
           icon="star"
-          title="Отзывов пока нет"
-          description="Отзывы появятся, когда посетители оценят товары на витрине."
+          title={t('adminReviews.empty')}
+          description={t('adminReviews.emptyText')}
         />
       );
   } else {
     content = (
       <Table
-        caption="Отзывы"
+        caption={t('reviews.title')}
         captionHidden
         minWidth={900}
         aria-busy={reviewsQuery.isFetching || undefined}
@@ -175,13 +181,13 @@ export default function AdminReviewsPage() {
       >
         <thead>
           <tr>
-            <th scope="col">Товар</th>
-            <th scope="col">Оценка</th>
-            <th scope="col">Отзыв</th>
-            <th scope="col">Автор</th>
-            <th scope="col">Дата</th>
+            <th scope="col">{t('product.product')}</th>
+            <th scope="col">{t('reviews.rating')}</th>
+            <th scope="col">{t('adminReviews.colReview')}</th>
+            <th scope="col">{t('adminReviews.colAuthor')}</th>
+            <th scope="col">{t('admin.colDate')}</th>
             <th scope="col" className={tableCell.actions}>
-              <span className="visually-hidden">Действия</span>
+              <span className="visually-hidden">{t('admin.colActions')}</span>
             </th>
           </tr>
         </thead>
@@ -200,15 +206,19 @@ export default function AdminReviewsPage() {
                     <Link
                       to={productUrl(review.product_slug)}
                       className={styles.storefrontLink}
-                      aria-label={`«${review.product_name}» на витрине`}
+                      aria-label={t('adminReviews.productInStore', { name: review.product_name })}
                     >
-                      На витрине
+                      {t('admin.onStorefront')}
                       <Icon name="externalLink" size={14} />
                     </Link>
                   </td>
                   <td className={tableCell.nowrap}>
                     <span className={styles.rating}>
-                      <RatingStars value={review.rating} size={14} label={`Оценка ${review.rating} из 5`} />
+                      <RatingStars
+                        value={review.rating}
+                        size={14}
+                        label={t('ui.ratingLabel', { rating: review.rating })}
+                      />
                       <span aria-hidden="true">{review.rating}</span>
                     </span>
                   </td>
@@ -216,17 +226,17 @@ export default function AdminReviewsPage() {
                     {review.text ? (
                       <ReviewText text={review.text} />
                     ) : (
-                      <span className={tableCell.muted}>Без текста</span>
+                      <span className={tableCell.muted}>{t('adminReviews.noText')}</span>
                     )}
                   </td>
                   <td className={styles.authorCell}>
-                    <span className={styles.authorName}>{review.author_name}</span>
+                    <span className={styles.authorName}>{systemText(review.author_name)}</span>
                     <span className={shared.mono}>{review.author_email}</span>
                     {review.verified_purchase ? (
                       <span className={styles.verified}>
                         <Badge tone="success">
                           <Icon name="checkCircle" size={12} />
-                          Покупал(а) товар
+                          {t('adminReviews.verified')}
                         </Badge>
                       </span>
                     ) : null}
@@ -234,17 +244,24 @@ export default function AdminReviewsPage() {
                   <td className={tableCell.nowrap}>
                     {formatDateTime(review.created_at)}
                     {edited ? (
-                      <span className={styles.edited} title={`Изменён ${formatDateTime(review.updated_at)}`}>
-                        изменён
+                      <span
+                        className={styles.edited}
+                        title={t('adminReviews.editedAt', { date: formatDateTime(review.updated_at) })}
+                      >
+                        {t('adminReviews.edited')}
                       </span>
                     ) : null}
                   </td>
                   <td className={tableCell.actions}>
                     <IconButton
-                      label={`Удалить отзыв ${review.author_email} о «${review.product_name}»`}
+                      label={t('adminReviews.deleteNamed', {
+                        author: review.author_email,
+                        name: review.product_name,
+                      })}
                       icon={<Icon name="trash" size={18} />}
                       size="sm"
                       onClick={() => setToDelete(review)}
+                      {...lock}
                     />
                   </td>
                 </tr>
@@ -259,28 +276,28 @@ export default function AdminReviewsPage() {
   return (
     <>
       <PageHeader
-        title="Отзывы"
-        description="Модерация отзывов, которые посетители оставили на демо-витрине."
-        breadcrumbs={[{ label: 'Админ-панель', to: '/admin' }, { label: 'Отзывы' }]}
+        title={t('reviews.title')}
+        description={t('adminReviews.description')}
+        breadcrumbs={[{ label: t('common.adminPanel'), to: '/admin' }, { label: t('reviews.title') }]}
       />
 
-      <form className={shared.toolbar} aria-label="Фильтры отзывов" onSubmit={(e) => e.preventDefault()}>
-        <FormField label="Оценка" className={shared.toolbarItem}>
+      <form className={shared.toolbar} aria-label={t('adminReviews.filters')} onSubmit={(e) => e.preventDefault()}>
+        <FormField label={t('reviews.rating')} className={shared.toolbarItem}>
           <Select
             value={rating === null ? '' : String(rating)}
-            placeholder="Все оценки"
-            options={RATING_OPTIONS}
+            placeholder={t('adminReviews.allRatings')}
+            options={RATINGS.map((r) => ({ value: String(r), label: t('adminReviews.stars', { count: r }) }))}
             onChange={(e) => update({ rating: e.target.value })}
           />
         </FormField>
         <FormField
-          label="Товар"
+          label={t('product.product')}
           className={shared.toolbarGrow}
-          hint={productsQuery.isError ? 'Не удалось загрузить список товаров.' : undefined}
+          hint={productsQuery.isError ? t('adminReviews.productsError') : undefined}
         >
           <Select
             value={productId === null ? '' : String(productId)}
-            placeholder="Все товары"
+            placeholder={t('common.allProducts')}
             options={productOptions}
             onChange={(e) => update({ product: e.target.value })}
           />
@@ -290,14 +307,14 @@ export default function AdminReviewsPage() {
       <div className={shared.summary}>
         <p role="status">
           {data
-            ? `Найдено: ${formatCount(data.total, REVIEW_FORMS)}`
+            ? t('admin.found', { items: t('common.reviewCount', { count: data.total }) })
             : reviewsQuery.isPending
-              ? 'Загрузка отзывов…'
+              ? t('adminReviews.loading')
               : ''}
         </p>
         {hasFilters ? (
           <Button variant="ghost" size="sm" iconLeft={<Icon name="close" size={16} />} onClick={resetFilters}>
-            Сбросить фильтры
+            {t('catalog.resetFilters')}
           </Button>
         ) : null}
       </div>
@@ -310,7 +327,7 @@ export default function AdminReviewsPage() {
             page={page}
             pageCount={pageCount(data.total, ADMIN_REVIEWS_PAGE_SIZE)}
             onPageChange={setPage}
-            label="Страницы списка отзывов"
+            label={t('adminReviews.pages')}
           />
         </div>
       ) : null}
@@ -318,13 +335,17 @@ export default function AdminReviewsPage() {
       <ConfirmDialog
         open={toDelete !== null}
         tone="danger"
-        title="Удалить отзыв?"
+        title={t('reviews.deleteTitle')}
         message={
           toDelete
-            ? `Отзыв ${toDelete.author_email} о «${toDelete.product_name}» (оценка ${toDelete.rating} из 5) будет удалён без возможности восстановления, а рейтинг товара пересчитан.`
+            ? t('adminReviews.deleteText', {
+                author: toDelete.author_email,
+                name: toDelete.product_name,
+                rating: toDelete.rating,
+              })
             : undefined
         }
-        confirmLabel="Удалить"
+        confirmLabel={t('common.delete')}
         loading={remove.isPending}
         onConfirm={() => toDelete && remove.mutate(toDelete)}
         onCancel={() => setToDelete(null)}

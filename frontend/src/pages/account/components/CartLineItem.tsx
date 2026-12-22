@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
 import type { CartLine } from '../../../cart/CartContext';
+import { useI18n } from '../../../i18n';
 import { cn } from '../../../lib/cn';
 import { productUrl } from '../../../lib/catalogUrl';
 import { formatMoney } from '../../../lib/format';
 import { Button, Icon, IconButton, Price, ProductImage, QuantityStepper } from '../../../ui';
-import { LINE_PROBLEM_TEXT, type LineCheck } from '../hooks/useCartLineChecks';
+import { LINE_PROBLEM_KEYS, type LineCheck } from '../hooks/useCartLineChecks';
 import styles from './CartLineItem.module.css';
 
 export interface CartLineItemProps {
@@ -16,6 +17,7 @@ export interface CartLineItemProps {
 }
 
 export function CartLineItem({ line, check, pending, onQuantityChange, onRemove }: CartLineItemProps) {
+  const { t } = useI18n();
   const { product } = line;
   const problem = check?.problem ?? null;
   const blocked = problem === 'unavailable' || problem === 'out_of_stock';
@@ -39,10 +41,10 @@ export function CartLineItem({ line, check, pending, onQuantityChange, onRemove 
           <Link to={productUrl(product.slug)}>{product.name}</Link>
         </h3>
         <p className={styles.unitPrice}>
-          <Price value={product.price} size="sm" muted /> <span className="muted">за шт.</span>
+          <Price value={product.price} size="sm" muted /> <span className="muted">{t('cart.perPiece')}</span>
         </p>
         {check?.priceChanged ? (
-          <p className={styles.note}>Цена в каталоге изменилась: теперь {formatMoney(check.price)}.</p>
+          <p className={styles.note}>{t('cart.priceChanged', { price: formatMoney(check.price) })}</p>
         ) : null}
       </div>
 
@@ -54,21 +56,21 @@ export function CartLineItem({ line, check, pending, onQuantityChange, onRemove 
           max={max}
           onChange={(q) => onQuantityChange(line, q)}
           disabled={blocked}
-          label={`Количество: ${product.name}`}
+          label={t('cart.quantityNamed', { name: product.name })}
         />
         {!blocked && line.quantity >= max ? (
-          <span className={styles.limit}>Максимум {max} шт.</span>
+          <span className={styles.limit}>{t('cart.maxPieces', { count: max })}</span>
         ) : null}
       </div>
 
       <div className={styles.subtotal}>
-        <span className="visually-hidden">Сумма: </span>
+        <span className="visually-hidden">{t('cart.subtotal')} </span>
         <Price value={line.subtotal} size="md" muted={blocked} />
       </div>
 
       <div className={styles.remove}>
         <IconButton
-          label={`Удалить «${product.name}» из корзины`}
+          label={t('cart.removeNamed', { name: product.name })}
           icon={<Icon name="trash" size={18} />}
           size="sm"
           onClick={() => onRemove(line)}
@@ -80,16 +82,16 @@ export function CartLineItem({ line, check, pending, onQuantityChange, onRemove 
           <Icon name="alert" size={16} />
           <span>
             {problem === 'insufficient' && check
-              ? `В наличии только ${check.stock} шт.`
-              : LINE_PROBLEM_TEXT[problem]}
+              ? t('cart.onlyLeft', { count: check.stock })
+              : t(LINE_PROBLEM_KEYS[problem])}
           </span>
           {problem === 'insufficient' && check ? (
             <Button size="sm" variant="secondary" onClick={() => onQuantityChange(line, check.stock)}>
-              Уменьшить до {check.stock} шт.
+              {t('cart.reduceTo', { count: check.stock })}
             </Button>
           ) : (
             <Button size="sm" variant="secondary" onClick={() => onRemove(line)}>
-              Удалить
+              {t('common.delete')}
             </Button>
           )}
         </div>

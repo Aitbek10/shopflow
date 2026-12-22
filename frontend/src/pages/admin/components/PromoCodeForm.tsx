@@ -3,9 +3,12 @@ import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { promoCodesApi } from '../../../api';
 import type { DiscountType, PromoCodeRead } from '../../../api/types';
+import { msg, translate, useI18n, type PlainKey } from '../../../i18n/admin';
 import { formatMoney, formatNumber } from '../../../lib/format';
 import { Alert, Button, FormField, Icon, Input, SegmentedControl, Switch, Textarea, useToast } from '../../../ui';
-import { focusFirstError, mapApiError } from './apiFormErrors';
+import { useAdminReadOnly } from '../hooks/useAdminReadOnly';
+import { ReadOnlyFormNote } from './ReadOnlyFormNote';
+import { failureText, focusFirstError, mapApiError, type FormFailure } from './apiFormErrors';
 import {
   EMPTY_PROMO_VALUES,
   PERCENT_MAX,
@@ -39,9 +42,9 @@ const FIELD_IDS: Record<PromoCodeField, string> = {
   isActive: 'promo-active',
 };
 
-const DISCOUNT_OPTIONS: { value: DiscountType; label: string }[] = [
-  { value: 'percent', label: 'Процент' },
-  { value: 'fixed', label: 'Сумма' },
+const DISCOUNT_OPTIONS: { value: DiscountType; label: PlainKey }[] = [
+  { value: 'percent', label: 'adminPromos.typePercent' },
+  { value: 'fixed', label: 'adminPromos.typeFixed' },
 ];
 
 export interface PromoCodeFormProps {
@@ -58,14 +61,16 @@ function omit(errors: PromoCodeFormErrors, keys: string[]): PromoCodeFormErrors 
 }
 
 export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) {
+  const { t, tm } = useI18n();
   const toast = useToast();
+  const { readOnly, lock } = useAdminReadOnly();
   const isEdit = promo !== undefined;
   const [initialValues] = useState<PromoCodeFormValues>(() => (promo ? promoToValues(promo) : EMPTY_PROMO_VALUES));
   const [values, setValues] = useState<PromoCodeFormValues>(initialValues);
   const [submitted, setSubmitted] = useState(false);
   const [clientErrors, setClientErrors] = useState<PromoCodeFormErrors>({});
   const [serverErrors, setServerErrors] = useState<PromoCodeFormErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<FormFailure | null>(null);
 
   const mutation = useMutation({
     mutationFn: (v: PromoCodeFormValues) =>
@@ -77,7 +82,7 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
       const mapped = mapApiError(error, PROMO_API_FIELDS, PROMO_API_DETAILS);
       flushSync(() => {
         setServerErrors(mapped.fieldErrors);
-        setFormError(mapped.formError ?? 'Не удалось сохранить промокод: исправьте ошибки в форме.');
+        setFormError(mapped.formError ?? { message: msg('adminPromos.saveError') });
       });
       focusFirstError(PROMO_FIELD_ORDER, mapped.fieldErrors, (f) => FIELD_IDS[f]);
     },
@@ -94,14 +99,14 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (mutation.isPending) return;
+    if (mutation.isPending || readOnly) return;
     const errors = validatePromoCode(values, isEdit);
     setSubmitted(true);
     setServerErrors({});
     if (Object.keys(errors).length > 0) {
       flushSync(() => {
         setClientErrors(errors);
-        setFormError('Проверьте выделенные поля.');
+        setFormError({ message: msg('admin.checkFields') });
       });
       focusFirstError(PROMO_FIELD_ORDER, errors, (f) => FIELD_IDS[f]);
       return;
@@ -109,33 +114,37 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
     setClientErrors({});
     setFormError(null);
     if (promo && Object.keys(buildPromoUpdate(values, initialValues)).length === 0) {
-      toast.info('Изменений нет — сохранять нечего.');
+      toast.info(translate('admin.noChanges'));
       return;
     }
     mutation.mutate(values);
   };
 
   const isPercent = values.discountType === 'percent';
-  const parsedValue = parseDecimal(values.value, 8, '');
-  const parsedMin = parseDecimal(values.minOrderTotal || '0', 12, '');
-  const summary = parsedValue.value
-    ? `Скидка ${formatDiscount(values.discountType, parsedValue.value)}${
-        parsedMin.value && Number(parsedMin.value) > 0 ? ` на заказ от ${formatMoney(parsedMin.value)}` : ' на любой заказ'
-      }.`
-    : null;
+  const parsedValue = parseDecimal(values.value, 8);
+  const parsedMin = parseDecimal(values.minOrderTotal || '0', 12);
+  let summary: string | null = null;
+  if (parsedValue.value) {
+    const discount = formatDiscount(values.discountType, parsedValue.value);
+    summary =
+      parsedMin.value && Number(parsedMin.value) > 0
+        ? t('adminPromos.summaryMin', { discount, min: formatMoney(parsedMin.value) })
+        : t('adminPromos.summaryAny', { discount });
+  }
 
   return (
-    <form className={styles.form} onSubmit={onSubmit} noValidate aria-label={isEdit ? 'Изменение промокода' : 'Новый промокод'}>
+    <form
+      className={styles.form}
+      onSubmit={onSubmit}
+      noValidate
+      aria-label={isEdit ? t('adminPromos.editForm') : t('adminPromos.newTitle')}
+    >
       <FormField
-        label="Код"
+        label={t('adminPromos.colCode')}
         id={FIELD_IDS.code}
         required={!isEdit}
-        error={errorFor('code')}
-        hint={
-          isEdit
-            ? 'Код нельзя изменить: он сохранён в оформленных заказах.'
-            : `От 3 до ${PROMO_CODE_MAX} символов: латинские буквы, цифры, «-» и «_». Регистр не важен.`
-        }
+        error={tm(errorFor('code'))}
+        hint={isEdit ? t('adminPromos.codeLocked') : t('adminPromos.codeHint', { max: PROMO_CODE_MAX })}
       >
         <Input
           value={values.code}
@@ -150,12 +159,17 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
         />
       </FormField>
 
-      <FormField label="Описание" id={FIELD_IDS.description} optional error={errorFor('description')}>
+      <FormField
+        label={t('product.description')}
+        id={FIELD_IDS.description}
+        optional
+        error={tm(errorFor('description'))}
+      >
         <Textarea
           value={values.description}
           rows={2}
           maxLength={PROMO_DESCRIPTION_MAX}
-          placeholder="Например, скидка для демонстрации оформления заказа"
+          placeholder={t('adminPromos.descriptionPlaceholder')}
           onChange={(e) => change({ description: e.target.value })}
         />
       </FormField>
@@ -163,21 +177,25 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
       <div className={styles.row}>
         <div className={styles.typeField}>
           <span className={styles.groupLabel} aria-hidden="true">
-            Тип скидки
+            {t('adminPromos.discountType')}
           </span>
           <SegmentedControl
-            label="Тип скидки"
-            options={DISCOUNT_OPTIONS}
+            label={t('adminPromos.discountType')}
+            options={DISCOUNT_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
             value={values.discountType}
             onChange={(discountType) => change({ discountType })}
           />
         </div>
         <FormField
-          label={isPercent ? 'Скидка, %' : 'Скидка, ₽'}
+          label={isPercent ? t('adminPromos.valuePercent') : t('adminPromos.valueFixed')}
           id={FIELD_IDS.value}
           required
-          error={errorFor('value')}
-          hint={isPercent ? `От ${PERCENT_MIN} до ${PERCENT_MAX} %.` : 'Больше нуля. Скидка не больше суммы заказа.'}
+          error={tm(errorFor('value'))}
+          hint={
+            isPercent
+              ? t('adminPromos.valuePercentHint', { min: PERCENT_MIN, max: PERCENT_MAX })
+              : t('adminPromos.valueFixedHint')
+          }
         >
           <Input
             value={values.value}
@@ -191,10 +209,10 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
 
       <div className={styles.row}>
         <FormField
-          label="Минимальная сумма заказа, ₽"
+          label={t('adminPromos.minTotal')}
           id={FIELD_IDS.minOrderTotal}
-          error={errorFor('minOrderTotal')}
-          hint="0 — без ограничения."
+          error={tm(errorFor('minOrderTotal'))}
+          hint={t('adminPromos.minTotalHint')}
         >
           <Input
             value={values.minOrderTotal}
@@ -205,14 +223,14 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
           />
         </FormField>
         <FormField
-          label="Лимит использований"
+          label={t('adminPromos.maxUses')}
           id={FIELD_IDS.maxUses}
           optional
-          error={errorFor('maxUses')}
+          error={tm(errorFor('maxUses'))}
           hint={
             promo && promo.used_count > 0
-              ? `Пусто — без ограничений. Уже использован: ${formatNumber(promo.used_count)}.`
-              : 'Пусто — без ограничений.'
+              ? t('adminPromos.maxUsesUsedHint', { used: formatNumber(promo.used_count) })
+              : t('adminPromos.maxUsesHint')
           }
         >
           <Input
@@ -227,7 +245,12 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
       </div>
 
       <div className={styles.row}>
-        <FormField label="Действует с" id={FIELD_IDS.validFrom} optional error={errorFor('validFrom')}>
+        <FormField
+          label={t('adminPromos.from')}
+          id={FIELD_IDS.validFrom}
+          optional
+          error={tm(errorFor('validFrom'))}
+        >
           <Input
             type="datetime-local"
             value={values.validFrom}
@@ -235,11 +258,11 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
           />
         </FormField>
         <FormField
-          label="Действует до"
+          label={t('adminPromos.until')}
           id={FIELD_IDS.validUntil}
           optional
-          error={errorFor('validUntil')}
-          hint="Время вашего часового пояса."
+          error={tm(errorFor('validUntil'))}
+          hint={t('adminPromos.timeZoneHint')}
         >
           <Input
             type="datetime-local"
@@ -251,8 +274,8 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
 
       <Switch
         id={FIELD_IDS.isActive}
-        label="Промокод включён"
-        description="Выключенный промокод нельзя применить на витрине."
+        label={t('adminPromos.active')}
+        description={t('adminPromos.activeHint')}
         checked={values.isActive}
         onCheckedChange={(isActive) => change({ isActive })}
       />
@@ -266,16 +289,23 @@ export function PromoCodeForm({ promo, onSaved, onCancel }: PromoCodeFormProps) 
 
       {formError ? (
         <Alert tone="danger" role="alert">
-          {formError}
+          {failureText(formError)}
         </Alert>
       ) : null}
 
+      {readOnly ? <ReadOnlyFormNote /> : null}
+
       <div className={styles.actions}>
         <Button variant="secondary" onClick={onCancel} disabled={mutation.isPending}>
-          Отмена
+          {t('common.cancel')}
         </Button>
-        <Button type="submit" loading={mutation.isPending} iconLeft={<Icon name={isEdit ? 'check' : 'plus'} size={18} />}>
-          {isEdit ? 'Сохранить' : 'Создать промокод'}
+        <Button
+          type="submit"
+          loading={mutation.isPending}
+          iconLeft={<Icon name={isEdit ? 'check' : 'plus'} size={18} />}
+          {...lock}
+        >
+          {isEdit ? t('common.save') : t('adminPromos.create')}
         </Button>
       </div>
     </form>

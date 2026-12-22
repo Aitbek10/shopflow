@@ -29,17 +29,20 @@ from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app import models  # noqa: E402,F401  (registers all models on Base.metadata)
+from app.core.config import settings  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Category, Product, User  # noqa: E402
+from app.services.demo import demo_logins_per_client, demo_logins_total  # noqa: E402
 from app.services.login_throttle import login_throttle  # noqa: E402
 from app.services.password_reset import (  # noqa: E402
     reset_requests_per_client,
     reset_requests_per_email,
 )
 from app.services.promo_codes import promo_code_throttle  # noqa: E402
+from app.services.search import reset_trigram_cache  # noqa: E402
 
 API = "/api/v1"
 DEFAULT_PASSWORD = "password123"
@@ -58,6 +61,10 @@ if TEST_DATABASE_URL.startswith("sqlite"):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
+        # SQLite's lower() only knows ASCII; PostgreSQL lower-cases Cyrillic too ("Наушники").
+        dbapi_connection.create_function(
+            "lower", 1, lambda value: value.lower() if isinstance(value, str) else value
+        )
 
 else:
     engine = create_engine(TEST_DATABASE_URL)
@@ -81,6 +88,8 @@ _IN_MEMORY_LIMITERS = (
     promo_code_throttle,
     reset_requests_per_email,
     reset_requests_per_client,
+    demo_logins_per_client,
+    demo_logins_total,
 )
 
 
@@ -88,9 +97,11 @@ _IN_MEMORY_LIMITERS = (
 def _reset_login_throttle() -> Generator[None, None, None]:
     for limiter in _IN_MEMORY_LIMITERS:
         limiter.clear()
+    reset_trigram_cache()
     yield
     for limiter in _IN_MEMORY_LIMITERS:
         limiter.clear()
+    reset_trigram_cache()
 
 
 @pytest.fixture
@@ -130,6 +141,7 @@ def create_user(db: Session) -> Callable[..., User]:
         full_name: str | None = "Test User",
         is_admin: bool = False,
         is_active: bool = True,
+        is_demo: bool = False,
     ) -> User:
         user = User(
             email=email,
@@ -137,6 +149,7 @@ def create_user(db: Session) -> Callable[..., User]:
             full_name=full_name,
             is_admin=is_admin,
             is_active=is_active,
+            is_demo=is_demo,
         )
         db.add(user)
         db.commit()
@@ -229,3 +242,18 @@ def user_headers(client: TestClient, user: User) -> dict[str, str]:
 @pytest.fixture
 def admin_headers(client: TestClient, admin: User) -> dict[str, str]:
     return login(client, admin.email)
+
+
+# ---------- demo login ----------
+
+
+@pytest.fixture
+def demo_login_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "DEMO_LOGIN_ENABLED", True)
+
+
+def demo_login(client: TestClient, role: str = "customer") -> dict[str, str]:
+    """One-click demo login (DEMO_LOGIN_ENABLED must be on); an Authorization header dict."""
+    response = client.post(f"{API}/auth/demo-login", json={"role": role})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}

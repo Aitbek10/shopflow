@@ -1,0 +1,46 @@
+import type { RuNamespace } from '../../types';
+
+/** Product reviews: summary, list, form, star picker. */
+export const reviews = {
+  title: 'Отзывы',
+  note: 'Отзывы пишут посетители демо-проекта — товары вымышленные, проверять их на практике не нужно.',
+  listLabel: 'Список отзывов',
+  pages: 'Страницы отзывов',
+  loading: 'Загружаем отзывы…',
+  loadError: 'Не удалось загрузить отзывы',
+  empty: 'Отзывов пока нет.',
+  beFirst: 'Будьте первым!',
+  noRatings: 'Оценок пока нет',
+  distribution: 'Распределение оценок',
+  distributionRow: '{star} из 5: {reviews}',
+  own: 'Ваш отзыв',
+  verified: 'Покупал(а) этот товар',
+  edited: '· изменён',
+  // the current user's review
+  loginHint: '{link}, чтобы оценить товар и оставить отзыв.',
+  loginLink: 'Войдите',
+  demoHint: 'Демо-аккаунт не может оставлять отзывы — {link}, чтобы написать отзыв.',
+  demoLink: 'зарегистрируйтесь',
+  yourRating: 'Ваша оценка',
+  editTitle: 'Изменить отзыв',
+  writeTitle: 'Написать отзыв',
+  published: 'Спасибо! Отзыв опубликован',
+  updated: 'Отзыв обновлён',
+  deleted: 'Отзыв удалён',
+  deleteTitle: 'Удалить отзыв?',
+  deleteText: 'Отзыв и оценка будут удалены. Это действие нельзя отменить.',
+  // form
+  comment: 'Комментарий',
+  commentHint: '{length} / {max}. Что понравилось или нет? Не указывайте личные данные.',
+  save: 'Сохранить отзыв',
+  publish: 'Опубликовать отзыв',
+  // star picker
+  rating: 'Оценка',
+  chooseRating: 'Выберите оценку',
+  starOption: { one: '{count} звезда — {label}', few: '{count} звезды — {label}', many: '{count} звёзд — {label}', other: '{count} звезды — {label}' },
+  star1: 'ужасно',
+  star2: 'плохо',
+  star3: 'нормально',
+  star4: 'хорошо',
+  star5: 'отлично',
+} as const satisfies RuNamespace;

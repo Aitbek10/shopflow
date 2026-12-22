@@ -2,9 +2,11 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import type { ProductRead } from '../../../api/types';
 import { useCart } from '../../../cart/CartContext';
+import { CompareButton } from '../../../compare/CompareButton';
 import { FavoriteButton } from '../../../favorites/FavoriteButton';
+import { useI18n } from '../../../i18n';
 import { productUrl } from '../../../lib/catalogUrl';
-import { formatCount, formatRating, REVIEW_FORMS } from '../../../lib/format';
+import { formatRating } from '../../../lib/format';
 import { Button, Card, Icon, Price, ProductImage, RatingStars, Skeleton } from '../../../ui';
 import { useAddToCart } from '../hooks/useAddToCart';
 import { isPurchasable } from '../stock';
@@ -24,8 +26,8 @@ export interface ProductCardProps {
 }
 
 /**
- * Product tile: picture (or category placeholder), favorite heart, category, name (the whole card
- * links to the product page), rating, price, stock badge and an "В корзину" button (disabled when out of stock).
+ * Product tile: picture (or category placeholder), favorite heart, "Compare" toggle, category, name (the whole card
+ * links to the product page), rating, price, stock badge and an "Add to cart" button (disabled when out of stock).
  * Reusable across areas: import { ProductCard } from 'src/pages/storefront/components/ProductCard'.
  */
 export function ProductCard({
@@ -35,6 +37,7 @@ export function ProductCard({
   priority = false,
   className,
 }: ProductCardProps) {
+  const { t } = useI18n();
   const cart = useCart();
   const addToCart = useAddToCart();
   const [busy, setBusy] = useState(false);
@@ -70,6 +73,7 @@ export function ProductCard({
           </span>
           <span className={styles.favorite}>
             <FavoriteButton productId={product.id} productName={product.name} />
+            <CompareButton productId={product.id} productName={product.name} />
           </span>
         </div>
 
@@ -88,7 +92,7 @@ export function ProductCard({
               </span>
               <span className={styles.ratingCount}>
                 <span aria-hidden="true">({product.reviews_count})</span>
-                <span className="visually-hidden">, {formatCount(product.reviews_count, REVIEW_FORMS)}</span>
+                <span className="visually-hidden">, {t('common.reviewCount', { count: product.reviews_count })}</span>
               </span>
             </p>
           ) : null}
@@ -99,7 +103,7 @@ export function ProductCard({
               {inCart > 0 ? (
                 <span className={styles.inCart}>
                   <Icon name="check" size={14} />
-                  В корзине: {inCart} шт.
+                  {t('common.inCartPieces', { count: inCart })}
                 </span>
               ) : null}
             </div>
@@ -111,12 +115,12 @@ export function ProductCard({
                 iconLeft={<Icon name="cart" size={16} />}
                 disabled={!purchasable}
                 loading={pending}
-                loadingLabel="Добавляем…"
+                loadingLabel={t('common.adding')}
                 onClick={onAdd}
-                aria-label={`В корзину: ${product.name}`}
-                title={purchasable ? undefined : 'Товара нет в наличии'}
+                aria-label={t('common.addToCartNamed', { name: product.name })}
+                title={purchasable ? undefined : t('common.productOutOfStock')}
               >
-                В корзину
+                {t('common.addToCart')}
               </Button>
             </div>
           </div>

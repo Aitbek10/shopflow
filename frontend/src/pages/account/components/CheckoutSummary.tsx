@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { PromoCodeQuote } from '../../../api/types';
 import type { CartLine } from '../../../cart/CartContext';
+import { useI18n } from '../../../i18n';
 import { productUrl } from '../../../lib/catalogUrl';
-import { formatCount, formatMoney } from '../../../lib/format';
+import { formatMoney } from '../../../lib/format';
 import { Card, Price, ProductImage } from '../../../ui';
 import styles from './CheckoutSummary.module.css';
 
@@ -19,14 +20,15 @@ export interface CheckoutSummaryProps {
 
 /** Read-only order summary on the checkout page (data of the server cart). */
 export function CheckoutSummary({ items, totalQuantity, totalAmount, quote, children }: CheckoutSummaryProps) {
+  const { t } = useI18n();
   return (
     <Card padding="lg" className={styles.card}>
       <div className={styles.head}>
         <h2 id="checkout-summary-title" className={styles.title}>
-          Ваш заказ
+          {t('cart.yourOrder')}
         </h2>
         <Link to="/cart" className={styles.edit}>
-          Изменить
+          {t('common.edit')}
         </Link>
       </div>
       <ul role="list" className={styles.list} aria-labelledby="checkout-summary-title">
@@ -55,23 +57,23 @@ export function CheckoutSummary({ items, totalQuantity, totalAmount, quote, chil
       </ul>
       <dl className={styles.totals}>
         <div className={styles.row}>
-          <dt>Товары, {formatCount(totalQuantity)}</dt>
+          <dt>{t('cart.itemsRow', { items: t('common.productCount', { count: totalQuantity }) })}</dt>
           <dd>
             <Price value={quote ? quote.subtotal : totalAmount} size="sm" />
           </dd>
         </div>
         {quote ? (
           <div className={`${styles.row} ${styles.discount}`}>
-            <dt>Скидка по промокоду {quote.code}</dt>
+            <dt>{t('cart.promoDiscount', { code: quote.code })}</dt>
             <dd>−{formatMoney(quote.discount_amount)}</dd>
           </div>
         ) : null}
         <div className={styles.row}>
-          <dt>Доставка</dt>
-          <dd>не выполняется (демо)</dd>
+          <dt>{t('checkout.delivery')}</dt>
+          <dd>{t('checkout.deliveryNone')}</dd>
         </div>
         <div className={`${styles.row} ${styles.total}`}>
-          <dt>Итого</dt>
+          <dt>{t('common.total')}</dt>
           <dd>
             <Price value={quote ? quote.total : totalAmount} size="lg" />
           </dd>

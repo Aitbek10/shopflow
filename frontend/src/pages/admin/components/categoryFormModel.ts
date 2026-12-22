@@ -1,4 +1,5 @@
 import type { CategoryCreate, CategoryRead, CategoryUpdate } from '../../../api/types';
+import { msg, type Message } from '../../../i18n/admin';
 import { slugify } from '../../../lib/slugify';
 import { validateSlug } from './productFormModel';
 
@@ -12,7 +13,7 @@ export interface CategoryFormValues {
 }
 
 export type CategoryField = keyof CategoryFormValues;
-export type CategoryFormErrors = Partial<Record<CategoryField, string>>;
+export type CategoryFormErrors = Partial<Record<CategoryField, Message>>;
 
 export const CATEGORY_FIELD_ORDER: readonly CategoryField[] = ['name', 'slug', 'description'];
 
@@ -40,8 +41,8 @@ export function categorySlug(name: string): string {
 export function validateCategory(values: CategoryFormValues): CategoryFormErrors {
   const errors: CategoryFormErrors = {};
   const name = values.name.trim();
-  if (!name) errors.name = 'Введите название категории.';
-  else if (name.length > CATEGORY_NAME_MAX) errors.name = `Не более ${CATEGORY_NAME_MAX} символов.`;
+  if (!name) errors.name = msg('adminCategories.nameRequired');
+  else if (name.length > CATEGORY_NAME_MAX) errors.name = msg('validation.maxChars', { max: CATEGORY_NAME_MAX });
   const slugError = validateSlug(values.slug, CATEGORY_SLUG_MAX);
   if (slugError) errors.slug = slugError;
   return errors;

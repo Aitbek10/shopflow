@@ -50,6 +50,8 @@ class UserRead(BaseModel):
     full_name: str | None
     is_active: bool
     is_admin: bool
+    # Account of the one-click demo login (temporary demo shopper or read-only demo admin).
+    is_demo: bool = False
     created_at: datetime
 
 

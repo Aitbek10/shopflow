@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ApiError, errorMessage } from '../../../api';
+import { useI18n } from '../../../i18n';
 import { useCountdown } from './useCountdown';
 
 /**
@@ -7,31 +8,28 @@ import { useCountdown } from './useCountdown';
  * keeps the last error and runs a countdown when the server answered 429 with Retry-After.
  */
 export function useApiFormError() {
-  const [error, setError] = useState<ApiError | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  useI18n(); // the message below follows a language switch
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const { remaining, start, reset } = useCountdown();
 
   const report = useCallback(
     (e: unknown) => {
-      const apiError = e instanceof ApiError ? e : null;
-      setError(apiError);
-      setMessage(errorMessage(e));
-      if (apiError?.status === 429 && apiError.retryAfter) start(apiError.retryAfter);
+      setFailure({ error: e });
+      if (e instanceof ApiError && e.status === 429 && e.retryAfter) start(e.retryAfter);
     },
     [start],
   );
 
   const clear = useCallback(() => {
-    setError(null);
-    setMessage(null);
+    setFailure(null);
     reset();
   }, [reset]);
 
   return {
     /** The last ApiError (null for non-API failures). */
-    error,
-    /** Russian message of the last failure. */
-    message,
+    error: failure?.error instanceof ApiError ? failure.error : null,
+    /** Message of the last failure in the current UI language. */
+    message: failure ? errorMessage(failure.error) : null,
     /** Seconds until the user may retry after a 429 (0 = allowed). */
     retryIn: remaining,
     report,

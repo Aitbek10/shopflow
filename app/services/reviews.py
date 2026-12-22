@@ -27,6 +27,7 @@ from app.schemas.review import (
     ReviewUpdate,
 )
 from app.services import catalog
+from app.services.demo_rules import DEMO_CANNOT_REVIEW, ensure_not_demo
 
 NOT_FOUND = "Review not found"
 DUPLICATE = "You have already reviewed this product"
@@ -141,6 +142,7 @@ def list_product_reviews(
 
 
 def create_review(db: Session, user: User, product_id: int, data: ReviewCreate) -> ReviewRead:
+    ensure_not_demo(user, DEMO_CANNOT_REVIEW)
     catalog.get_product(db, product_id)  # 404 unless it exists and is active
     try:
         _lock_product(db, product_id)
@@ -172,6 +174,7 @@ def get_review(db: Session, review_id: int) -> Review:
 
 
 def update_review(db: Session, review: Review, user: User, data: ReviewUpdate) -> ReviewRead:
+    ensure_not_demo(user, DEMO_CANNOT_REVIEW)
     if review.user_id != user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NOT_AUTHOR)
     changes = data.model_dump(exclude_unset=True)

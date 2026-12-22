@@ -124,6 +124,26 @@ def test_database_data_errors_become_422(client, monkeypatch):
     assert response.headers["content-type"] == "application/json; charset=utf-8"
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        b'{"role": "\\ud800"}',  # a lone surrogate: cannot be encoded as UTF-8
+        b'{"role": NaN}',  # accepted by Python's JSON parser, but not JSON
+        b'{"role": -Infinity}',
+    ],
+)
+def test_unprintable_input_is_quoted_safely(client, body):
+    """The 422 answer quotes the invalid input: that must not turn it into a 500."""
+    response = client.post(
+        f"{API}/auth/demo-login", content=body, headers={"Content-Type": "application/json"}
+    )
+
+    assert response.status_code == 422
+    [error] = response.json()["detail"]
+    assert error["loc"] == ["body", "role"]
+    assert "NaN" not in response.text.replace('"NaN"', "")
+
+
 def test_sql_errors_never_include_bound_parameters():
     """Bound values (password hashes, addresses) must not end up in tracebacks/logs."""
     assert app_engine.hide_parameters is True

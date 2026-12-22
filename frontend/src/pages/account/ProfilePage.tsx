@@ -3,6 +3,8 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, errorMessage, usersApi, type UserMeUpdated, type UserRead } from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import { msg, useI18n, type Message } from '../../i18n';
+import { detailMessage, statusMessage } from '../../lib/errors';
 import { formatDate, formatRetryAfter } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import {
@@ -32,8 +34,6 @@ import {
   type FieldErrors,
 } from './validation';
 
-const BREADCRUMBS = [{ label: 'Главная', to: '/' }, { label: 'Мой профиль' }];
-
 /** Strips the token fields of PATCH /users/me before caching the user. */
 function toUserRead(updated: UserMeUpdated): UserRead {
   return {
@@ -42,15 +42,34 @@ function toUserRead(updated: UserMeUpdated): UserRead {
     full_name: updated.full_name,
     is_active: updated.is_active,
     is_admin: updated.is_admin,
+    is_demo: updated.is_demo,
     created_at: updated.created_at,
   };
 }
 
+/** Shown to one-click demo accounts instead of the name and password forms. */
+function DemoAccountCard({ isAdmin }: { isAdmin: boolean }) {
+  const { t } = useI18n();
+  return (
+    <Card as="section" padding="lg" aria-labelledby="profile-demo-title" className={styles.card}>
+      <h2 id="profile-demo-title" className={styles.cardTitle}>
+        {t('profile.demoTitle')}
+      </h2>
+      <p className={styles.cardText}>{t(isAdmin ? 'profile.demoAdminText' : 'profile.demoShopperText')}</p>
+      <p className={styles.cardText}>{t('profile.demoRegisterText')}</p>
+      <LinkButton to="/register" variant="secondary" iconRight={<Icon name="arrowRight" size={16} />}>
+        {t('common.register')}
+      </LinkButton>
+    </Card>
+  );
+}
+
 function NameForm({ user }: { user: UserRead }) {
+  const { t, tm } = useI18n();
   const { setUser } = useAuth();
   const toast = useToast();
   const [name, setName] = useState(user.full_name ?? '');
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState<Message | undefined>();
   const saved = user.full_name ?? '';
   const changed = name.trim() !== saved.trim();
 
@@ -59,10 +78,10 @@ function NameForm({ user }: { user: UserRead }) {
     onSuccess: (updated) => {
       setUser(toUserRead(updated));
       setName(updated.full_name ?? '');
-      toast.success(updated.full_name ? 'Имя сохранено' : 'Имя удалено из профиля');
+      toast.success(t(updated.full_name ? 'profile.nameSaved' : 'profile.nameRemoved'));
     },
     onError: (e) => {
-      if (e instanceof ApiError && e.fieldErrors.full_name) setError(e.fieldErrors.full_name);
+      if (e instanceof ApiError && e.fieldMessages.full_name) setError(e.fieldMessages.full_name);
       toast.error(errorMessage(e));
     },
   });
@@ -79,10 +98,10 @@ function NameForm({ user }: { user: UserRead }) {
   return (
     <Card as="section" padding="lg" aria-labelledby="profile-name-title" className={styles.card}>
       <h2 id="profile-name-title" className={styles.cardTitle}>
-        Личные данные
+        {t('profile.personal')}
       </h2>
       <form className={styles.form} onSubmit={onSubmit} noValidate aria-labelledby="profile-name-title">
-        <FormField label="Имя" optional error={error} hint="Отображается в шапке сайта и в админ-панели демо-проекта.">
+        <FormField label={t('common.name')} optional error={tm(error)} hint={t('profile.nameHint')}>
           <Input
             name="full_name"
             autoComplete="name"
@@ -96,7 +115,7 @@ function NameForm({ user }: { user: UserRead }) {
         </FormField>
         <div className={styles.actions}>
           <Button type="submit" loading={save.isPending} disabled={!changed}>
-            Сохранить
+            {t('common.save')}
           </Button>
           {changed ? (
             <Button
@@ -107,7 +126,7 @@ function NameForm({ user }: { user: UserRead }) {
               }}
               disabled={save.isPending}
             >
-              Отменить
+              {t('profile.undo')}
             </Button>
           ) : null}
         </div>
@@ -119,6 +138,7 @@ function NameForm({ user }: { user: UserRead }) {
 type PasswordField = 'current' | 'password' | 'confirm';
 
 function PasswordForm({ email }: { email: string }) {
+  const { t, tm } = useI18n();
   const { setUser, updateToken } = useAuth();
   const toast = useToast();
   const [values, setValues] = useState<Record<PasswordField, string>>({ current: '', password: '', confirm: '' });
@@ -130,12 +150,12 @@ function PasswordForm({ email }: { email: string }) {
   const confirmRef = useRef<HTMLInputElement>(null);
   const refs = { current: currentRef, password: passwordRef, confirm: confirmRef };
 
-  const validateField = (field: PasswordField, all: Record<PasswordField, string>): string | undefined => {
-    if (field === 'current') return all.current ? undefined : 'Введите текущий пароль.';
+  const validateField = (field: PasswordField, all: Record<PasswordField, string>): Message | undefined => {
+    if (field === 'current') return all.current ? undefined : msg('validation.currentPasswordRequired');
     if (field === 'password') {
       const base = validateNewPassword(all.password);
       if (base) return base;
-      return all.password === all.current ? 'Новый пароль должен отличаться от текущего.' : undefined;
+      return all.password === all.current ? msg('validation.passwordSame') : undefined;
     }
     return validatePasswordConfirm(all.password, all.confirm);
   };
@@ -149,19 +169,20 @@ function PasswordForm({ email }: { email: string }) {
       setValues({ current: '', password: '', confirm: '' });
       setErrors({});
       formError.clear();
-      toast.success('Пароль изменён. Другие сеансы завершены.');
+      toast.success(t('profile.passwordChanged'));
     },
     onError: (e) => {
       if (e instanceof ApiError && e.status === 400 && e.detailText === 'Current password is missing or incorrect') {
-        setErrors((prev) => ({ ...prev, current: e.message }));
+        const current = detailMessage(e.detailText) ?? statusMessage(e.status);
+        setErrors((prev) => ({ ...prev, current }));
         currentRef.current?.focus();
         return;
       }
       formError.report(e);
       if (e instanceof ApiError && e.hasFieldErrors) {
         setErrors({
-          current: e.fieldErrors.current_password,
-          password: e.fieldErrors.password,
+          current: e.fieldMessages.current_password,
+          password: e.fieldMessages.password,
         });
       }
     },
@@ -204,15 +225,13 @@ function PasswordForm({ email }: { email: string }) {
   return (
     <Card as="section" padding="lg" aria-labelledby="profile-password-title" className={styles.card}>
       <h2 id="profile-password-title" className={styles.cardTitle}>
-        Смена пароля
+        {t('profile.passwordTitle')}
       </h2>
-      <p className={styles.cardText}>
-        После смены пароля вход на других устройствах и в других браузерах будет сброшен.
-      </p>
+      <p className={styles.cardText}>{t('profile.passwordText')}</p>
       <form className={styles.form} onSubmit={onSubmit} noValidate aria-labelledby="profile-password-title">
         {/* Hidden username helps password managers update the right entry. */}
         <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
-        <FormField label="Текущий пароль" required error={errors.current}>
+        <FormField label={t('profile.currentPassword')} required error={tm(errors.current)}>
           <PasswordInput
             ref={currentRef}
             name="current-password"
@@ -221,7 +240,12 @@ function PasswordForm({ email }: { email: string }) {
             onChange={(e) => onChange('current', e.target.value)}
           />
         </FormField>
-        <FormField label="Новый пароль" required error={errors.password} hint="Не менее 8 символов.">
+        <FormField
+          label={t('auth.newPassword')}
+          required
+          error={tm(errors.password)}
+          hint={t('profile.newPasswordHint')}
+        >
           <PasswordInput
             ref={passwordRef}
             name="new-password"
@@ -230,7 +254,7 @@ function PasswordForm({ email }: { email: string }) {
             onChange={(e) => onChange('password', e.target.value)}
           />
         </FormField>
-        <FormField label="Повторите новый пароль" required error={errors.confirm}>
+        <FormField label={t('profile.repeatNewPassword')} required error={tm(errors.confirm)}>
           <PasswordInput
             ref={confirmRef}
             name="confirm-password"
@@ -245,8 +269,13 @@ function PasswordForm({ email }: { email: string }) {
           </Alert>
         ) : null}
         <div className={styles.actions}>
-          <Button type="submit" loading={change.isPending} loadingLabel="Сохраняем пароль…" disabled={locked}>
-            {locked ? `Повторите через ${formatRetryAfter(formError.retryIn)}` : 'Изменить пароль'}
+          <Button
+            type="submit"
+            loading={change.isPending}
+            loadingLabel={t('profile.savingPassword')}
+            disabled={locked}
+          >
+            {locked ? t('common.retryIn', { wait: formatRetryAfter(formError.retryIn) }) : t('profile.changePassword')}
           </Button>
         </div>
       </form>
@@ -255,7 +284,8 @@ function PasswordForm({ email }: { email: string }) {
 }
 
 export default function ProfilePage() {
-  useDocumentTitle('Мой профиль');
+  const { t } = useI18n();
+  useDocumentTitle(t('common.myProfile'));
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -263,26 +293,26 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <div className="container page">
-        <Spinner centered size="lg" label="Загружаем профиль…" />
+        <Spinner centered size="lg" label={t('profile.loading')} />
       </div>
     );
   }
 
   const onLogout = () => {
     logout();
-    toast.info('Вы вышли из аккаунта');
+    toast.info(t('common.loggedOut'));
     navigate('/', { replace: true });
   };
 
   return (
     <div className="container page">
       <PageHeader
-        title="Мой профиль"
-        breadcrumbs={BREADCRUMBS}
-        description="Личный кабинет демо-магазина: данные аккаунта, пароль и история демо-заказов."
+        title={t('common.myProfile')}
+        breadcrumbs={[{ label: t('common.home'), to: '/' }, { label: t('common.myProfile') }]}
+        description={t('profile.description')}
         actions={
           <Button variant="secondary" iconLeft={<Icon name="logout" size={16} />} onClick={onLogout}>
-            Выйти
+            {t('common.logOut')}
           </Button>
         }
       />
@@ -292,48 +322,59 @@ export default function ProfilePage() {
         <div className={styles.main}>
           <Card as="section" padding="lg" aria-labelledby="profile-account-title" className={styles.card}>
             <h2 id="profile-account-title" className={styles.cardTitle}>
-              Аккаунт
+              {t('common.account')}
             </h2>
             <dl className={styles.facts}>
               <div className={styles.fact}>
-                <dt>Email</dt>
+                <dt>{t('common.email')}</dt>
                 <dd className={styles.email}>{user.email}</dd>
               </div>
               <div className={styles.fact}>
-                <dt>Роль</dt>
-                <dd>
+                <dt>{t('profile.role')}</dt>
+                <dd className={styles.roles}>
                   {user.is_admin ? (
                     <Badge tone="accent" size="md">
-                      Администратор
+                      {t('profile.roleAdmin')}
                     </Badge>
                   ) : (
                     <Badge tone="neutral" size="md">
-                      Покупатель
+                      {t('profile.roleCustomer')}
                     </Badge>
                   )}
+                  {user.is_demo ? (
+                    <Badge tone="amber" size="md">
+                      {t('common.demo')}
+                    </Badge>
+                  ) : null}
                 </dd>
               </div>
               <div className={styles.fact}>
-                <dt>Зарегистрирован</dt>
+                <dt>{t('profile.registeredAt')}</dt>
                 <dd>
                   <time dateTime={user.created_at}>{formatDate(user.created_at)}</time>
                 </dd>
               </div>
             </dl>
           </Card>
-          <NameForm key={user.id} user={user} />
-          <PasswordForm key={`pw-${user.id}`} email={user.email} />
+          {user.is_demo ? (
+            <DemoAccountCard isAdmin={user.is_admin} />
+          ) : (
+            <>
+              <NameForm key={user.id} user={user} />
+              <PasswordForm key={`pw-${user.id}`} email={user.email} />
+            </>
+          )}
         </div>
 
-        <aside className={styles.aside} aria-label="Быстрые ссылки">
+        <aside className={styles.aside} aria-label={t('profile.quickLinks')}>
           <Card padding="lg" className={styles.card}>
             <span className={styles.asideIcon}>
               <Icon name="package" size={24} />
             </span>
-            <h2 className={styles.cardTitle}>Мои заказы</h2>
-            <p className={styles.cardText}>Статусы и состав демо-заказов, отмена неоплаченных.</p>
+            <h2 className={styles.cardTitle}>{t('common.myOrders')}</h2>
+            <p className={styles.cardText}>{t('profile.ordersText')}</p>
             <LinkButton to="/account/orders" variant="secondary" iconRight={<Icon name="arrowRight" size={16} />}>
-              Перейти к заказам
+              {t('profile.toOrders')}
             </LinkButton>
           </Card>
           {user.is_admin ? (
@@ -341,10 +382,10 @@ export default function ProfilePage() {
               <span className={styles.asideIcon}>
                 <Icon name="shield" size={24} />
               </span>
-              <h2 className={styles.cardTitle}>Админ-панель</h2>
-              <p className={styles.cardText}>Товары, категории, заказы и пользователи демо-магазина.</p>
+              <h2 className={styles.cardTitle}>{t('common.adminPanel')}</h2>
+              <p className={styles.cardText}>{t('profile.adminText')}</p>
               <LinkButton to="/admin" variant="secondary" iconRight={<Icon name="arrowRight" size={16} />}>
-                Открыть админ-панель
+                {t('profile.openAdmin')}
               </LinkButton>
             </Card>
           ) : null}

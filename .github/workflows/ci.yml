@@ -241,3 +241,67 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v || true
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A job with a stack of its own: the smoke test above uses up the nginx rate limit of
+    # /api/v1/auth/, which the demo logins of these tests need.
+    env:
+      E2E_BASE_URL: http://localhost:8080
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # The same as in the job above: ENVIRONMENT=production refuses the placeholders.
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          secret="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          admin_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          db_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          sed -i "s/^SECRET_KEY=.*/SECRET_KEY='${secret}'/" .env
+          sed -i "s/^FIRST_ADMIN_PASSWORD=.*/FIRST_ADMIN_PASSWORD='${admin_password}'/" .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD='${db_password}'/" .env
+          sed -i "s/^HTTP_PORT=.*/HTTP_PORT=8080/" .env
+
+      - name: Start the stack
+        run: docker compose up -d --build --wait --wait-timeout 180
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright
+        working-directory: frontend
+        run: npm run test:e2e
+
+      # Open it with: npx playwright show-report <unpacked directory>
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v || true

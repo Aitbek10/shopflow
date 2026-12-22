@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import ColumnElement, Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -24,7 +24,7 @@ LIKE_ESCAPE_CHAR = "/"
 
 # Columns that are NOT NULL in the database: a PATCH may omit them but must not null them.
 _CATEGORY_REQUIRED_FIELDS = ("name", "slug")
-_PRODUCT_REQUIRED_FIELDS = ("name", "slug", "price", "stock", "is_active")
+_PRODUCT_REQUIRED_FIELDS = ("name", "slug", "price", "stock", "is_active", "specs")
 
 # Every sort order ends with the primary key so pagination is deterministic on ties.
 _PRODUCT_ORDERING: dict[ProductSort, tuple[ColumnElement[Any], ...]] = {
@@ -205,6 +205,45 @@ def get_product(db: Session, product_id: int, *, include_inactive: bool = False)
     if product is None or not (product.is_active or include_inactive):
         raise _not_found("Product")
     return product
+
+
+def similar_products(db: Session, product: Product, *, limit: int) -> Sequence[Product]:
+    """Active products similar to ``product`` (never the product itself).
+
+    Products of the same category come first; the list is padded with other active products when
+    the category has too few. Within each group: in stock first, then the best rated (products
+    without reviews last), then the closest price.
+    """
+    ordering: list[ColumnElement[Any]] = []
+    if product.category_id is not None:
+        ordering.append(case((Product.category_id == product.category_id, 0), else_=1))
+    ordering += [
+        case((Product.stock > 0, 0), else_=1),
+        Product.rating_avg.is_(None).asc(),
+        Product.rating_avg.desc(),
+        func.abs(Product.price - product.price).asc(),
+        Product.id.asc(),
+    ]
+    return db.scalars(
+        select(Product)
+        .where(Product.is_active.is_(True), Product.id != product.id)
+        .order_by(*ordering)
+        .limit(limit)
+    ).all()
+
+
+def products_by_ids(
+    db: Session, product_ids: Sequence[int], *, include_inactive: bool = False
+) -> list[Product]:
+    """The products with these ids, in the given order. Unknown ids (and inactive products,
+    unless ``include_inactive``) are skipped."""
+    if not product_ids:
+        return []
+    stmt = select(Product).where(Product.id.in_(product_ids))
+    if not include_inactive:
+        stmt = stmt.where(Product.is_active.is_(True))
+    found = {product.id: product for product in db.scalars(stmt)}
+    return [found[product_id] for product_id in product_ids if product_id in found]
 
 
 def get_product_by_slug(db: Session, slug: str, *, include_inactive: bool = False) -> Product:

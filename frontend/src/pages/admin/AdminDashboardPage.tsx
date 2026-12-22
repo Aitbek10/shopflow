@@ -2,8 +2,8 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { catalogApi, ordersApi, statsApi, usersApi } from '../../api';
 import { ORDER_STATUSES, type AdminOrderListParams, type ProductListParams } from '../../api/types';
-import { formatCount, formatDateTime, formatMoney, formatNumber, formatOrderNumber } from '../../lib/format';
-import { ORDER_STATUS_LABELS } from '../../lib/orderStatus';
+import { useI18n } from '../../i18n/admin';
+import { formatDateTime, formatMoney, formatNumber, formatOrderNumber } from '../../lib/format';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { useCategories } from '../../layout/useCategories';
@@ -31,7 +31,6 @@ const OUT_OF_STOCK: ProductListParams = { include_inactive: true, in_stock: fals
 /** Same params as the orders page uses for its email lookup (shared cache). */
 const USERS_LOOKUP = { limit: 100, offset: 0 } as const;
 const RECENT_ORDERS: AdminOrderListParams = { limit: 5 };
-const ORDER_FORMS = ['заказ', 'заказа', 'заказов'] as const;
 /** Same period as the default of the statistics page (shared cache). */
 const SALES_DAYS = 30;
 
@@ -41,7 +40,8 @@ function totalOf(query: { data?: { total: number }; isError: boolean }): number 
 }
 
 export default function AdminDashboardPage() {
-  useDocumentTitle('Админ-панель');
+  const { t, rich } = useI18n();
+  useDocumentTitle(t('common.adminPanel'));
 
   const productsQuery = useQuery({
     queryKey: queryKeys.products.list(ALL_PRODUCTS),
@@ -89,7 +89,7 @@ export default function AdminDashboardPage() {
       <ErrorState
         compact
         headingAs="h3"
-        title="Не удалось загрузить заказы"
+        title={t('orders.listError')}
         error={recentQuery.error}
         onRetry={() => void recentQuery.refetch()}
         retrying={recentQuery.isFetching}
@@ -101,22 +101,22 @@ export default function AdminDashboardPage() {
         compact
         headingAs="h3"
         icon="package"
-        title="Заказов пока нет"
-        description="Демо-заказы появятся, когда покупатели оформят их на витрине."
+        title={t('orders.emptyTitle')}
+        description={t('adminDashboard.noOrdersText')}
       />
     );
   } else {
     recentContent = (
-      <Table caption="Последние заказы" captionHidden dense minWidth={560}>
+      <Table caption={t('adminDashboard.recentOrders')} captionHidden dense minWidth={560}>
         <thead>
           <tr>
-            <th scope="col">Заказ</th>
-            <th scope="col">Дата</th>
-            <th scope="col">Покупатель</th>
+            <th scope="col">{t('orders.order')}</th>
+            <th scope="col">{t('admin.colDate')}</th>
+            <th scope="col">{t('admin.colCustomer')}</th>
             <th scope="col" className={tableCell.num}>
-              Сумма
+              {t('admin.colAmount')}
             </th>
-            <th scope="col">Статус</th>
+            <th scope="col">{t('admin.colStatus')}</th>
           </tr>
         </thead>
         <tbody>
@@ -126,7 +126,10 @@ export default function AdminDashboardPage() {
             recent.items.map((order) => (
               <tr key={order.id}>
                 <th scope="row" className={tableCell.nowrap}>
-                  <Link to={`/admin/orders?open=${order.id}`} aria-label={`Открыть заказ ${formatOrderNumber(order.id)}`}>
+                  <Link
+                    to={`/admin/orders?open=${order.id}`}
+                    aria-label={t('adminDashboard.openOrder', { number: formatOrderNumber(order.id) })}
+                  >
                     {formatOrderNumber(order.id)}
                   </Link>
                 </th>
@@ -154,7 +157,7 @@ export default function AdminDashboardPage() {
       <ErrorState
         compact
         headingAs="h3"
-        title="Не удалось загрузить статистику"
+        title={t('adminStats.loadError')}
         error={salesQuery.error}
         onRetry={() => void salesQuery.refetch()}
         retrying={salesQuery.isFetching}
@@ -168,17 +171,25 @@ export default function AdminDashboardPage() {
         compact
         headingAs="h3"
         icon="chart"
-        title="За 30 дней заказов нет"
-        description="График выручки появится, когда на витрине оформят и оплатят демо-заказы."
+        title={t('adminDashboard.noSales', { days: SALES_DAYS })}
+        description={t('adminDashboard.noSalesText')}
       />
     );
   } else {
     salesContent = (
       <>
         <p className={styles.salesSummary}>
-          Выручка: <strong>{formatMoney(sales.totals.revenue)}</strong> · {formatCount(sales.totals.orders, ORDER_FORMS)}
+          {rich('adminDashboard.salesSummary', {
+            revenue: <strong>{formatMoney(sales.totals.revenue)}</strong>,
+            orders: t('common.orderCount', { count: sales.totals.orders }),
+          })}
         </p>
-        <SalesBarChart title="Выручка" points={revenuePoints(sales.days)} format={formatRevenue} height={180} />
+        <SalesBarChart
+          title={t('adminStats.revenue')}
+          points={revenuePoints(sales.days)}
+          format={formatRevenue}
+          height={180}
+        />
       </>
     );
   }
@@ -186,58 +197,78 @@ export default function AdminDashboardPage() {
   return (
     <>
       <PageHeader
-        title="Обзор"
-        description="Сводка по демо-магазину ShopFlow."
+        title={t('layout.adminOverview')}
+        description={t('adminDashboard.description')}
         actions={
           <LinkButton to="/admin/products/new" iconLeft={<Icon name="plus" size={18} />}>
-            Добавить товар
+            {t('adminProducts.add')}
           </LinkButton>
         }
       />
 
       <Alert tone="info" className={styles.notice}>
-        Это админ-панель учебного pet-проекта: товары вымышленные, оплата не принимается, заказы не доставляются.
+        {t('adminDashboard.notice')}
       </Alert>
 
-      <h2 className="visually-hidden">Показатели</h2>
+      <h2 className="visually-hidden">{t('adminDashboard.figures')}</h2>
       <ul className={styles.stats}>
         <li>
-          <StatCard label="Товаров" value={totalOf(productsQuery)} icon="box" to="/admin/products" note="включая скрытые" />
+          <StatCard
+            label={t('adminDashboard.products')}
+            value={totalOf(productsQuery)}
+            icon="box"
+            to="/admin/products"
+            note={t('adminDashboard.productsNote')}
+          />
         </li>
         <li>
           <StatCard
-            label="Нет в наличии"
+            label={t('common.outOfStock')}
             value={outOfStock}
             icon="alert"
             to="/admin/products?stock=out"
             tone={outOfStock ? 'warning' : 'default'}
-            note="остаток 0"
+            note={t('adminDashboard.outOfStockNote')}
           />
-        </li>
-        <li>
-          <StatCard label="Категорий" value={categoriesCount} icon="tag" to="/admin/categories" />
         </li>
         <li>
           <StatCard
-            label="Заказов"
-            value={totalOf(recentQuery)}
-            icon="package"
-            to="/admin/orders"
-            note={typeof pending === 'number' && pending > 0 ? `ожидают оплаты: ${formatNumber(pending)}` : undefined}
+            label={t('adminDashboard.categories')}
+            value={categoriesCount}
+            icon="tag"
+            to="/admin/categories"
           />
         </li>
         <li>
-          <StatCard label="Пользователей" value={totalOf(usersQuery)} icon="users" to="/admin/users" />
+          <StatCard
+            label={t('adminDashboard.orders')}
+            value={totalOf(recentQuery)}
+            icon="package"
+            to="/admin/orders"
+            note={
+              typeof pending === 'number' && pending > 0
+                ? t('adminDashboard.pendingNote', { number: formatNumber(pending) })
+                : undefined
+            }
+          />
+        </li>
+        <li>
+          <StatCard
+            label={t('adminDashboard.users')}
+            value={totalOf(usersQuery)}
+            icon="users"
+            to="/admin/users"
+          />
         </li>
       </ul>
 
       <section className={styles.salesPanel} aria-labelledby="dashboard-sales-title">
         <div className={styles.panelHeader}>
           <h2 id="dashboard-sales-title" className={styles.panelTitle}>
-            Выручка за 30 дней
+            {t('adminDashboard.salesTitle', { days: SALES_DAYS })}
           </h2>
           <LinkButton to="/admin/stats" variant="ghost" size="sm" iconRight={<Icon name="arrowRight" size={16} />}>
-            Подробная статистика
+            {t('adminDashboard.salesMore')}
           </LinkButton>
         </div>
         {salesContent}
@@ -247,10 +278,10 @@ export default function AdminDashboardPage() {
         <section className={styles.panel} aria-labelledby="dashboard-recent-title">
           <div className={styles.panelHeader}>
             <h2 id="dashboard-recent-title" className={styles.panelTitle}>
-              Последние заказы
+              {t('adminDashboard.recentOrders')}
             </h2>
             <LinkButton to="/admin/orders" variant="ghost" size="sm" iconRight={<Icon name="arrowRight" size={16} />}>
-              Все заказы
+              {t('orders.allOrders')}
             </LinkButton>
           </div>
           {recentContent}
@@ -259,13 +290,13 @@ export default function AdminDashboardPage() {
         <section className={styles.panel} aria-labelledby="dashboard-status-title">
           <div className={styles.panelHeader}>
             <h2 id="dashboard-status-title" className={styles.panelTitle}>
-              Заказы по статусам
+              {t('adminStats.byStatus')}
             </h2>
           </div>
           <ul className={styles.statusList}>
             {ORDER_STATUSES.map((status, index) => {
               const count = totalOf(statusQueries[index]);
-              const label = ORDER_STATUS_LABELS[status];
+              const label = t(`orderStatus.${status}`);
               return (
                 <li key={status}>
                   <Link
@@ -273,8 +304,8 @@ export default function AdminDashboardPage() {
                     className={styles.statusLink}
                     aria-label={
                       typeof count === 'number'
-                        ? `${label}: ${formatCount(count, ORDER_FORMS)}`
-                        : `${label}: ${count === null ? 'нет данных' : 'загрузка'}`
+                        ? `${label}: ${t('common.orderCount', { count })}`
+                        : `${label}: ${count === null ? t('admin.noData') : t('admin.loading')}`
                     }
                   >
                     <OrderStatusBadge status={status} />

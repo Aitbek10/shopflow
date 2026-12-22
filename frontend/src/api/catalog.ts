@@ -9,6 +9,7 @@ import type {
   ProductListParams,
   ProductRead,
   ProductUpdate,
+  SearchSuggestions,
 } from './types';
 
 // ---------- Categories (public read, admin write) ----------
@@ -54,6 +55,31 @@ export function listProducts(
 /** GET /products/{id} */
 export function getProduct(id: number, signal?: AbortSignal): Promise<ProductRead> {
   return request<ProductRead>(`/products/${id}`, { signal });
+}
+
+/**
+ * GET /products/{id}/similar?limit= (1..12): active products, never the product itself; same category first
+ * (in stock, then rating, then closeness of price), padded with other products. 404 "Product not found".
+ */
+export function getSimilarProducts(id: number, limit = 4, signal?: AbortSignal): Promise<ProductRead[]> {
+  return request<ProductRead[]>(`/products/${id}/similar`, { query: { limit }, signal });
+}
+
+/**
+ * GET /products/by-ids?ids=3,1,7 -> products in the requested order (max 24 ids, more -> 422).
+ * Unknown ids and (for non-admins) inactive products are skipped silently; duplicates collapsed.
+ */
+export function getProductsByIds(ids: readonly number[], signal?: AbortSignal): Promise<ProductRead[]> {
+  if (ids.length === 0) return Promise.resolve([]);
+  return request<ProductRead[]>('/products/by-ids', { query: { ids: ids.join(',') }, signal });
+}
+
+/**
+ * GET /products/suggest?q=&limit= (q 1..100 chars, limit 1..10): search-as-you-type suggestions with
+ * keyboard-layout and typo correction (`did_you_mean`).
+ */
+export function suggestProducts(q: string, limit = 6, signal?: AbortSignal): Promise<SearchSuggestions> {
+  return request<SearchSuggestions>('/products/suggest', { query: { q, limit }, signal });
 }
 
 /** GET /products/slug/{slug} (404 for inactive products unless admin). */

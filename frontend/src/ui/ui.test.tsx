@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../i18n';
 import {
   ConfirmDialog,
   FormField,
@@ -17,6 +18,8 @@ import {
 } from './index';
 
 const nbsp = (s: string | null) => (s ?? '').replace(/[\u00a0\u202f]/g, ' ');
+
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: I18nProvider });
 
 describe('ui components', () => {
   it('ProductImage shows a category placeholder and falls back when the image fails', () => {

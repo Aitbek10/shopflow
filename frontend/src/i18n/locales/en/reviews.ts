@@ -1,0 +1,46 @@
+import type { TranslationOf } from '../../types';
+import type { reviews as ru } from '../ru/reviews';
+
+export const reviews: TranslationOf<typeof ru> = {
+  title: 'Reviews',
+  note: 'Reviews are written by visitors of the demo project — the products are fictional, so do not rely on them.',
+  listLabel: 'List of reviews',
+  pages: 'Review pages',
+  loading: 'Loading reviews…',
+  loadError: 'Could not load the reviews',
+  empty: 'No reviews yet.',
+  beFirst: 'Be the first!',
+  noRatings: 'No ratings yet',
+  distribution: 'Rating distribution',
+  distributionRow: '{star} out of 5: {reviews}',
+  own: 'Your review',
+  verified: 'Ordered this product',
+  edited: '· edited',
+  // the current user's review
+  loginHint: '{link} to rate the product and leave a review.',
+  loginLink: 'Log in',
+  demoHint: 'A demo account cannot leave reviews — {link} to write one.',
+  demoLink: 'sign up',
+  yourRating: 'Your rating',
+  editTitle: 'Edit review',
+  writeTitle: 'Write a review',
+  published: 'Thank you! Your review is published',
+  updated: 'Review updated',
+  deleted: 'Review deleted',
+  deleteTitle: 'Delete the review?',
+  deleteText: 'The review and the rating will be deleted. This cannot be undone.',
+  // form
+  comment: 'Comment',
+  commentHint: '{length} / {max}. What did you like or dislike? Do not include personal data.',
+  save: 'Save review',
+  publish: 'Publish review',
+  // star picker
+  rating: 'Rating',
+  chooseRating: 'Choose a rating',
+  starOption: { one: '{count} star — {label}', other: '{count} stars — {label}' },
+  star1: 'terrible',
+  star2: 'poor',
+  star3: 'okay',
+  star4: 'good',
+  star5: 'excellent',
+};

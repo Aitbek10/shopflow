@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useI18n } from '../../../i18n/admin';
 import { cn } from '../../../lib/cn';
 import { Button, Icon, Table, tableCell } from '../../../ui';
 import {
@@ -13,7 +14,7 @@ import {
 import styles from './SalesBarChart.module.css';
 
 export interface SalesBarChartProps {
-  /** Short name of the measure, e.g. "Выручка" (summary, tooltip, table header). */
+  /** Short translated name of the measure, e.g. "Revenue" (summary, tooltip, table header). */
   title: string;
   points: ChartPoint[];
   /** Full value format for tooltips and the table ("12 990 ₽"). */
@@ -70,6 +71,7 @@ export function SalesBarChart({
   height = 220,
   busy = false,
 }: SalesBarChartProps) {
+  const { t } = useI18n();
   const [containerRef, width] = useElementWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
@@ -117,7 +119,7 @@ export function SalesBarChart({
         className={cn(styles.plot, busy && styles.busy)}
         tabIndex={points.length > 0 ? 0 : undefined}
         aria-describedby={hintId}
-        aria-label={`${title}: график по дням`}
+        aria-label={t('adminStats.chartLabel', { title })}
         role="group"
         onKeyDown={onKeyDown}
         onFocus={() => setActive((current) => current ?? (points.length > 0 ? points.length - 1 : null))}
@@ -193,7 +195,7 @@ export function SalesBarChart({
         ) : null}
       </div>
       <p id={hintId} className="visually-hidden">
-        Стрелки влево и вправо переключают дни, Home и End — первый и последний день.
+        {t('adminStats.chartHint')}
       </p>
       <p className="visually-hidden" aria-live="polite">
         {activePoint ? `${formatDayLong(activePoint.date)}: ${format(activePoint.value)}` : ''}
@@ -208,16 +210,16 @@ export function SalesBarChart({
           iconLeft={<Icon name={showTable ? 'chevronUp' : 'chevronDown'} size={16} />}
           onClick={() => setShowTable((v) => !v)}
         >
-          {showTable ? 'Скрыть таблицу' : 'Показать таблицей'}
+          {showTable ? t('adminStats.hideTable') : t('adminStats.showTable')}
         </Button>
       </div>
       <div id={tableId} hidden={!showTable}>
         {showTable ? (
           <div className={styles.tableWrap}>
-            <Table caption={`${title} по дням`} captionHidden dense>
+            <Table caption={t('adminStats.byDay', { title })} captionHidden dense>
               <thead>
                 <tr>
-                  <th scope="col">День</th>
+                  <th scope="col">{t('adminStats.day')}</th>
                   <th scope="col" className={tableCell.num}>
                     {title}
                   </th>

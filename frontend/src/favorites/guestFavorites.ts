@@ -3,11 +3,7 @@
  * Pure helpers (unit-tested); merged into the server favorites after login.
  */
 import { FAVORITES_LIMIT } from '../api/types';
-import { STORAGE_KEYS, storage } from '../lib/storage';
-
-function isProductId(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 2_147_483_647;
-}
+import { STORAGE_KEYS, isProductId, storage } from '../lib/storage';
 
 /** Reads the ids (invalid entries and duplicates dropped, at most FAVORITES_LIMIT). */
 export function loadGuestFavorites(): number[] {

@@ -1,5 +1,9 @@
-/** Pure helpers of the admin sales charts (scales, ticks, labels). */
+/**
+ * Pure helpers of the admin sales charts (scales, ticks, labels). Dates and numbers follow the
+ * current UI language; as in lib/format, it is an optional last argument.
+ */
 import type { DailySales } from '../../../api/types';
+import { LANGS, LOCALES, getLang, translateTo, type Lang } from '../../../i18n/admin';
 import { formatMoney, formatNumber, toNumber } from '../../../lib/format';
 
 export interface ChartPoint {
@@ -8,14 +12,24 @@ export interface ChartPoint {
   value: number;
 }
 
-const dayFormatter = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const longDayFormatter = new Intl.DateTimeFormat('ru-RU', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'long',
-  timeZone: 'UTC',
-});
-const compactFormatter = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
+interface ChartFormatters {
+  day: Intl.DateTimeFormat;
+  longDay: Intl.DateTimeFormat;
+  compact: Intl.NumberFormat;
+}
+
+function createFormatters(locale: string): ChartFormatters {
+  return {
+    day: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+    longDay: new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }),
+    compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }),
+  };
+}
+
+const FORMATTERS = Object.fromEntries(LANGS.map((lang) => [lang, createFormatters(LOCALES[lang])])) as Record<
+  Lang,
+  ChartFormatters
+>;
 
 function parseDay(date: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
@@ -24,21 +38,21 @@ function parseDay(date: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** "2026-12-20" -> "20 дек." (axis labels). */
-export function formatDay(date: string): string {
+/** "2026-12-20" -> "20 дек." / "Dec 20" (axis labels). */
+export function formatDay(date: string, lang: Lang = getLang()): string {
   const d = parseDay(date);
-  return d ? dayFormatter.format(d) : date;
+  return d ? FORMATTERS[lang].day.format(d) : date;
 }
 
-/** "2026-12-20" -> "вс, 20 декабря" (tooltips, tables). */
-export function formatDayLong(date: string): string {
+/** "2026-12-20" -> "вс, 20 декабря" / "Sun, December 20" (tooltips, tables). */
+export function formatDayLong(date: string, lang: Lang = getLang()): string {
   const d = parseDay(date);
-  return d ? longDayFormatter.format(d) : date;
+  return d ? FORMATTERS[lang].longDay.format(d) : date;
 }
 
-/** Compact axis numbers: 125000 -> "125 тыс.". */
-export function formatCompact(value: number): string {
-  return compactFormatter.format(value);
+/** Compact axis numbers: 125000 -> "125 тыс." / "125K". */
+export function formatCompact(value: number, lang: Lang = getLang()): string {
+  return FORMATTERS[lang].compact.format(value);
 }
 
 /**
@@ -79,13 +93,23 @@ export function describeSeries(
   title: string,
   points: ChartPoint[],
   format: (value: number) => string,
+  lang: Lang = getLang(),
 ): string {
-  if (points.length === 0) return `${title}: нет данных.`;
+  if (points.length === 0) return translateTo(lang, 'adminStats.seriesNoDays', { title });
   const total = points.reduce((sum, p) => sum + p.value, 0);
   const best = points.reduce((a, b) => (b.value > a.value ? b : a), points[0]);
-  const period = `${formatDayLong(points[0].date)} — ${formatDayLong(points[points.length - 1].date)}`;
-  if (best.value <= 0) return `${title} по дням, ${period}: за период нет данных.`;
-  return `${title} по дням, ${period}. Всего: ${format(total)}. Максимум — ${format(best.value)}, ${formatDayLong(best.date)}.`;
+  const period = translateTo(lang, 'adminStats.seriesPeriod', {
+    from: formatDayLong(points[0].date, lang),
+    to: formatDayLong(points[points.length - 1].date, lang),
+  });
+  if (best.value <= 0) return translateTo(lang, 'adminStats.seriesEmpty', { title, period });
+  return translateTo(lang, 'adminStats.seriesSummary', {
+    title,
+    period,
+    total: format(total),
+    max: format(best.value),
+    day: formatDayLong(best.date, lang),
+  });
 }
 
 export const formatRevenue = (value: number): string => formatMoney(value);

@@ -1,9 +1,11 @@
+import unicodedata
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import Annotated
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.schemas.category import CategoryShort
 from app.schemas.common import MAX_INT32, SLUG_PATTERN, InputModel
@@ -41,6 +43,49 @@ def validate_image_url(value: str | None) -> str | None:
     return value
 
 
+MAX_SPECS = 30
+SPEC_NAME_MAX_LENGTH = 60
+SPEC_VALUE_MAX_LENGTH = 200
+
+SpecName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=SPEC_NAME_MAX_LENGTH)
+]
+SpecValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=SPEC_VALUE_MAX_LENGTH)
+]
+
+
+class ProductSpec(InputModel):
+    """One row of the comparison table, e.g. {"name": "Вес", "value": "189 г"}."""
+
+    name: SpecName
+    value: SpecValue
+
+
+def _spec_key(name: str) -> str:
+    """Names that look the same are the same: case, runs of spaces and the Unicode form
+    ("й" as one character or as "и" + breve) do not matter."""
+    return " ".join(unicodedata.normalize("NFKC", name).split()).casefold()
+
+
+def validate_specs(value: list[ProductSpec] | None) -> list[ProductSpec] | None:
+    """Specification names must be unique, ignoring case (the order is kept as given)."""
+    if value is None:
+        return None
+    seen: set[str] = set()
+    for spec in value:
+        key = _spec_key(spec.name)
+        if key in seen:
+            raise ValueError(f"Duplicate specification name: {spec.name}")
+        seen.add(key)
+    return value
+
+
+class ProductSpecRead(BaseModel):
+    name: str
+    value: str
+
+
 class ProductBase(InputModel):
     name: str = Field(min_length=1, max_length=200)
     slug: str = Field(min_length=1, max_length=220, pattern=SLUG_PATTERN)
@@ -53,8 +98,11 @@ class ProductBase(InputModel):
 
 
 class ProductCreate(ProductBase):
+    specs: list[ProductSpec] = Field(default_factory=list, max_length=MAX_SPECS)
+
     # Validated on input only: ProductRead must keep serializing whatever is already stored.
     _check_image_url = field_validator("image_url")(validate_image_url)
+    _check_specs = field_validator("specs")(validate_specs)
 
 
 class ProductUpdate(InputModel):
@@ -66,8 +114,11 @@ class ProductUpdate(InputModel):
     is_active: bool | None = None
     image_url: str | None = Field(default=None, max_length=500)
     category_id: int | None = Field(default=None, ge=1, le=MAX_INT32)
+    # Replaces the whole list; send [] to remove every specification (null is rejected).
+    specs: list[ProductSpec] | None = Field(default=None, max_length=MAX_SPECS)
 
     _check_image_url = field_validator("image_url")(validate_image_url)
+    _check_specs = field_validator("specs")(validate_specs)
 
 
 class ProductShort(BaseModel):
@@ -93,5 +144,27 @@ class ProductRead(ProductBase):
     category: CategoryShort | None = None
     rating_avg: Decimal | None = None
     reviews_count: int = 0
+    specs: list[ProductSpecRead] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
+
+
+class ProductSuggestion(BaseModel):
+    """A product in the search-as-you-type dropdown."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    slug: str
+    price: Decimal
+    image_url: str | None
+    category: CategoryShort | None = None
+
+
+class SearchSuggestions(BaseModel):
+    products: list[ProductSuggestion]
+    categories: list[CategoryShort]
+    # The corrected query ("Возможно, вы искали: ...") when the results come from the keyboard
+    # layout conversion or from typo-tolerant matching; null for ordinary matches.
+    did_you_mean: str | None = None

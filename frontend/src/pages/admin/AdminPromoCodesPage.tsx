@@ -2,8 +2,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react';
 import { errorMessage, isApiError, promoCodesApi } from '../../api';
 import type { PromoCodeListParams, PromoCodeRead } from '../../api/types';
+import { translate, useI18n, type I18nValue } from '../../i18n/admin';
 import { cn } from '../../lib/cn';
-import { formatCount, formatDateTime, formatMoney, toNumber } from '../../lib/format';
+import { formatDateTime, formatMoney, toNumber } from '../../lib/format';
 import { pageCount, pageToOffset } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -27,20 +28,20 @@ import {
 import { PromoCodeForm } from './components/PromoCodeForm';
 import {
   PROMO_DELETE_USED_DETAIL,
-  PROMO_STATUS_LABELS,
+  PROMO_STATUS_KEYS,
   formatDiscount,
   formatUsage,
   promoStatus,
   type PromoStatus,
 } from './components/promoCodeFormModel';
 import { TableSkeletonRows } from './components/TableSkeletonRows';
+import { useAdminReadOnly } from './hooks/useAdminReadOnly';
 import { useListParams } from './hooks/useListParams';
 import shared from './admin.module.css';
 import styles from './AdminPromoCodesPage.module.css';
 
 export const ADMIN_PROMO_PAGE_SIZE = 20;
 const COLUMNS = 7;
-const PROMO_FORMS = ['промокод', 'промокода', 'промокодов'] as const;
 
 const STATUS_TONES: Record<PromoStatus, BadgeTone> = {
   active: 'green',
@@ -52,20 +53,25 @@ const STATUS_TONES: Record<PromoStatus, BadgeTone> = {
 
 type Editor = { mode: 'create' } | { mode: 'edit'; promo: PromoCodeRead };
 
-function validityText(promo: PromoCodeRead): string {
+function validityText(t: I18nValue['t'], promo: PromoCodeRead): string {
   if (promo.valid_from && promo.valid_until) {
-    return `${formatDateTime(promo.valid_from)} — ${formatDateTime(promo.valid_until)}`;
+    return t('adminPromos.validBetween', {
+      from: formatDateTime(promo.valid_from),
+      until: formatDateTime(promo.valid_until),
+    });
   }
-  if (promo.valid_from) return `с ${formatDateTime(promo.valid_from)}`;
-  if (promo.valid_until) return `до ${formatDateTime(promo.valid_until)}`;
-  return 'Бессрочно';
+  if (promo.valid_from) return t('adminPromos.validFrom', { date: formatDateTime(promo.valid_from) });
+  if (promo.valid_until) return t('adminPromos.validUntil', { date: formatDateTime(promo.valid_until) });
+  return t('adminPromos.validAlways');
 }
 
 export default function AdminPromoCodesPage() {
-  useDocumentTitle('Промокоды — админ-панель');
+  const { t } = useI18n();
+  useDocumentTitle(t('admin.pageTitle', { section: t('layout.adminPromoCodes') }));
   const toast = useToast();
   const queryClient = useQueryClient();
   const { page, setPage } = useListParams();
+  const { lock } = useAdminReadOnly();
 
   const params: PromoCodeListParams = {
     limit: ADMIN_PROMO_PAGE_SIZE,
@@ -88,7 +94,9 @@ export default function AdminPromoCodesPage() {
     mutationFn: (promo: PromoCodeRead) => promoCodesApi.updatePromoCode(promo.id, { is_active: !promo.is_active }),
     onSuccess: (saved) => {
       invalidate();
-      toast.success(saved.is_active ? `Промокод ${saved.code} включён` : `Промокод ${saved.code} выключен`);
+      toast.success(
+        translate(saved.is_active ? 'adminPromos.enabledDone' : 'adminPromos.disabledDone', { code: saved.code }),
+      );
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -98,7 +106,7 @@ export default function AdminPromoCodesPage() {
     onSuccess: (_data, promo) => {
       setToDelete(null);
       invalidate();
-      toast.success(`Промокод ${promo.code} удалён`);
+      toast.success(translate('adminPromos.deletedDone', { code: promo.code }));
       if (data && data.items.length === 1 && page > 1) setPage(page - 1);
     },
     onError: (error, promo) => {
@@ -107,9 +115,11 @@ export default function AdminPromoCodesPage() {
         invalidate();
         toast.show({
           tone: 'warning',
-          title: `Промокод ${promo.code} уже использован`,
-          message: 'Его нельзя удалить: он сохранён в оформленных заказах. Выключите его, чтобы его больше нельзя было применить.',
-          action: promo.is_active ? { label: 'Выключить', onClick: () => toggle.mutate(promo) } : undefined,
+          title: translate('adminPromos.usedTitle', { code: promo.code }),
+          message: translate('adminPromos.usedText'),
+          action: promo.is_active
+            ? { label: translate('adminPromos.disable'), onClick: () => toggle.mutate(promo) }
+            : undefined,
         });
         return;
       }
@@ -121,7 +131,7 @@ export default function AdminPromoCodesPage() {
     setEditor(null);
     queryClient.setQueryData(queryKeys.promoCodes.detail(saved.id), saved);
     invalidate();
-    toast.success(mode === 'create' ? `Промокод ${saved.code} создан` : `Промокод ${saved.code} сохранён`);
+    toast.success(translate(mode === 'create' ? 'adminPromos.createdDone' : 'adminPromos.savedDone', { code: saved.code }));
     if (mode === 'create' && page > 1) setPage(1);
   };
 
@@ -129,7 +139,7 @@ export default function AdminPromoCodesPage() {
   if (promoQuery.isError && !data) {
     content = (
       <ErrorState
-        title="Не удалось загрузить промокоды"
+        title={t('adminPromos.loadError')}
         error={promoQuery.error}
         onRetry={() => void promoQuery.refetch()}
         retrying={promoQuery.isFetching}
@@ -140,18 +150,18 @@ export default function AdminPromoCodesPage() {
       data.total > 0 ? (
         <EmptyState
           icon="percent"
-          title="На этой странице ничего нет"
-          description="Похоже, список изменился. Вернитесь на первую страницу."
-          action={<Button onClick={() => setPage(1)}>На первую страницу</Button>}
+          title={t('admin.emptyPage')}
+          description={t('admin.emptyPageText')}
+          action={<Button onClick={() => setPage(1)}>{t('admin.toFirstPage')}</Button>}
         />
       ) : (
         <EmptyState
           icon="percent"
-          title="Промокодов пока нет"
-          description="Создайте промокод, чтобы показать, как скидка работает в корзине и при оформлении демо-заказа."
+          title={t('adminPromos.empty')}
+          description={t('adminPromos.emptyText')}
           action={
             <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setEditor({ mode: 'create' })}>
-              Новый промокод
+              {t('adminPromos.newTitle')}
             </Button>
           }
         />
@@ -159,7 +169,7 @@ export default function AdminPromoCodesPage() {
   } else {
     content = (
       <Table
-        caption="Промокоды"
+        caption={t('layout.adminPromoCodes')}
         captionHidden
         minWidth={900}
         aria-busy={promoQuery.isFetching || undefined}
@@ -167,20 +177,20 @@ export default function AdminPromoCodesPage() {
       >
         <thead>
           <tr>
-            <th scope="col">Код</th>
+            <th scope="col">{t('adminPromos.colCode')}</th>
             <th scope="col" className={tableCell.num}>
-              Скидка
+              {t('adminPromos.colDiscount')}
             </th>
             <th scope="col" className={tableCell.num}>
-              Мин. сумма
+              {t('adminPromos.colMinTotal')}
             </th>
             <th scope="col" className={tableCell.num}>
-              Использован
+              {t('adminPromos.colUsed')}
             </th>
-            <th scope="col">Срок действия</th>
-            <th scope="col">Статус</th>
+            <th scope="col">{t('adminPromos.colValidity')}</th>
+            <th scope="col">{t('admin.colStatus')}</th>
             <th scope="col" className={tableCell.actions}>
-              <span className="visually-hidden">Действия</span>
+              <span className="visually-hidden">{t('admin.colActions')}</span>
             </th>
           </tr>
         </thead>
@@ -204,24 +214,24 @@ export default function AdminPromoCodesPage() {
                     {toNumber(promo.min_order_total) > 0 ? (
                       formatMoney(promo.min_order_total)
                     ) : (
-                      <span className={tableCell.muted}>нет</span>
+                      <span className={tableCell.muted}>{t('adminPromos.noMinTotal')}</span>
                     )}
                   </td>
                   <td className={cn(tableCell.num, tableCell.nowrap)}>
                     <span
                       aria-label={
                         promo.max_uses === null
-                          ? `${promo.used_count} без ограничения`
-                          : `${promo.used_count} из ${promo.max_uses}`
+                          ? t('adminPromos.usedUnlimited', { used: promo.used_count })
+                          : t('adminPromos.usedOf', { used: promo.used_count, max: promo.max_uses })
                       }
                     >
                       {formatUsage(promo)}
                     </span>
                   </td>
-                  <td className={styles.validity}>{validityText(promo)}</td>
+                  <td className={styles.validity}>{validityText(t, promo)}</td>
                   <td>
                     <Badge tone={STATUS_TONES[status]} dot>
-                      {PROMO_STATUS_LABELS[status]}
+                      {t(PROMO_STATUS_KEYS[status])}
                     </Badge>
                   </td>
                   <td className={tableCell.actions}>
@@ -229,25 +239,29 @@ export default function AdminPromoCodesPage() {
                       variant="secondary"
                       size="sm"
                       iconLeft={<Icon name="edit" size={16} />}
-                      aria-label={`Изменить промокод ${promo.code}`}
+                      aria-label={t('adminPromos.editNamed', { code: promo.code })}
                       onClick={() => setEditor({ mode: 'edit', promo })}
                     >
-                      Изменить
+                      {t('common.edit')}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
                       loading={togglingThis}
-                      aria-label={promo.is_active ? `Выключить промокод ${promo.code}` : `Включить промокод ${promo.code}`}
+                      aria-label={t(promo.is_active ? 'adminPromos.disableNamed' : 'adminPromos.enableNamed', {
+                        code: promo.code,
+                      })}
                       onClick={() => toggle.mutate(promo)}
+                      {...lock}
                     >
-                      {promo.is_active ? 'Выключить' : 'Включить'}
+                      {promo.is_active ? t('adminPromos.disable') : t('adminPromos.enable')}
                     </Button>
                     <IconButton
-                      label={`Удалить промокод ${promo.code}`}
+                      label={t('adminPromos.deleteNamed', { code: promo.code })}
                       icon={<Icon name="trash" size={18} />}
                       size="sm"
                       onClick={() => setToDelete(promo)}
+                      {...lock}
                     />
                   </td>
                 </tr>
@@ -264,19 +278,23 @@ export default function AdminPromoCodesPage() {
   return (
     <>
       <PageHeader
-        title="Промокоды"
-        description="Скидки для демо-заказов: реальная оплата не проводится, промокоды нужны только для демонстрации."
-        breadcrumbs={[{ label: 'Админ-панель', to: '/admin' }, { label: 'Промокоды' }]}
+        title={t('layout.adminPromoCodes')}
+        description={t('adminPromos.description')}
+        breadcrumbs={[{ label: t('common.adminPanel'), to: '/admin' }, { label: t('layout.adminPromoCodes') }]}
         actions={
           <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setEditor({ mode: 'create' })}>
-            Новый промокод
+            {t('adminPromos.newTitle')}
           </Button>
         }
       />
 
       <div className={shared.summary}>
         <p role="status">
-          {data ? `Всего: ${formatCount(data.total, PROMO_FORMS)}` : promoQuery.isPending ? 'Загрузка промокодов…' : ''}
+          {data
+            ? t('admin.total', { items: t('common.promoCodeCount', { count: data.total }) })
+            : promoQuery.isPending
+              ? t('adminPromos.loading')
+              : ''}
         </p>
       </div>
 
@@ -288,7 +306,7 @@ export default function AdminPromoCodesPage() {
             page={page}
             pageCount={pageCount(data.total, ADMIN_PROMO_PAGE_SIZE)}
             onPageChange={setPage}
-            label="Страницы списка промокодов"
+            label={t('adminPromos.pages')}
           />
         </div>
       ) : null}
@@ -298,12 +316,12 @@ export default function AdminPromoCodesPage() {
         onClose={() => setEditor(null)}
         closeOnOverlayClick={false}
         size="lg"
-        title={editor?.mode === 'edit' ? `Промокод ${editor.promo.code}` : 'Новый промокод'}
-        description={
+        title={
           editor?.mode === 'edit'
-            ? 'Изменения применяются к новым демо-заказам; оформленные заказы не меняются.'
-            : 'Промокод можно применить в корзине и при оформлении демо-заказа.'
+            ? t('adminPromos.editTitle', { code: editor.promo.code })
+            : t('adminPromos.newTitle')
         }
+        description={editor?.mode === 'edit' ? t('adminPromos.editText') : t('adminPromos.newText')}
       >
         {editor ? (
           <PromoCodeForm
@@ -320,11 +338,11 @@ export default function AdminPromoCodesPage() {
           open
           role="alertdialog"
           onClose={() => setToDelete(null)}
-          title={`Промокод ${toDelete.code} нельзя удалить`}
+          title={t('adminPromos.blockedTitle', { code: toDelete.code })}
           footer={
             <>
               <Button variant="secondary" onClick={() => setToDelete(null)}>
-                Закрыть
+                {t('ui.close')}
               </Button>
               {toDelete.is_active ? (
                 <Button
@@ -333,25 +351,23 @@ export default function AdminPromoCodesPage() {
                     const promo = toDelete;
                     toggle.mutate(promo, { onSettled: () => setToDelete(null) });
                   }}
+                  {...lock}
                 >
-                  Выключить промокод
+                  {t('adminPromos.blockedDisable')}
                 </Button>
               ) : null}
             </>
           }
         >
-          <Alert tone="warning">
-            Промокод уже использован в {formatCount(toDelete.used_count, ['заказе', 'заказах', 'заказах'])} и сохранён в
-            них. Чтобы его больше нельзя было применить, выключите его — история заказов останется прежней.
-          </Alert>
+          <Alert tone="warning">{t('adminPromos.blockedText', { count: toDelete.used_count })}</Alert>
         </Modal>
       ) : (
         <ConfirmDialog
           open={toDelete !== null}
           tone="danger"
-          title={toDelete ? `Удалить промокод ${toDelete.code}?` : 'Удалить промокод?'}
-          message="Промокод не применён ни в одном действующем заказе. Если он остался в отменённом заказе, удалить его не получится — тогда просто выключите его. Удаление нельзя отменить."
-          confirmLabel="Удалить"
+          title={toDelete ? t('adminPromos.deleteTitle', { code: toDelete.code }) : ''}
+          message={t('adminPromos.deleteText')}
+          confirmLabel={t('common.delete')}
           loading={remove.isPending}
           onConfirm={() => toDelete && remove.mutate(toDelete)}
           onCancel={() => setToDelete(null)}

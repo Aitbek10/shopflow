@@ -4,6 +4,7 @@
  */
 import { ApiError } from '../api/client';
 import type { CartRead, ProductRead, ProductShort } from '../api/types';
+import { msg, type PlainKey } from '../i18n';
 import { multiplyMoney, sumMoney } from '../lib/format';
 import { STORAGE_KEYS, storage } from '../lib/storage';
 
@@ -64,19 +65,20 @@ export interface AddOutcome {
   limited: boolean;
 }
 
-/** Russian errors for local (guest) cart validation, shaped like API errors. */
-export function cartLimitError(kind: 'out_of_stock' | 'max_reached' | 'inactive'): ApiError {
-  const messages = {
-    out_of_stock: 'Товара нет в наличии.',
-    max_reached: 'В корзине уже максимально доступное количество этого товара.',
-    inactive: 'Товар больше недоступен.',
-  } as const;
-  return new ApiError({ status: 400, detail: 'Not enough stock', message: messages[kind] });
+const LIMIT_ERRORS = {
+  out_of_stock: 'errors.cartOutOfStock',
+  max_reached: 'errors.cartMaxReached',
+  inactive: 'errors.cartInactive',
+} as const satisfies Record<string, PlainKey>;
+
+/** Errors of the local (guest) cart validation, shaped like API errors. */
+export function cartLimitError(kind: keyof typeof LIMIT_ERRORS): ApiError {
+  return new ApiError({ status: 400, detail: 'Not enough stock', message: msg(LIMIT_ERRORS[kind]) });
 }
 
 /**
  * Adds `quantity` units, clamped to min(stock, 100) for the whole line.
- * Throws ApiError (Russian message) when nothing can be added.
+ * Throws ApiError when nothing can be added.
  */
 export function addGuestItem(
   items: GuestCartItem[],

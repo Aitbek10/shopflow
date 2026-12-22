@@ -1,4 +1,5 @@
 import { useId, useMemo, type ReactNode } from 'react';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import styles from './FormField.module.css';
 import { FormFieldContext } from './formFieldContext';
@@ -35,6 +36,7 @@ export function FormField({
   hideLabel = false,
   className,
 }: FormFieldProps) {
+  const { t } = useI18n();
   const generated = useId();
   const controlId = id ?? `field-${generated}`;
   const hintId = hint ? `${controlId}-hint` : undefined;
@@ -55,7 +57,7 @@ export function FormField({
             *
           </span>
         ) : null}
-        {optional ? <span className={styles.optional}>(необязательно)</span> : null}
+        {optional ? <span className={styles.optional}>{t('ui.optional')}</span> : null}
       </label>
       <FormFieldContext.Provider value={value}>{children}</FormFieldContext.Provider>
       {hint ? (

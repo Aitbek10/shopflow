@@ -4,7 +4,8 @@ import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { catalogApi, errorMessage } from '../../api';
 import type { CategoryRead } from '../../api/types';
-import { formatCount, formatDate } from '../../lib/format';
+import { translate, useI18n } from '../../i18n/admin';
+import { formatDate } from '../../lib/format';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { useCategories } from '../../layout/useCategories';
@@ -24,6 +25,7 @@ import {
 } from '../../ui';
 import { CategoryForm } from './components/CategoryForm';
 import { TableSkeletonRows } from './components/TableSkeletonRows';
+import { useAdminReadOnly } from './hooks/useAdminReadOnly';
 import shared from './admin.module.css';
 import styles from './AdminCategoriesPage.module.css';
 
@@ -32,11 +34,13 @@ function countParams(categoryId: number) {
 }
 
 export default function AdminCategoriesPage() {
-  useDocumentTitle('Категории — админ-панель');
+  const { t } = useI18n();
+  useDocumentTitle(t('admin.pageTitle', { section: t('common.categories') }));
   const toast = useToast();
   const queryClient = useQueryClient();
   const categoriesQuery = useCategories();
   const categories = categoriesQuery.data ?? [];
+  const { lock } = useAdminReadOnly();
 
   // Number of products (including hidden ones) per category: one cheap limit=1 request each.
   const counts = useQueries({
@@ -79,10 +83,10 @@ export default function AdminCategoriesPage() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
     if (mode === 'create') {
-      toast.success(`Категория «${saved.name}» добавлена`);
+      toast.success(translate('adminCategories.added', { name: saved.name }));
       setCreateKey((k) => k + 1);
     } else {
-      toast.success(`Категория «${saved.name}» сохранена`);
+      toast.success(translate('adminCategories.saved', { name: saved.name }));
       stopEdit();
     }
   };
@@ -97,7 +101,7 @@ export default function AdminCategoriesPage() {
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
-      toast.success(`Категория «${category.name}» удалена`);
+      toast.success(translate('adminCategories.deleted', { name: category.name }));
     },
     onError: (error) => {
       setToDelete(null);
@@ -108,20 +112,15 @@ export default function AdminCategoriesPage() {
   const deleteMessage = (() => {
     if (!toDelete) return undefined;
     const { count } = toDelete;
-    const products =
-      typeof count === 'number'
-        ? count === 0
-          ? 'В этой категории нет товаров.'
-          : `${formatCount(count)} из этой категории не удалятся, но останутся без категории и пропадут из фильтра по ней на витрине.`
-        : 'Товары этой категории не удалятся, но останутся без категории и пропадут из фильтра по ней на витрине.';
-    return `${products} Действие нельзя отменить.`;
+    if (typeof count !== 'number') return t('adminCategories.deleteUnknown');
+    return count === 0 ? t('adminCategories.deleteEmpty') : t('adminCategories.deleteWithProducts', { count });
   })();
 
   let list;
   if (categoriesQuery.isError) {
     list = (
       <ErrorState
-        title="Не удалось загрузить категории"
+        title={t('adminCategories.loadError')}
         error={categoriesQuery.error}
         onRetry={() => void categoriesQuery.refetch()}
         retrying={categoriesQuery.isFetching}
@@ -131,24 +130,29 @@ export default function AdminCategoriesPage() {
     list = (
       <EmptyState
         icon="tag"
-        title="Категорий пока нет"
-        description="Добавьте первую категорию с помощью формы."
+        title={t('adminCategories.empty')}
+        description={t('adminCategories.emptyText')}
         compact
       />
     );
   } else {
     list = (
-      <Table caption="Категории" captionHidden minWidth={600} aria-busy={categoriesQuery.isPending || undefined}>
+      <Table
+        caption={t('common.categories')}
+        captionHidden
+        minWidth={600}
+        aria-busy={categoriesQuery.isPending || undefined}
+      >
         <thead>
           <tr>
-            <th scope="col">Название</th>
+            <th scope="col">{t('admin.fieldName')}</th>
             <th scope="col">Slug</th>
             <th scope="col" className={tableCell.num}>
-              Товаров
+              {t('adminCategories.colProducts')}
             </th>
-            <th scope="col">Создана</th>
+            <th scope="col">{t('adminCategories.colCreated')}</th>
             <th scope="col" className={tableCell.actions}>
-              <span className="visually-hidden">Действия</span>
+              <span className="visually-hidden">{t('admin.colActions')}</span>
             </th>
           </tr>
         </thead>
@@ -167,7 +171,7 @@ export default function AdminCategoriesPage() {
                         {category.name}
                         {isEditing ? (
                           <Badge tone="accent" className={styles.editingBadge}>
-                            Редактируется
+                            {t('adminCategories.editingBadge')}
                           </Badge>
                         ) : null}
                       </span>
@@ -183,13 +187,16 @@ export default function AdminCategoriesPage() {
                     {count === undefined ? (
                       <Skeleton variant="text" width={24} />
                     ) : count === null ? (
-                      <span className={tableCell.muted} title="Не удалось посчитать">
+                      <span className={tableCell.muted} title={t('adminCategories.countError')}>
                         —
                       </span>
                     ) : (
                       <Link
                         to={`/admin/products?category=${category.id}`}
-                        aria-label={`${formatCount(count)} в категории «${category.name}»`}
+                        aria-label={t('adminCategories.productsIn', {
+                          products: t('common.productCount', { count }),
+                          name: category.name,
+                        })}
                       >
                         {count}
                       </Link>
@@ -202,16 +209,17 @@ export default function AdminCategoriesPage() {
                       size="sm"
                       data-edit-category={category.id}
                       iconLeft={<Icon name="edit" size={16} />}
-                      aria-label={`Изменить категорию «${category.name}»`}
+                      aria-label={t('adminCategories.editNamed', { name: category.name })}
                       onClick={() => startEdit(category)}
                     >
-                      Изменить
+                      {t('common.edit')}
                     </Button>
                     <IconButton
-                      label={`Удалить категорию «${category.name}»`}
+                      label={t('adminCategories.deleteNamed', { name: category.name })}
                       icon={<Icon name="trash" size={18} />}
                       size="sm"
                       onClick={() => setToDelete({ category, count })}
+                      {...lock}
                     />
                   </td>
                 </tr>
@@ -226,17 +234,19 @@ export default function AdminCategoriesPage() {
   return (
     <>
       <PageHeader
-        title="Категории"
-        description="Категории группируют товары в каталоге и фильтрах витрины."
-        breadcrumbs={[{ label: 'Админ-панель', to: '/admin' }, { label: 'Категории' }]}
+        title={t('common.categories')}
+        description={t('adminCategories.description')}
+        breadcrumbs={[{ label: t('common.adminPanel'), to: '/admin' }, { label: t('common.categories') }]}
       />
       <div className={styles.layout}>
         <section className={styles.list} aria-labelledby="categories-list-title">
           <h2 id="categories-list-title" className="visually-hidden">
-            Список категорий
+            {t('adminCategories.listTitle')}
           </h2>
           {categoriesQuery.isSuccess && categories.length > 0 ? (
-            <p className={shared.summary}>Всего: {formatCount(categories.length, ['категория', 'категории', 'категорий'])}</p>
+            <p className={shared.summary}>
+              {t('admin.total', { items: t('common.categoryCount', { count: categories.length }) })}
+            </p>
           ) : null}
           {list}
         </section>
@@ -257,9 +267,9 @@ export default function AdminCategoriesPage() {
       <ConfirmDialog
         open={toDelete !== null}
         tone="danger"
-        title={toDelete ? `Удалить категорию «${toDelete.category.name}»?` : 'Удалить категорию?'}
+        title={toDelete ? t('adminCategories.deleteTitle', { name: toDelete.category.name }) : ''}
         message={deleteMessage}
-        confirmLabel="Удалить"
+        confirmLabel={t('common.delete')}
         loading={remove.isPending}
         onConfirm={() => toDelete && remove.mutate(toDelete.category)}
         onCancel={() => setToDelete(null)}

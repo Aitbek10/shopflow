@@ -48,6 +48,7 @@ export function makeProduct(overrides: Partial<ProductRead> = {}): ProductRead {
     category,
     rating_avg: null,
     reviews_count: 0,
+    specs: [],
     created_at: CREATED,
     updated_at: CREATED,
     ...overrides,
@@ -106,6 +107,7 @@ export const customerUser: UserRead = {
   full_name: 'Тестовый Покупатель',
   is_active: true,
   is_admin: false,
+  is_demo: false,
   created_at: CREATED,
 };
 
@@ -115,6 +117,29 @@ export const adminUser: UserRead = {
   full_name: 'Администратор',
   is_active: true,
   is_admin: true,
+  is_demo: false,
+  created_at: CREATED,
+};
+
+/** A personal temporary demo shopper (POST /auth/demo-login {"role": "customer"}). */
+export const demoCustomerUser: UserRead = {
+  id: 7,
+  email: 'demo-shopper-0123456789ab@example.com',
+  full_name: 'Демо-покупатель',
+  is_active: true,
+  is_admin: false,
+  is_demo: true,
+  created_at: CREATED,
+};
+
+/** The shared read-only demo admin (POST /auth/demo-login {"role": "admin"}). */
+export const demoAdminUser: UserRead = {
+  id: 8,
+  email: 'demo-admin@example.com',
+  full_name: 'Демо-администратор',
+  is_active: true,
+  is_admin: true,
+  is_demo: true,
   created_at: CREATED,
 };
 

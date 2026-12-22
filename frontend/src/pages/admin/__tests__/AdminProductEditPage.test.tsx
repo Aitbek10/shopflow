@@ -107,6 +107,7 @@ describe('AdminProductEditPage — new product', () => {
       is_active: false,
       image_url: null,
       category_id: 3,
+      specs: [],
     });
     expect(await screen.findByText('Товар «Наушники Echo Mini» создан')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/admin/products');

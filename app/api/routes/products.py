@@ -1,17 +1,26 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from pydantic import AfterValidator
 
 from app.api.deps import AdminUser, DbSession, OptionalUser
 from app.api.params import IdPath, IdQuery, Limit, Offset, SlugPath
 from app.models import Product, User
-from app.schemas.common import Page, reject_nul
-from app.schemas.product import ProductCreate, ProductRead, ProductSort, ProductUpdate
+from app.schemas.common import MAX_INT32, Page, reject_nul
+from app.schemas.product import (
+    ProductCreate,
+    ProductRead,
+    ProductSort,
+    ProductUpdate,
+    SearchSuggestions,
+)
 from app.services import catalog
 from app.services import images as image_service
+from app.services import search as search_service
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -67,6 +76,73 @@ def list_products(
     )
 
 
+# NOTE: /suggest and /by-ids must stay above /{product_id}.
+@router.get("/suggest")
+def suggest_products(
+    db: DbSession,
+    q: Annotated[
+        str,
+        Query(min_length=1, max_length=100, description="What the visitor has typed so far"),
+        AfterValidator(reject_nul),
+    ],
+    limit: Annotated[int, Query(ge=1, le=10)] = 6,
+) -> SearchSuggestions:
+    """Suggestions for the search box: active products and categories whose name contains `q`.
+
+    If no product matches, the query is retried as typed in the other keyboard layout
+    ("yfeiybrb" -> "наушники"), then with typo tolerance ("наушнки"); `did_you_mean` is then the
+    corrected text to offer ("Возможно, вы искали: ..."), otherwise null. Categories matching the
+    query as typed are returned in any case.
+    """
+    return search_service.suggest(db, q, limit=limit)
+
+
+MAX_IDS = 24
+
+
+def parse_product_ids(value: str) -> list[int]:
+    """ "3,1,7" -> [3, 1, 7]: duplicates collapsed, order kept. ValueError if invalid."""
+    parts = [part.strip() for part in value.split(",") if part.strip()]
+    if not parts:
+        raise ValueError("ids must contain at least one product id")
+    if len(parts) > MAX_IDS:
+        raise ValueError(f"ids must contain at most {MAX_IDS} product ids")
+    ids: list[int] = []
+    for part in parts:
+        if not (part.isascii() and part.isdigit()) or not 1 <= int(part) <= MAX_INT32:
+            raise ValueError("ids must be a comma-separated list of product ids, e.g. 3,1,7")
+        ids.append(int(part))
+    return list(dict.fromkeys(ids))
+
+
+def product_ids_query(
+    ids: Annotated[
+        str,
+        Query(
+            max_length=400,
+            description=f"Comma-separated product ids, at most {MAX_IDS}, e.g. `3,1,7`",
+        ),
+    ],
+) -> list[int]:
+    try:
+        return parse_product_ids(ids)
+    except ValueError as exc:
+        raise RequestValidationError(
+            [{"type": "value_error", "loc": ("query", "ids"), "msg": str(exc), "input": ids}]
+        ) from None
+
+
+@router.get("/by-ids", response_model=list[ProductRead])
+def get_products_by_ids(
+    db: DbSession,
+    user: OptionalUser,
+    product_ids: Annotated[list[int], Depends(product_ids_query)],
+) -> list[Product]:
+    """Products in the requested order (recently viewed, comparison). Unknown ids and (except
+    for admins) inactive products are skipped; duplicates are collapsed."""
+    return catalog.products_by_ids(db, product_ids, include_inactive=_is_admin(user))
+
+
 @router.get("/slug/{slug}", response_model=ProductRead)
 def get_product_by_slug(slug: SlugPath, db: DbSession, user: OptionalUser) -> Product:
     return catalog.get_product_by_slug(db, slug, include_inactive=_is_admin(user))
@@ -75,6 +151,19 @@ def get_product_by_slug(slug: SlugPath, db: DbSession, user: OptionalUser) -> Pr
 @router.get("/{product_id}", response_model=ProductRead)
 def get_product(product_id: IdPath, db: DbSession, user: OptionalUser) -> Product:
     return catalog.get_product(db, product_id, include_inactive=_is_admin(user))
+
+
+@router.get("/{product_id}/similar", response_model=list[ProductRead])
+def get_similar_products(
+    product_id: IdPath,
+    db: DbSession,
+    user: OptionalUser,
+    limit: Annotated[int, Query(ge=1, le=12)] = 4,
+) -> Sequence[Product]:
+    """Active products similar to this one: the same category first (in stock first, then the
+    best rated, then the closest price), padded with other products. 404 like GET /{id}."""
+    product = catalog.get_product(db, product_id, include_inactive=_is_admin(user))
+    return catalog.similar_products(db, product, limit=limit)
 
 
 @router.post("", response_model=ProductRead, status_code=status.HTTP_201_CREATED)

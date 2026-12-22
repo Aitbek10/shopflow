@@ -1,12 +1,14 @@
 import { Link } from 'react-router';
+import { useI18n } from '../i18n';
 import { catalogUrl } from '../lib/catalogUrl';
-import { DEMO_NOTICE, PET_PROJECT_NOTE, PROJECT_STACK } from '../lib/demo';
+import { PROJECT_STACK } from '../lib/demo';
 import { Badge } from '../ui/Badge';
 import { Icon } from '../ui/Icon';
 import styles from './Footer.module.css';
 import { useCategories } from './useCategories';
 
 export function Footer() {
+  const { t } = useI18n();
   const { data: categories } = useCategories();
   return (
     <footer className={styles.footer}>
@@ -14,25 +16,25 @@ export function Footer() {
         <div className={styles.grid}>
           <div className={styles.brand}>
             <p className={styles.brandName}>ShopFlow</p>
-            <p>{PET_PROJECT_NOTE}: витрина интернет-магазина электроники для портфолио.</p>
+            <p>{t('layout.footerAbout', { note: t('demo.petProject') })}</p>
             <p className={styles.notice}>
               <Icon name="info" size={16} />
-              <span>{DEMO_NOTICE}</span>
+              <span>{t('demo.notice')}</span>
             </p>
-            <div className={styles.stack} aria-label="Технологии">
-              {PROJECT_STACK.map((t) => (
-                <Badge key={t} tone="neutral">
-                  {t}
+            <div className={styles.stack} aria-label={t('layout.technologies')}>
+              {PROJECT_STACK.map((tech) => (
+                <Badge key={tech} tone="neutral">
+                  {tech}
                 </Badge>
               ))}
             </div>
           </div>
 
-          <nav aria-label="Каталог (подвал)">
-            <p className={styles.title}>Каталог</p>
+          <nav aria-label={t('layout.footerCatalog')}>
+            <p className={styles.title}>{t('common.catalog')}</p>
             <ul className={styles.links}>
               <li>
-                <Link to="/catalog">Все товары</Link>
+                <Link to="/catalog">{t('common.allProducts')}</Link>
               </li>
               {categories?.map((c) => (
                 <li key={c.id}>
@@ -42,28 +44,28 @@ export function Footer() {
             </ul>
           </nav>
 
-          <nav aria-label="О проекте">
-            <p className={styles.title}>О проекте</p>
+          <nav aria-label={t('common.aboutProject')}>
+            <p className={styles.title}>{t('common.aboutProject')}</p>
             <ul className={styles.links}>
               <li>
                 <a href="/docs" target="_blank" rel="noopener">
-                  Документация API (Swagger)
+                  {t('common.apiDocs')}
                   <Icon name="externalLink" size={14} />
-                  <span className="visually-hidden">(откроется в новой вкладке)</span>
+                  <span className="visually-hidden">{t('common.opensInNewTab')}</span>
                 </a>
               </li>
               <li>
-                <Link to="/account/orders">Мои демо-заказы</Link>
+                <Link to="/account/orders">{t('layout.myDemoOrders')}</Link>
               </li>
               <li>
-                <Link to="/cart">Корзина</Link>
+                <Link to="/cart">{t('common.cart')}</Link>
               </li>
             </ul>
           </nav>
         </div>
       </div>
       <div className={styles.bottom}>
-        <div className="container">{PET_PROJECT_NOTE}. Не является реальным магазином: ничего купить нельзя.</div>
+        <div className="container">{t('layout.footerBottom', { note: t('demo.petProject') })}</div>
       </div>
     </footer>
   );

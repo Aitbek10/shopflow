@@ -39,6 +39,8 @@ frontend/node_modules
 frontend/dist
 frontend/dist-ssr
 frontend/coverage
+frontend/playwright-report
+frontend/test-results
 frontend/.vite
 frontend/**/*.tsbuildinfo
 frontend/**/*.local
@@ -48,6 +50,9 @@ frontend/*.log
 
 # Not needed inside the images
 tests
+frontend/e2e
+frontend/playwright.config.ts
+frontend/tsconfig.e2e.json
 docker-compose*.yml
 scripts
 README.md

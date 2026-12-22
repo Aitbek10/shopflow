@@ -48,6 +48,13 @@ services:
     environment:
       # Overrides DATABASE_URL from .env: inside the stack the database host is "db".
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-shopflow}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-shopflow}
+      # One-click demo login (a personal shopper or the read-only admin): on unless .env says false.
+      DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-true}
+      # Optional integrations, off while empty (values come from .env).
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
     expose:
       - "8000"
     depends_on:

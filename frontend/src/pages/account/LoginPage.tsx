@@ -2,6 +2,8 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import { DemoLoginActions } from '../../auth/DemoLoginActions';
+import { useI18n, type PlainKey } from '../../i18n';
 import { formatRetryAfter } from '../../lib/format';
 import { safeNextPath } from '../../lib/navigation';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -16,17 +18,16 @@ import { hasErrors, validateEmail, validateLoginPassword, type FieldErrors } fro
 type Field = 'email' | 'password';
 
 /** Hint above the form when the user was sent here from a protected page. */
-function nextNotice(next: string | null): string | null {
+function nextNotice(next: string | null): PlainKey | null {
   if (!next) return null;
-  if (next.startsWith('/checkout')) {
-    return 'Войдите, чтобы оформить заказ. Товары из корзины сохранятся и перенесутся в ваш аккаунт.';
-  }
-  if (next.startsWith('/admin')) return 'Войдите учётной записью администратора, чтобы открыть админ-панель.';
-  return 'Войдите, чтобы продолжить.';
+  if (next.startsWith('/checkout')) return 'auth.noticeCheckout';
+  if (next.startsWith('/admin')) return 'auth.noticeAdmin';
+  return 'auth.noticeContinue';
 }
 
 export default function LoginPage() {
-  useDocumentTitle('Вход');
+  const { t, tm, rich } = useI18n();
+  useDocumentTitle(t('auth.loginTitle'));
   const { login, status } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -42,17 +43,19 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<FieldErrors<Field>>({});
   const [submitting, setSubmitting] = useState(false);
+  /** A one-click demo login is running (it navigates by itself: to `next` or to /admin). */
+  const [demoPending, setDemoPending] = useState(false);
   const submittingRef = useRef(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const formError = useApiFormError();
 
   // Already logged in (e.g. opened /login from history): go where the user was heading.
-  if (status === 'authenticated' && !submitting) return <Navigate to={next} replace />;
+  if (status === 'authenticated' && !submitting && !demoPending) return <Navigate to={next} replace />;
   if (status === 'loading') {
     return (
       <div className="container page">
-        <Spinner centered size="lg" label="Проверяем вход…" />
+        <Spinner centered size="lg" label={t('common.checkingSession')} />
       </div>
     );
   }
@@ -76,14 +79,14 @@ export default function LoginPage() {
     formError.clear();
     try {
       const user = await login(email.trim(), password);
-      toast.success(user.full_name ? `Здравствуйте, ${user.full_name}!` : 'Вы вошли в аккаунт');
+      toast.success(user.full_name ? t('auth.welcome', { name: user.full_name }) : t('auth.loggedIn'));
       navigate(next, { replace: true });
     } catch (error) {
       formError.report(error);
       if (error instanceof ApiError && error.hasFieldErrors) {
         setErrors({
-          email: error.fieldErrors.username ?? error.fieldErrors.email,
-          password: error.fieldErrors.password,
+          email: error.fieldMessages.username ?? error.fieldMessages.email,
+          password: error.fieldMessages.password,
         });
       }
       if (error instanceof ApiError && error.status === 401) {
@@ -112,25 +115,30 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Вход"
-      description="Войдите, чтобы оформлять демо-заказы и смотреть их историю."
+      title={t('auth.loginTitle')}
+      description={t('auth.loginDescription')}
       notice={
         passwordReset ? (
-          <Alert tone="success" role="status" title="Пароль изменён">
-            Войдите с новым паролем.
+          <Alert tone="success" role="status" title={t('auth.passwordChangedTitle')}>
+            {t('auth.passwordChangedText')}
           </Alert>
         ) : notice ? (
-          <Alert tone="info">{notice}</Alert>
+          <Alert tone="info">{t(notice)}</Alert>
         ) : null
       }
-      footer={
-        <>
-          Нет аккаунта? <Link to={withNext('/register', safeNext)}>Зарегистрироваться</Link>
-        </>
+      footer={rich('auth.noAccount', {
+        link: <Link to={withNext('/register', safeNext)}>{t('common.register')}</Link>,
+      })}
+      aside={
+        <DemoLoginActions
+          description={t('demo.loginPageText')}
+          customerTarget={next}
+          onPendingChange={setDemoPending}
+        />
       }
     >
-      <form className={authStyles.form} onSubmit={onSubmit} noValidate aria-label="Вход в аккаунт">
-        <FormField label="Email" error={errors.email} required>
+      <form className={authStyles.form} onSubmit={onSubmit} noValidate aria-label={t('auth.loginForm')}>
+        <FormField label={t('common.email')} error={tm(errors.email)} required>
           <Input
             ref={emailRef}
             type="email"
@@ -144,7 +152,7 @@ export default function LoginPage() {
             placeholder="name@example.com"
           />
         </FormField>
-        <FormField label="Пароль" error={errors.password} required>
+        <FormField label={t('common.password')} error={tm(errors.password)} required>
           <PasswordInput
             ref={passwordRef}
             name="password"
@@ -158,7 +166,7 @@ export default function LoginPage() {
           state={{ email: email.trim() } satisfies ForgotPasswordState}
           className={authStyles.forgot}
         >
-          Забыли пароль?
+          {t('auth.forgotPassword')}
         </Link>
 
         {formError.message ? (
@@ -173,10 +181,10 @@ export default function LoginPage() {
           fullWidth
           className={authStyles.submit}
           loading={submitting}
-          loadingLabel="Входим…"
+          loadingLabel={t('auth.loggingIn')}
           disabled={locked}
         >
-          {locked ? `Повторите через ${formatRetryAfter(formError.retryIn)}` : 'Войти'}
+          {locked ? t('common.retryIn', { wait: formatRetryAfter(formError.retryIn) }) : t('common.logIn')}
         </Button>
       </form>
     </AuthShell>

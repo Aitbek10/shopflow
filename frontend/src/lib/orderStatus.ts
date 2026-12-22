@@ -1,14 +1,7 @@
 import { ORDER_STATUSES, type OrderStatus } from '../api/types';
+import { getLang, messageText, msg, translateTo, type Lang, type Message } from '../i18n';
 
 export type StatusTone = 'amber' | 'teal' | 'blue' | 'green' | 'gray';
-
-export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  pending: 'Ожидает оплаты',
-  paid: 'Оплачен',
-  shipped: 'Отправлен',
-  delivered: 'Доставлен',
-  cancelled: 'Отменён',
-};
 
 export const ORDER_STATUS_TONES: Record<OrderStatus, StatusTone> = {
   pending: 'amber',
@@ -27,22 +20,20 @@ export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[
   cancelled: [],
 };
 
-/** Labels for the admin action buttons that move an order to the given status. */
-export const ORDER_STATUS_ACTION_LABELS: Record<OrderStatus, string> = {
-  pending: 'Вернуть в ожидание',
-  paid: 'Отметить оплаченным',
-  shipped: 'Отметить отправленным',
-  delivered: 'Отметить доставленным',
-  cancelled: 'Отменить заказ',
-};
-
 export function isOrderStatus(value: unknown): value is OrderStatus {
   return typeof value === 'string' && (ORDER_STATUSES as readonly string[]).includes(value);
 }
 
-export function orderStatusLabel(status: string): string {
+/** Status name as a translatable message; an unknown status is returned as is. */
+export function orderStatusText(status: string): Message | string {
   const normalized = normalizeStatus(status);
-  return isOrderStatus(normalized) ? ORDER_STATUS_LABELS[normalized] : status;
+  return isOrderStatus(normalized) ? msg(`orderStatus.${normalized}`) : status;
+}
+
+/** Status name in the given (default: current) language; an unknown status is returned as is. */
+export function orderStatusLabel(status: string, lang: Lang = getLang()): string {
+  const text = orderStatusText(status);
+  return typeof text === 'string' ? text : messageText(text, lang);
 }
 
 export function allowedTransitions(status: OrderStatus): readonly OrderStatus[] {
@@ -63,6 +54,7 @@ export function normalizeStatus(value: string): string {
   return value.replace(/^OrderStatus\./, '').toLowerCase();
 }
 
-export const ORDER_STATUS_OPTIONS: { value: OrderStatus; label: string }[] = ORDER_STATUSES.map(
-  (value) => ({ value, label: ORDER_STATUS_LABELS[value] }),
-);
+/** Options of a status select/filter in the given (default: current) language. */
+export function orderStatusOptions(lang: Lang = getLang()): { value: OrderStatus; label: string }[] {
+  return ORDER_STATUSES.map((value) => ({ value, label: translateTo(lang, `orderStatus.${value}`) }));
+}

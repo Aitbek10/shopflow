@@ -1,10 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
 import { useId, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { catalogApi, errorMessage } from '../../../api';
+import { catalogApi } from '../../../api';
 import type { ProductRead } from '../../../api/types';
+import { msg, translate, useI18n } from '../../../i18n/admin';
 import { cn } from '../../../lib/cn';
 import { validateProductImageFile } from '../../../lib/productImages';
+import { DEMO_ADMIN_NOTICE_ID } from '../../../lib/demo';
 import { Button, ConfirmDialog, Icon, ProductImage, Spinner, useToast } from '../../../ui';
+import { useAdminReadOnly } from '../hooks/useAdminReadOnly';
+import { failureText, type FormFailure } from './apiFormErrors';
 import { PRODUCT_IMAGE_ACCEPT, formatFileSize, isUploadedProductImage, readAsDataUrl } from './productImageModel';
 import styles from './ProductImageField.module.css';
 
@@ -45,12 +49,15 @@ export function ProductImageField({
   onImageChanged,
   disabled = false,
 }: ProductImageFieldProps) {
+  const { t, rich } = useI18n();
   const toast = useToast();
+  // Read-only demo admin: picking, uploading and deleting are disabled (with an explanation).
+  const { readOnly, lock } = useAdminReadOnly();
   const inputId = useId();
   const hintId = useId();
   const errorId = useId();
   const readToken = useRef(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormFailure | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isEdit = product !== undefined;
@@ -62,9 +69,9 @@ export function ProductImageField({
       onSelect(null);
       setError(null);
       onImageChanged?.(saved);
-      toast.success('Фото товара загружено');
+      toast.success(translate('adminProducts.imageUploaded'));
     },
-    onError: (e) => setError(errorMessage(e)),
+    onError: (e) => setError({ error: e }),
   });
 
   const remove = useMutation({
@@ -73,22 +80,22 @@ export function ProductImageField({
       setConfirmDelete(false);
       setError(null);
       onImageChanged?.(saved);
-      toast.success('Фото товара удалено');
+      toast.success(translate('adminProducts.imageDeleted'));
     },
     onError: (e) => {
       setConfirmDelete(false);
-      setError(errorMessage(e));
+      setError({ error: e });
     },
   });
 
-  const busy = disabled || upload.isPending || remove.isPending;
+  const busy = disabled || readOnly || upload.isPending || remove.isPending;
 
   const pick = (file: File | undefined) => {
     if (!file || busy) return;
     const problem = validateProductImageFile(file);
     const token = ++readToken.current;
     if (problem) {
-      setError(problem);
+      setError({ message: problem });
       return;
     }
     setError(null);
@@ -97,22 +104,23 @@ export function ProductImageField({
         if (token === readToken.current) onSelect({ file, preview });
       },
       () => {
-        if (token === readToken.current) setError('Не удалось прочитать файл. Попробуйте выбрать его ещё раз.');
+        if (token === readToken.current) setError({ message: msg('adminProducts.imageReadError') });
       },
     );
   };
 
   const onInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     pick(event.target.files?.[0]);
-    // Allow picking the same file again after "Отменить".
+    // Allow picking the same file again after cancelling.
     event.target.value = '';
   };
 
   const onDragOver = (event: DragEvent<HTMLElement>) => {
-    if (busy || !Array.from(event.dataTransfer.types).includes('Files')) return;
+    if (!Array.from(event.dataTransfer.types).includes('Files')) return;
+    // Accepted or not: otherwise the browser leaves the page and opens the dropped file.
     event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-    setDragOver(true);
+    event.dataTransfer.dropEffect = busy ? 'none' : 'copy';
+    if (!busy) setDragOver(true);
   };
 
   const onDrop = (event: DragEvent<HTMLElement>) => {
@@ -121,18 +129,20 @@ export function ProductImageField({
     if (busy) return;
     const files = event.dataTransfer.files;
     if (files.length > 1) {
-      setError('Перетащите один файл.');
+      setError({ message: msg('adminProducts.imageOneFile') });
       return;
     }
     pick(files[0]);
   };
 
   const previewSrc = selected?.preview ?? currentUrl;
-  const alt = selected ? `Выбранное фото: ${selected.file.name}` : name.trim() || 'Изображение товара';
+  const alt = selected
+    ? t('adminProducts.imageSelectedAlt', { file: selected.file.name })
+    : name.trim() || t('adminProducts.imageAlt');
 
   let status = '';
-  if (upload.isPending) status = 'Загружаем фото…';
-  else if (remove.isPending) status = 'Удаляем фото…';
+  if (upload.isPending) status = t('adminProducts.imageUploading');
+  else if (remove.isPending) status = t('adminProducts.imageDeleting');
 
   return (
     <div className={styles.root}>
@@ -149,6 +159,7 @@ export function ProductImageField({
         <label
           htmlFor={inputId}
           className={cn(styles.dropzone, dragOver && styles.dragOver, busy && styles.dropzoneDisabled)}
+          title={readOnly ? t('demo.adminLockedTitle') : undefined}
           onDragOver={onDragOver}
           onDragEnter={onDragOver}
           onDragLeave={() => setDragOver(false)}
@@ -161,23 +172,25 @@ export function ProductImageField({
             accept={PRODUCT_IMAGE_ACCEPT}
             className="visually-hidden"
             disabled={busy}
-            aria-describedby={cn(hintId, error ? errorId : undefined)}
+            aria-describedby={cn(hintId, error ? errorId : undefined, readOnly && DEMO_ADMIN_NOTICE_ID)}
             aria-invalid={error ? true : undefined}
             onChange={onInputChange}
           />
           <Icon name="plus" size={22} className={styles.dropIcon} />
           <span className={styles.dropText}>
-            Перетащите фото сюда или <span className={styles.dropLink}>выберите файл</span>
+            {rich('adminProducts.imageDrop', {
+              choose: <span className={styles.dropLink}>{t('adminProducts.imageChoose')}</span>,
+            })}
           </span>
           <span id={hintId} className={styles.dropHint} aria-hidden="true">
-            PNG, JPEG или WebP, не больше 2 МБ.
+            {t('adminProducts.imageRules')}
           </span>
         </label>
 
         {error ? (
           <p id={errorId} className={styles.error} role="alert">
             <Icon name="alertCircle" size={16} />
-            {error}
+            {failureText(error)}
           </p>
         ) : null}
 
@@ -194,19 +207,20 @@ export function ProductImageField({
                   loading={upload.isPending}
                   iconLeft={<Icon name="check" size={16} />}
                   onClick={() => upload.mutate(selected)}
+                  {...lock}
                 >
-                  Загрузить фото
+                  {t('adminProducts.imageUpload')}
                 </Button>
                 <Button size="sm" variant="secondary" disabled={upload.isPending} onClick={() => onSelect(null)}>
-                  Отменить
+                  {t('adminProducts.imageCancel')}
                 </Button>
               </div>
             ) : (
               <>
-                <p className={styles.note}>Фото загрузится сразу после создания товара.</p>
+                <p className={styles.note}>{t('adminProducts.imageLater')}</p>
                 <div className={styles.actions}>
                   <Button size="sm" variant="secondary" disabled={disabled} onClick={() => onSelect(null)}>
-                    Убрать фото
+                    {t('adminProducts.imageUnselect')}
                   </Button>
                 </div>
               </>
@@ -220,19 +234,17 @@ export function ProductImageField({
               size="sm"
               variant="ghost"
               iconLeft={<Icon name="trash" size={16} />}
-              disabled={busy}
+              disabled={disabled || upload.isPending || remove.isPending}
               onClick={() => setConfirmDelete(true)}
+              {...lock}
             >
-              Удалить фото
+              {t('adminProducts.imageDelete')}
             </Button>
           </div>
         ) : null}
 
         {isEdit && uploaded && !product.is_active ? (
-          <p className={styles.note}>
-            Товар скрыт с витрины, поэтому вместо загруженного фото здесь показывается заглушка. Фото снова будет
-            видно, когда товар вернётся на витрину.
-          </p>
+          <p className={styles.note}>{t('adminProducts.imageHiddenNote')}</p>
         ) : null}
 
         <p role="status" className="visually-hidden">
@@ -244,9 +256,9 @@ export function ProductImageField({
         <ConfirmDialog
           open={confirmDelete}
           tone="danger"
-          title="Удалить фото товара?"
-          message="Загруженное фото будет удалено. Вместо него на витрине появится стандартная картинка демо-товара или заглушка категории."
-          confirmLabel="Удалить фото"
+          title={t('adminProducts.imageDeleteTitle')}
+          message={t('adminProducts.imageDeleteText')}
+          confirmLabel={t('adminProducts.imageDelete')}
           loading={remove.isPending}
           onConfirm={() => remove.mutate()}
           onCancel={() => setConfirmDelete(false)}

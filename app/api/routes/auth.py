@@ -4,11 +4,19 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import ClientAddress, DbSession
+from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.user import User
-from app.schemas.auth import PasswordResetConfirm, PasswordResetRequest, Token
+from app.schemas.auth import (
+    DemoLoginRequest,
+    DemoLoginStatus,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    Token,
+)
 from app.schemas.common import Message
 from app.schemas.user import UserCreate, UserRead
+from app.services import demo as demo_service
 from app.services import password_reset
 from app.services import users as user_service
 
@@ -39,6 +47,30 @@ def login(
         )
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
+    return Token(access_token=create_access_token(user.id, version=user.token_version))
+
+
+@router.get("/demo-login")
+def demo_login_status() -> DemoLoginStatus:
+    """Whether the one-click demo login is available (DEMO_LOGIN_ENABLED)."""
+    return DemoLoginStatus(enabled=settings.DEMO_LOGIN_ENABLED)
+
+
+@router.post("/demo-login")
+def demo_login(data: DemoLoginRequest, db: DbSession, client: ClientAddress) -> Token:
+    """One-click demo access for portfolio visitors. Returns a bearer token like /auth/login.
+
+    * `customer`: a NEW personal demo shopper every time (its own cart, favorites and orders),
+      removed automatically after DEMO_ACCOUNT_TTL_HOURS.
+    * `admin`: the shared demo admin. Read-only: every request that would change something gets
+      403 `Demo admin is read-only`; other people's emails, names, addresses, phones and order
+      comments are masked in every response it receives.
+
+    Demo accounts cannot log in with a password, change their profile or write reviews.
+    404 `Demo login is disabled` unless enabled; 429 (+ Retry-After) after 10 demo logins from
+    one client in 15 minutes.
+    """
+    user = demo_service.demo_login(db, data.role, client=client)
     return Token(access_token=create_access_token(user.id, version=user.token_version))
 
 

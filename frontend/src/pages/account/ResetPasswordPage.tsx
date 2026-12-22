@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, authApi } from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import { useI18n } from '../../i18n';
 import { formatRetryAfter } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { Alert, Button, EmptyState, FormField, LinkButton } from '../../ui';
@@ -19,7 +20,8 @@ const INVALID_TOKEN = 'Invalid or expired password reset token';
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,200}$/;
 
 export default function ResetPasswordPage() {
-  useDocumentTitle('Новый пароль');
+  const { t, tm } = useI18n();
+  useDocumentTitle(t('auth.newPassword'));
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
   const tokenLooksValid = TOKEN_RE.test(token);
@@ -38,16 +40,14 @@ export default function ResetPasswordPage() {
 
   if (!tokenLooksValid || tokenInvalid) {
     return (
-      <AuthShell title="Новый пароль">
+      <AuthShell title={t('auth.newPassword')}>
         <EmptyState
           plain
           compact
           icon="key"
-          title={tokenInvalid ? 'Ссылка недействительна или устарела' : 'Ссылка неполная'}
-          description="Запросите новую ссылку для сброса пароля: она действует ограниченное время и только один раз."
-          action={
-            <LinkButton to="/forgot-password">Запросить новую ссылку</LinkButton>
-          }
+          title={t(tokenInvalid ? 'auth.linkInvalid' : 'auth.linkIncomplete')}
+          description={t('auth.linkText')}
+          action={<LinkButton to="/forgot-password">{t('auth.requestNewLink')}</LinkButton>}
         />
       </AuthShell>
     );
@@ -92,8 +92,8 @@ export default function ResetPasswordPage() {
         return;
       }
       formError.report(e);
-      if (e instanceof ApiError && e.fieldErrors.new_password) {
-        setErrors({ password: e.fieldErrors.new_password });
+      if (e instanceof ApiError && e.fieldMessages.new_password) {
+        setErrors({ password: e.fieldMessages.new_password });
         passwordRef.current?.focus();
       }
     } finally {
@@ -104,16 +104,16 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthShell
-      title="Новый пароль"
-      description="Придумайте новый пароль для аккаунта. После смены нужно будет войти заново на всех устройствах."
-      footer={<Link to="/login">Вернуться ко входу</Link>}
+      title={t('auth.newPassword')}
+      description={t('auth.resetDescription')}
+      footer={<Link to="/login">{t('auth.backToLogin')}</Link>}
     >
-      <form className={authStyles.form} onSubmit={onSubmit} noValidate aria-label="Новый пароль">
+      <form className={authStyles.form} onSubmit={onSubmit} noValidate aria-label={t('auth.newPassword')}>
         <FormField
-          label="Новый пароль"
-          error={errors.password}
+          label={t('auth.newPassword')}
+          error={tm(errors.password)}
           required
-          hint="Не менее 8 символов. Не используйте пароль от других сервисов."
+          hint={t('auth.resetPasswordHint')}
         >
           <PasswordInput
             ref={passwordRef}
@@ -123,7 +123,7 @@ export default function ResetPasswordPage() {
             onChange={(e) => onFieldChange('password', e.target.value)}
           />
         </FormField>
-        <FormField label="Повторите пароль" error={errors.confirm} required>
+        <FormField label={t('auth.repeatPassword')} error={tm(errors.confirm)} required>
           <PasswordInput
             ref={confirmRef}
             name="confirm-password"
@@ -145,10 +145,10 @@ export default function ResetPasswordPage() {
           fullWidth
           className={authStyles.submit}
           loading={submitting}
-          loadingLabel="Сохраняем…"
+          loadingLabel={t('common.saving')}
           disabled={locked}
         >
-          {locked ? `Повторите через ${formatRetryAfter(formError.retryIn)}` : 'Сохранить пароль'}
+          {locked ? t('common.retryIn', { wait: formatRetryAfter(formError.retryIn) }) : t('auth.savePassword')}
         </Button>
       </form>
     </AuthShell>

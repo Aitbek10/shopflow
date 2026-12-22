@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import type { CategoryRead } from '../../../api/types';
+import { useI18n } from '../../../i18n';
 import { catalogUrl } from '../../../lib/catalogUrl';
 import { cn } from '../../../lib/cn';
 import { productVisualKind, type ProductVisualKind } from '../../../lib/productVisual';
@@ -17,6 +18,7 @@ const KIND_CLASS: Record<ProductVisualKind, string> = {
 
 /** Category link tile with the category gradient and line icon -> /catalog?category=<slug>. */
 export function CategoryTile({ category }: { category: CategoryRead }) {
+  const { t } = useI18n();
   const kind = productVisualKind(category.slug);
   return (
     <Link to={catalogUrl({ category: category.slug })} className={cn(styles.tile, KIND_CLASS[kind])}>
@@ -28,7 +30,7 @@ export function CategoryTile({ category }: { category: CategoryRead }) {
         {category.description ? <span className={styles.description}>{category.description}</span> : null}
       </span>
       <span className={styles.more} aria-hidden="true">
-        Смотреть
+        {t('home.viewCategory')}
         <Icon name="arrowRight" size={16} />
       </span>
     </Link>

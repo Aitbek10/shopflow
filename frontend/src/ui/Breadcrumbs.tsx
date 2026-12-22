@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import styles from './Breadcrumbs.module.css';
 import { Icon } from './Icon';
@@ -14,11 +15,12 @@ export interface BreadcrumbsProps {
   className?: string;
 }
 
-/** <nav aria-label="Навигационная цепочка"> with the last item marked aria-current="page". */
+/** <nav aria-label="Breadcrumbs"> with the last item marked aria-current="page". */
 export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
   return (
-    <nav aria-label="Навигационная цепочка" className={className}>
+    <nav aria-label={t('ui.breadcrumbs')} className={className}>
       <ol className={styles.list}>
         {items.map((item, i) => {
           const last = i === items.length - 1;

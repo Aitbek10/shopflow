@@ -9,3 +9,7 @@ email-validator>=2.2
 pyjwt>=2.10
 bcrypt>=4.2
 python-multipart>=0.0.18
+# Telegram notifications about new orders (optional)
+httpx>=0.28
+# Error monitoring (optional, on when SENTRY_DSN is set); 3.x changed the init options
+sentry-sdk[fastapi]>=2.20,<3

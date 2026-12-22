@@ -1,8 +1,10 @@
 /**
  * Pure logic of the admin promo code form and list: values <-> API payloads, client-side validation
  * (same rules as the backend schema) and the status shown in the list.
+ * Validators return translatable messages: the form keeps them and renders tm(error).
  */
 import type { DiscountType, PromoCodeCreate, PromoCodeRead, PromoCodeUpdate } from '../../../api/types';
+import { getLang, msg, translateTo, type Lang, type Message, type PlainKey } from '../../../i18n/admin';
 import { formatMoney, formatNumber, toNumber } from '../../../lib/format';
 import { MAX_INT32 } from './productFormModel';
 
@@ -31,7 +33,7 @@ export interface PromoCodeFormValues {
 }
 
 export type PromoCodeField = keyof PromoCodeFormValues;
-export type PromoCodeFormErrors = Partial<Record<PromoCodeField, string>>;
+export type PromoCodeFormErrors = Partial<Record<PromoCodeField, Message>>;
 
 export const PROMO_FIELD_ORDER: readonly PromoCodeField[] = [
   'code',
@@ -124,20 +126,27 @@ export function normalizePromoCode(input: string): string {
   return input.trim().toUpperCase();
 }
 
-type DecimalResult = { value: string; error?: undefined } | { value?: undefined; error: string };
+type DecimalResult = { value: string; error?: undefined } | { value?: undefined; error: Message | null };
 
-/** "1 290,5" -> "1290.50"; >= 0, max 2 decimals, at most `maxIntegerDigits` before the point. */
-export function parseDecimal(input: string, maxIntegerDigits: number, emptyError: string): DecimalResult {
+/**
+ * "1 290,5" -> "1290.50"; >= 0, max 2 decimals, at most `maxIntegerDigits` before the point.
+ * `emptyError` is reported for an empty input (null: an empty input is not a mistake).
+ */
+export function parseDecimal(
+  input: string,
+  maxIntegerDigits: number,
+  emptyError: Message | null = null,
+): DecimalResult {
   const compact = input.replace(/[\s\u00a0]/g, '').replace(',', '.');
   if (!compact) return { error: emptyError };
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(compact);
   if (!match) {
-    if (/^-/.test(compact)) return { error: 'Значение не может быть отрицательным.' };
-    if (/^\d+\.\d{3,}$/.test(compact)) return { error: 'Не более 2 знаков после запятой.' };
-    return { error: 'Введите число, например 500 или 99,90.' };
+    if (/^-/.test(compact)) return { error: msg('adminPromos.amountNegative') };
+    if (/^\d+\.\d{3,}$/.test(compact)) return { error: msg('admin.tooManyDecimals') };
+    return { error: msg('adminPromos.amountFormat') };
   }
   const integer = match[1].replace(/^0+(?=\d)/, '');
-  if (integer.length > maxIntegerDigits) return { error: 'Слишком большое значение.' };
+  if (integer.length > maxIntegerDigits) return { error: msg('adminPromos.amountTooBig') };
   return { value: `${integer}.${(match[2] ?? '').padEnd(2, '0')}` };
 }
 
@@ -146,45 +155,47 @@ export function validatePromoCode(values: PromoCodeFormValues, isEdit = false): 
 
   if (!isEdit) {
     const code = normalizePromoCode(values.code);
-    if (!code) errors.code = 'Введите код.';
+    if (!code) errors.code = msg('adminPromos.codeRequired');
     else if (code.length < PROMO_CODE_MIN || code.length > PROMO_CODE_MAX) {
-      errors.code = `От ${PROMO_CODE_MIN} до ${PROMO_CODE_MAX} символов.`;
+      errors.code = msg('adminPromos.codeLength', { min: PROMO_CODE_MIN, max: PROMO_CODE_MAX });
     } else if (!PROMO_CODE_PATTERN.test(code)) {
-      errors.code = 'Только латинские буквы, цифры, «-» и «_» (например, SALE-15).';
+      errors.code = msg('adminPromos.codeFormat');
     }
   }
 
   if (values.description.trim().length > PROMO_DESCRIPTION_MAX) {
-    errors.description = `Не более ${PROMO_DESCRIPTION_MAX} символов.`;
+    errors.description = msg('validation.maxChars', { max: PROMO_DESCRIPTION_MAX });
   }
 
-  const value = parseDecimal(values.value, VALUE_MAX_INTEGER_DIGITS, 'Укажите размер скидки.');
+  const value = parseDecimal(values.value, VALUE_MAX_INTEGER_DIGITS, msg('adminPromos.valueRequired'));
   if (value.error) errors.value = value.error;
   else if (values.discountType === 'percent') {
     const n = Number(value.value);
-    if (n < PERCENT_MIN || n > PERCENT_MAX) errors.value = `Скидка в процентах должна быть от ${PERCENT_MIN} до ${PERCENT_MAX}.`;
+    if (n < PERCENT_MIN || n > PERCENT_MAX) {
+      errors.value = msg('adminPromos.percentRange', { min: PERCENT_MIN, max: PERCENT_MAX });
+    }
   } else if (Number(value.value) <= 0) {
-    errors.value = 'Скидка должна быть больше нуля.';
+    errors.value = msg('adminPromos.valuePositive');
   }
 
-  const minTotal = parseDecimal(values.minOrderTotal || '0', MIN_TOTAL_MAX_INTEGER_DIGITS, '');
+  const minTotal = parseDecimal(values.minOrderTotal || '0', MIN_TOTAL_MAX_INTEGER_DIGITS);
   if (minTotal.error) errors.minOrderTotal = minTotal.error;
 
   const maxUses = values.maxUses.trim();
   if (maxUses) {
-    if (!/^\d+$/.test(maxUses)) errors.maxUses = 'Введите целое число или оставьте поле пустым.';
-    else if (Number(maxUses) < 1) errors.maxUses = 'Не меньше 1 (пустое поле — без ограничений).';
-    else if (Number(maxUses) > MAX_INT32) errors.maxUses = 'Слишком большое число.';
+    if (!/^\d+$/.test(maxUses)) errors.maxUses = msg('adminPromos.maxUsesInteger');
+    else if (Number(maxUses) < 1) errors.maxUses = msg('adminPromos.maxUsesMin');
+    else if (Number(maxUses) > MAX_INT32) errors.maxUses = msg('errors.fieldTooBig');
   }
 
   const from = values.validFrom.trim();
   const until = values.validUntil.trim();
   const fromIso = from ? localInputToIso(from) : null;
   const untilIso = until ? localInputToIso(until) : null;
-  if (from && !fromIso) errors.validFrom = 'Укажите дату и время полностью.';
-  if (until && !untilIso) errors.validUntil = 'Укажите дату и время полностью.';
+  if (from && !fromIso) errors.validFrom = msg('adminPromos.dateIncomplete');
+  if (until && !untilIso) errors.validUntil = msg('adminPromos.dateIncomplete');
   if (fromIso && untilIso && new Date(fromIso) >= new Date(untilIso)) {
-    errors.validUntil = 'Окончание должно быть позже начала.';
+    errors.validUntil = msg('adminPromos.dateOrder');
   }
   return errors;
 }
@@ -201,9 +212,9 @@ function payloadValue(values: PromoCodeFormValues, field: Exclude<PromoCodeField
     case 'discountType':
       return values.discountType;
     case 'value':
-      return parseDecimal(values.value, VALUE_MAX_INTEGER_DIGITS, '').value ?? values.value;
+      return parseDecimal(values.value, VALUE_MAX_INTEGER_DIGITS).value ?? values.value;
     case 'minOrderTotal':
-      return parseDecimal(values.minOrderTotal || '0', MIN_TOTAL_MAX_INTEGER_DIGITS, '').value ?? '0.00';
+      return parseDecimal(values.minOrderTotal || '0', MIN_TOTAL_MAX_INTEGER_DIGITS).value ?? '0.00';
     case 'maxUses':
       return values.maxUses.trim() ? Number(values.maxUses.trim()) : null;
     case 'validFrom':
@@ -271,17 +282,19 @@ export function promoStatus(promo: PromoCodeRead, now: Date = new Date()): Promo
   return 'active';
 }
 
-export const PROMO_STATUS_LABELS: Record<PromoStatus, string> = {
-  active: 'Активен',
-  inactive: 'Выключен',
-  scheduled: 'Ещё не начался',
-  expired: 'Истёк',
-  used_up: 'Исчерпан',
+export const PROMO_STATUS_KEYS: Record<PromoStatus, PlainKey> = {
+  active: 'adminPromos.statusActive',
+  inactive: 'adminPromos.statusInactive',
+  scheduled: 'adminPromos.statusScheduled',
+  expired: 'adminPromos.statusExpired',
+  used_up: 'adminPromos.statusUsedUp',
 };
 
-/** "10 %" or "500 ₽". */
-export function formatDiscount(type: DiscountType, value: string | number): string {
-  return type === 'percent' ? `${formatNumber(toNumber(value))} %` : formatMoney(value);
+/** "10 %" / "10%" or "500 ₽" / "₽500". */
+export function formatDiscount(type: DiscountType, value: string | number, lang: Lang = getLang()): string {
+  return type === 'percent'
+    ? translateTo(lang, 'adminPromos.percent', { value: formatNumber(toNumber(value), lang) })
+    : formatMoney(value, lang);
 }
 
 /** "3 / 100" or "3 / ∞". */

@@ -1,5 +1,6 @@
 import type { ComponentPropsWithRef, ReactNode, Ref } from 'react';
 import { Link, type LinkProps } from 'react-router';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import styles from './Button.module.css';
 import { Spinner } from './Spinner';
@@ -41,13 +42,14 @@ export function Button({
   iconLeft,
   iconRight,
   loading = false,
-  loadingLabel = 'Подождите…',
+  loadingLabel,
   disabled,
   className,
   children,
   type = 'button',
   ...rest
 }: ButtonProps) {
+  const { t } = useI18n();
   return (
     <button
       type={type}
@@ -63,7 +65,7 @@ export function Button({
       </span>
       {loading ? (
         <span className={styles.spinner}>
-          <Spinner size="sm" label={loadingLabel} />
+          <Spinner size="sm" label={loadingLabel ?? t('ui.pleaseWait')} />
         </span>
       ) : null}
     </button>

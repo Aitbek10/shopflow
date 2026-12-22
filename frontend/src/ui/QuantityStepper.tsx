@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import { Icon } from './Icon';
 import styles from './QuantityStepper.module.css';
@@ -29,10 +30,12 @@ export function QuantityStepper({
   max = 100,
   disabled = false,
   size = 'md',
-  label = 'Количество',
+  label,
   id,
   className,
 }: QuantityStepperProps) {
+  const { t } = useI18n();
+  const accessibleLabel = label ?? t('common.quantity');
   const [draft, setDraft] = useState<string | null>(null);
   const upper = Math.max(min, max);
 
@@ -59,13 +62,13 @@ export function QuantityStepper({
   };
 
   return (
-    <div className={cn(styles.stepper, size === 'sm' && styles.sm, className)} role="group" aria-label={label}>
+    <div className={cn(styles.stepper, size === 'sm' && styles.sm, className)} role="group" aria-label={accessibleLabel}>
       <button
         type="button"
         className={styles.btn}
         onClick={() => step(-1)}
         disabled={disabled || value <= min}
-        aria-label="Уменьшить количество"
+        aria-label={t('ui.decreaseQuantity')}
       >
         <Icon name="minus" size={16} />
       </button>
@@ -82,14 +85,14 @@ export function QuantityStepper({
         onBlur={(e) => commit(e.target.value)}
         onKeyDown={onKeyDown}
         disabled={disabled}
-        aria-label={label}
+        aria-label={accessibleLabel}
       />
       <button
         type="button"
         className={styles.btn}
         onClick={() => step(1)}
         disabled={disabled || value >= upper}
-        aria-label="Увеличить количество"
+        aria-label={t('ui.increaseQuantity')}
       >
         <Icon name="plus" size={16} />
       </button>

@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { Route } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { DEMO_RESET_EMAIL_NOTE } from '../../lib/demo';
+import { demo } from '../../i18n/locales/ru/demo';
 import { mockFetch } from '../../test/fetchMock';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import ForgotPasswordPage from './ForgotPasswordPage';
@@ -31,7 +31,7 @@ describe('Forgot password', () => {
   it('always shows the same confirmation with the demo note', async () => {
     const api = mockFetch([{ method: 'POST', path: '/auth/password-reset/request', status: 202, body: RESET_OK }]);
     const { user } = renderWithProviders(<ForgotPasswordPage />, { route: '/forgot-password' });
-    expect(screen.getByText(DEMO_RESET_EMAIL_NOTE)).toBeInTheDocument();
+    expect(screen.getByText(demo.resetEmailNote)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Получить ссылку' }));
     expect(screen.getByText('Введите email.')).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe('Forgot password', () => {
     await user.type(screen.getByRole('textbox', { name: 'Email' }), 'nobody@example.com');
     await user.click(screen.getByRole('button', { name: 'Получить ссылку' }));
     expect(await screen.findByText(/Если аккаунт с таким email существует/)).toBeInTheDocument();
-    expect(screen.getByText(DEMO_RESET_EMAIL_NOTE)).toBeInTheDocument();
+    expect(screen.getByText(demo.resetEmailNote)).toBeInTheDocument();
     expect(api.callsTo('POST', '/auth/password-reset/request')[0].body).toEqual({ email: 'nobody@example.com' });
   });
 

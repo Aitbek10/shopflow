@@ -29,7 +29,15 @@ export const queryKeys = {
     list: (params: ProductListParams) => ['products', 'list', params] as const,
     detail: (id: number) => ['products', 'detail', id] as const,
     bySlug: (slug: string) => ['products', 'slug', slug] as const,
+    similar: (id: number, limit: number) => ['products', 'similar', id, limit] as const,
+    /** Products in the given order (recently viewed, comparison). */
+    byIds: (ids: readonly number[]) => ['products', 'by-ids', ids.join(',')] as const,
+    /** Search suggestions (the query is normalized: trimmed and lower-cased). */
+    suggest: (q: string, limit: number) => ['products', 'suggest', q, limit] as const,
   },
+
+  /** GET /auth/demo-login (is the one-click demo login enabled). */
+  demoLogin: ['demo-login'] as const,
 
   cart: ['cart'] as const,
 

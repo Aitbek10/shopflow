@@ -2,11 +2,22 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage, isApiError, ordersApi } from '../../../api';
 import type { OrderRead, OrderStatus, Page } from '../../../api/types';
+import { msg, translate, useI18n, type PlainKey } from '../../../i18n/admin';
 import { formatOrderNumber } from '../../../lib/format';
-import { ORDER_STATUS_ACTION_LABELS, ORDER_STATUS_LABELS, allowedTransitions } from '../../../lib/orderStatus';
+import { allowedTransitions } from '../../../lib/orderStatus';
 import { queryKeys } from '../../../lib/queryKeys';
 import { Button, ConfirmDialog, Icon, useToast } from '../../../ui';
+import { useAdminReadOnly } from '../hooks/useAdminReadOnly';
 import styles from './OrderStatusControl.module.css';
+
+/** Labels of the buttons that move an order to the given status. */
+const ACTION_LABELS: Record<OrderStatus, PlainKey> = {
+  pending: 'orderStatus.actionPending',
+  paid: 'orderStatus.actionPaid',
+  shipped: 'orderStatus.actionShipped',
+  delivered: 'orderStatus.actionDelivered',
+  cancelled: 'orderStatus.actionCancelled',
+};
 
 export interface OrderStatusControlProps {
   order: OrderRead;
@@ -17,9 +28,11 @@ export interface OrderStatusControlProps {
  * (lib/orderStatus mirrors the backend). Cancelling asks for confirmation (stock is returned).
  */
 export function OrderStatusControl({ order }: OrderStatusControlProps) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const { lock } = useAdminReadOnly();
   const next = allowedTransitions(order.status);
   const number = formatOrderNumber(order.id);
 
@@ -36,7 +49,12 @@ export function OrderStatusControl({ order }: OrderStatusControlProps) {
       if (updated.status === 'cancelled') {
         void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
       }
-      toast.success(`Заказ ${formatOrderNumber(updated.id)}: статус «${ORDER_STATUS_LABELS[updated.status]}»`);
+      toast.success(
+        translate('adminOrders.statusChanged', {
+          number: formatOrderNumber(updated.id),
+          status: msg(`orderStatus.${updated.status}`),
+        }),
+      );
     },
     onError: (error) => {
       setConfirmCancel(false);
@@ -52,14 +70,14 @@ export function OrderStatusControl({ order }: OrderStatusControlProps) {
     return (
       <p className={styles.final}>
         <Icon name="info" size={16} />
-        Статус «{ORDER_STATUS_LABELS[order.status]}» финальный — изменить его нельзя.
+        {t('adminOrders.finalStatus', { status: t(`orderStatus.${order.status}`) })}
       </p>
     );
   }
 
   return (
     <div className={styles.control}>
-      <div className={styles.buttons} role="group" aria-label={`Сменить статус заказа ${number}`}>
+      <div className={styles.buttons} role="group" aria-label={t('adminOrders.changeStatus', { number })}>
         {next.map((status) =>
           status === 'cancelled' ? (
             <Button
@@ -69,8 +87,9 @@ export function OrderStatusControl({ order }: OrderStatusControlProps) {
               iconLeft={<Icon name="close" size={16} />}
               disabled={mutation.isPending}
               onClick={() => setConfirmCancel(true)}
+              {...lock}
             >
-              {ORDER_STATUS_ACTION_LABELS.cancelled}
+              {t(ACTION_LABELS.cancelled)}
             </Button>
           ) : (
             <Button
@@ -80,8 +99,9 @@ export function OrderStatusControl({ order }: OrderStatusControlProps) {
               loading={mutation.isPending && mutation.variables === status}
               disabled={mutation.isPending}
               onClick={() => mutation.mutate(status)}
+              {...lock}
             >
-              {ORDER_STATUS_ACTION_LABELS[status]}
+              {t(ACTION_LABELS[status])}
             </Button>
           ),
         )}
@@ -89,10 +109,10 @@ export function OrderStatusControl({ order }: OrderStatusControlProps) {
       <ConfirmDialog
         open={confirmCancel}
         tone="danger"
-        title={`Отменить заказ ${number}?`}
-        message="Товары из заказа вернутся на склад. Отменённый заказ нельзя вернуть в работу."
-        confirmLabel="Отменить заказ"
-        cancelLabel="Не отменять"
+        title={t('orders.cancelTitle', { number })}
+        message={t('adminOrders.cancelText')}
+        confirmLabel={t(ACTION_LABELS.cancelled)}
+        cancelLabel={t('orders.keep')}
         loading={mutation.isPending}
         onConfirm={() => mutation.mutate('cancelled')}
         onCancel={() => setConfirmCancel(false)}

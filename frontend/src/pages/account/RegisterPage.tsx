@@ -2,6 +2,8 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import { useI18n, type Message } from '../../i18n';
+import { detailMessage, statusMessage } from '../../lib/errors';
 import { formatRetryAfter } from '../../lib/format';
 import { safeNextPath } from '../../lib/navigation';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -26,7 +28,8 @@ type Field = 'email' | 'fullName' | 'password' | 'confirm';
 const FIELD_ORDER: Field[] = ['email', 'fullName', 'password', 'confirm'];
 
 export default function RegisterPage() {
-  useDocumentTitle('Регистрация');
+  const { t, tm, rich } = useI18n();
+  useDocumentTitle(t('common.signUp'));
   const { register, status } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -57,12 +60,12 @@ export default function RegisterPage() {
   if (status === 'loading') {
     return (
       <div className="container page">
-        <Spinner centered size="lg" label="Проверяем вход…" />
+        <Spinner centered size="lg" label={t('common.checkingSession')} />
       </div>
     );
   }
 
-  const validateField = (field: Field, all: Record<Field, string>): string | undefined => {
+  const validateField = (field: Field, all: Record<Field, string>): Message | undefined => {
     switch (field) {
       case 'email':
         return validateEmail(all.email);
@@ -114,7 +117,7 @@ export default function RegisterPage() {
         password: values.password,
         full_name: optionalText(values.fullName),
       });
-      toast.success('Аккаунт создан, вы вошли в демо-магазин');
+      toast.success(t('auth.registered'));
       navigate(next, { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.path.startsWith('/auth/login')) {
@@ -122,7 +125,7 @@ export default function RegisterPage() {
         setRegisteredOnly(true);
         formError.report(error);
       } else if (error instanceof ApiError && error.status === 409) {
-        const found409 = { email: error.message };
+        const found409 = { email: detailMessage(error.detailText ?? '') ?? statusMessage(409) };
         setEmailTaken(true);
         setErrors(found409);
         focusFirst(found409);
@@ -130,9 +133,9 @@ export default function RegisterPage() {
         formError.report(error);
         if (error instanceof ApiError && error.hasFieldErrors) {
           const fromServer: FieldErrors<Field> = {
-            email: error.fieldErrors.email,
-            fullName: error.fieldErrors.full_name,
-            password: error.fieldErrors.password,
+            email: error.fieldMessages.email,
+            fullName: error.fieldMessages.full_name,
+            password: error.fieldMessages.password,
           };
           setErrors(fromServer);
           focusFirst(fromServer);
@@ -148,21 +151,19 @@ export default function RegisterPage() {
 
   return (
     <AuthShell
-      title="Регистрация"
-      description="Создайте аккаунт, чтобы оформлять демо-заказы. Это займёт минуту."
+      title={t('common.signUp')}
+      description={t('auth.registerDescription')}
       notice={
         safeNext?.startsWith('/checkout') ? (
-          <Alert tone="info">После регистрации товары из корзины сохранятся и вы сможете оформить заказ.</Alert>
+          <Alert tone="info">{t('auth.registerCheckoutNotice')}</Alert>
         ) : null
       }
-      footer={
-        <>
-          Уже есть аккаунт? <Link to={withNext('/login', safeNext)}>Войти</Link>
-        </>
-      }
+      footer={rich('auth.haveAccount', {
+        link: <Link to={withNext('/login', safeNext)}>{t('common.logIn')}</Link>,
+      })}
     >
-      <form className={authStyles.form} onSubmit={onSubmit} noValidate aria-label="Регистрация">
-        <FormField label="Email" error={errors.email} required>
+      <form className={authStyles.form} onSubmit={onSubmit} noValidate aria-label={t('common.signUp')}>
+        <FormField label={t('common.email')} error={tm(errors.email)} required>
           <Input
             ref={emailRef}
             type="email"
@@ -178,10 +179,12 @@ export default function RegisterPage() {
         </FormField>
         {emailTaken ? (
           <p className="text-sm muted">
-            Это ваш email? <Link to={withNext('/login', safeNext)}>Войдите в аккаунт</Link>.
+            {rich('auth.emailTaken', {
+              link: <Link to={withNext('/login', safeNext)}>{t('auth.emailTakenLink')}</Link>,
+            })}
           </p>
         ) : null}
-        <FormField label="Имя" error={errors.fullName} optional hint="Как к вам обращаться в личном кабинете.">
+        <FormField label={t('common.name')} error={tm(errors.fullName)} optional hint={t('auth.nameHint')}>
           <Input
             ref={fullNameRef}
             name="full_name"
@@ -192,10 +195,10 @@ export default function RegisterPage() {
           />
         </FormField>
         <FormField
-          label="Пароль"
-          error={errors.password}
+          label={t('common.password')}
+          error={tm(errors.password)}
           required
-          hint="Не менее 8 символов. Придумайте новый пароль — не используйте пароль от других сервисов."
+          hint={t('auth.passwordHint')}
         >
           <PasswordInput
             ref={passwordRef}
@@ -205,7 +208,7 @@ export default function RegisterPage() {
             onChange={(e) => onFieldChange('password', e.target.value)}
           />
         </FormField>
-        <FormField label="Повторите пароль" error={errors.confirm} required>
+        <FormField label={t('auth.repeatPassword')} error={tm(errors.confirm)} required>
           <PasswordInput
             ref={confirmRef}
             name="confirm-password"
@@ -216,8 +219,8 @@ export default function RegisterPage() {
         </FormField>
 
         {registeredOnly ? (
-          <Alert tone="warning" role="alert" title="Аккаунт создан, но войти автоматически не удалось">
-            {formError.message} <Link to={withNext('/login', safeNext)}>Перейти ко входу</Link>
+          <Alert tone="warning" role="alert" title={t('auth.registeredOnlyTitle')}>
+            {formError.message} <Link to={withNext('/login', safeNext)}>{t('auth.toLogin')}</Link>
           </Alert>
         ) : formError.message ? (
           <Alert tone="danger" role="alert">
@@ -231,10 +234,10 @@ export default function RegisterPage() {
           fullWidth
           className={authStyles.submit}
           loading={submitting}
-          loadingLabel="Создаём аккаунт…"
+          loadingLabel={t('auth.registering')}
           disabled={locked}
         >
-          {locked ? `Повторите через ${formatRetryAfter(formError.retryIn)}` : 'Зарегистрироваться'}
+          {locked ? t('common.retryIn', { wait: formatRetryAfter(formError.retryIn) }) : t('common.register')}
         </Button>
       </form>
     </AuthShell>

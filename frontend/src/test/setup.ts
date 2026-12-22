@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { tokenStore } from '../api/tokenStore';
+import { reloadLang } from '../i18n/store';
 
 // jsdom gaps
 if (!window.matchMedia) {
@@ -25,9 +26,15 @@ if (!window.requestAnimationFrame) {
   window.cancelAnimationFrame = (id: number) => window.clearTimeout(id);
 }
 
+// The tests run in a "Russian browser" (jsdom reports en-US), so the UI language is ru by default.
+// English: renderWithProviders(ui, { lang: 'en' }) or setLang('en').
+Object.defineProperty(window.navigator, 'language', { configurable: true, get: () => 'ru-RU' });
+reloadLang();
+
 afterEach(() => {
   cleanup();
   tokenStore.set(null);
   window.localStorage.clear();
   window.sessionStorage.clear();
+  reloadLang();
 });

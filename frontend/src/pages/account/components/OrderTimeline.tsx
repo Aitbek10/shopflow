@@ -1,7 +1,7 @@
 import type { OrderRead, OrderStatus } from '../../../api';
+import { useI18n, type PlainKey } from '../../../i18n';
 import { cn } from '../../../lib/cn';
 import { formatDateTime } from '../../../lib/format';
-import { ORDER_STATUS_LABELS } from '../../../lib/orderStatus';
 import { Icon } from '../../../ui';
 import styles from './OrderTimeline.module.css';
 
@@ -11,24 +11,24 @@ type StepState = 'done' | 'current' | 'upcoming' | 'cancelled';
 
 interface Step {
   key: string;
-  label: string;
+  label: PlainKey;
   state: StepState;
   date?: string;
 }
 
-const STATE_TEXT: Record<StepState, string> = {
-  done: 'выполнено',
-  current: 'текущий этап',
-  upcoming: 'предстоит',
-  cancelled: 'заказ отменён',
+const STATE_KEYS: Record<StepState, PlainKey> = {
+  done: 'orderStatus.stepDone',
+  current: 'orderStatus.stepCurrent',
+  upcoming: 'orderStatus.stepUpcoming',
+  cancelled: 'orderStatus.stepCancelled',
 };
 
-/** Builds the steps: pending -> paid -> shipped -> delivered, or "Оформлен" -> "Отменён". */
+/** Builds the steps: pending -> paid -> shipped -> delivered, or "placed" -> "cancelled". */
 function buildSteps(order: Pick<OrderRead, 'status' | 'created_at' | 'updated_at'>): Step[] {
   if (order.status === 'cancelled') {
     return [
-      { key: 'created', label: 'Оформлен', state: 'done', date: order.created_at },
-      { key: 'cancelled', label: ORDER_STATUS_LABELS.cancelled, state: 'cancelled', date: order.updated_at },
+      { key: 'created', label: 'orderStatus.created', state: 'done', date: order.created_at },
+      { key: 'cancelled', label: 'orderStatus.cancelled', state: 'cancelled', date: order.updated_at },
     ];
   }
   const index = FLOW.indexOf(order.status);
@@ -37,15 +37,16 @@ function buildSteps(order: Pick<OrderRead, 'status' | 'created_at' | 'updated_at
     let date: string | undefined;
     if (i === 0) date = order.created_at;
     else if (i === index) date = order.updated_at;
-    return { key: status, label: ORDER_STATUS_LABELS[status], state, date };
+    return { key: status, label: `orderStatus.${status}`, state, date };
   });
 }
 
 /** Simple status timeline (ordered list, current step marked with aria-current="step"). */
 export function OrderTimeline({ order }: { order: OrderRead }) {
+  const { t } = useI18n();
   const steps = buildSteps(order);
   return (
-    <ol className={styles.timeline} aria-label="Ход выполнения заказа">
+    <ol className={styles.timeline} aria-label={t('orderStatus.timeline')}>
       {steps.map((step) => (
         <li
           key={step.key}
@@ -58,8 +59,8 @@ export function OrderTimeline({ order }: { order: OrderRead }) {
           </span>
           <span className={styles.text}>
             <span className={styles.label}>
-              {step.label}
-              <span className="visually-hidden"> — {STATE_TEXT[step.state]}</span>
+              {t(step.label)}
+              <span className="visually-hidden"> — {t(STATE_KEYS[step.state])}</span>
             </span>
             {step.date ? (
               <time className={styles.date} dateTime={step.date}>

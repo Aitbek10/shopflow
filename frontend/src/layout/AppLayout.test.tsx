@@ -41,7 +41,7 @@ describe('AppLayout', () => {
     const { user } = renderLayout();
     const nav = await screen.findByRole('navigation', { name: 'Категории' });
     expect(await within(nav).findByRole('link', { name: 'Ноутбуки' })).toHaveAttribute('href', '/catalog?category=laptops');
-    const search = screen.getAllByRole('searchbox', { name: 'Поиск по каталогу' })[0];
+    const search = screen.getAllByRole('combobox', { name: 'Поиск по каталогу' })[0];
     await user.type(search, 'наушники{Enter}');
     expect(screen.getByTestId('location')).toHaveTextContent('/catalog?q=');
     expect(await screen.findByText('catalog page')).toBeInTheDocument();
@@ -70,6 +70,30 @@ describe('AppLayout', () => {
     expect(within(dialog).getByText(/Товары вымышленные/)).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Меню' })).not.toBeInTheDocument();
+  });
+
+  it('Escape in the menu search closes the suggestions first, then the menu', async () => {
+    const { user } = renderLayout();
+    await user.click(screen.getByRole('button', { name: 'Открыть меню' }));
+    const dialog = screen.getByRole('dialog', { name: 'Меню' });
+    const search = within(dialog).getByRole('combobox', { name: 'Поиск по каталогу' });
+    await user.type(search, 'наушники');
+    expect(search).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeInTheDocument();
+    expect(search).toHaveAttribute('aria-expanded', 'false');
+    expect(search).toHaveValue('наушники');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Меню' })).not.toBeInTheDocument();
+  });
+
+  it('moves the focus to the page content after a search', async () => {
+    const { user } = renderLayout();
+    const search = screen.getAllByRole('combobox', { name: 'Поиск по каталогу' })[0];
+    await user.type(search, 'наушники{Enter}');
+    expect(await screen.findByText('catalog page')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('renders the admin side navigation', async () => {

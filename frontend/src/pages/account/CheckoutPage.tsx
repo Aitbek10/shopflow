@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ApiError, errorMessage, ordersApi, type CartRead, type OrderCreate } from '../../api';
+import { ApiError, ordersApi, type CartRead, type OrderCreate } from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useCart } from '../../cart/CartContext';
+import { msg, useI18n, type Message } from '../../i18n';
 import { orderUrl } from '../../lib/catalogUrl';
-import { DEMO_ORDER_NOTICE } from '../../lib/demo';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import {
@@ -27,7 +27,7 @@ import {
 import styles from './CheckoutPage.module.css';
 import { CheckoutSummary } from './components/CheckoutSummary';
 import { PromoCodeField } from './components/PromoCodeField';
-import { LINE_PROBLEM_TEXT, useCartLineChecks } from './hooks/useCartLineChecks';
+import { useCartLineChecks } from './hooks/useCartLineChecks';
 import { isPromoError, promoErrorMessage, usePromoCode } from './hooks/usePromoCode';
 import type { JustPlacedState } from './links';
 import {
@@ -46,22 +46,17 @@ import {
 type Field = 'address' | 'phone' | 'comment';
 const FIELD_ORDER: Field[] = ['address', 'phone', 'comment'];
 
-const VALIDATORS: Record<Field, (value: string) => string | undefined> = {
+const VALIDATORS: Record<Field, (value: string) => Message | undefined> = {
   address: validateAddress,
   phone: validatePhone,
   comment: validateComment,
 };
 
-const BREADCRUMBS = [
-  { label: 'Главная', to: '/' },
-  { label: 'Корзина', to: '/cart' },
-  { label: 'Оформление заказа' },
-];
-
 const EMPTY_CART: CartRead = { items: [], total_quantity: 0, total_amount: '0.00' };
 
 export default function CheckoutPage() {
-  useDocumentTitle('Оформление заказа');
+  const { t, tm, rich } = useI18n();
+  useDocumentTitle(t('checkout.title'));
   const { user } = useAuth();
   const cart = useCart();
   const toast = useToast();
@@ -70,7 +65,7 @@ export default function CheckoutPage() {
   const { problemLines, hasProblems, checks } = useCartLineChecks(cart.items, cart.mode);
   const promo = usePromoCode();
   /** The promo code was rejected when placing the order. */
-  const [promoFailure, setPromoFailure] = useState<{ code: string; message: string } | null>(null);
+  const [promoFailure, setPromoFailure] = useState<{ code: string; error: ApiError } | null>(null);
 
   const [values, setValues] = useState<Record<Field, string>>({ address: '', phone: '', comment: '' });
   const [errors, setErrors] = useState<FieldErrors<Field>>({});
@@ -95,7 +90,8 @@ export default function CheckoutPage() {
     onSuccess: (order) => {
       if (order.promo_code) promo.remove();
       queryClient.setQueryData(queryKeys.orders.detail(order.id), order);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.promoCodes.all });
+      // Stale, but not refetched now: the cart is already empty and the check would answer 400.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.promoCodes.all, refetchType: 'none' });
       // The backend empties the cart on checkout.
       queryClient.setQueryData(queryKeys.cart, EMPTY_CART);
       void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
@@ -106,19 +102,19 @@ export default function CheckoutPage() {
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 400 && error.detailText === 'Cart is empty') {
-        toast.info('Корзина пуста — добавьте товары, чтобы оформить заказ.');
+        toast.info(t('checkout.cartEmptyToast'));
         void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
         navigate('/cart', { replace: true });
         return;
       }
       if (isPromoError(error)) {
         // The code stopped working (expired, limit reached, ...): nothing was ordered.
-        setPromoFailure({ code: promo.code ?? '', message: promoErrorMessage(error) });
+        setPromoFailure({ code: promo.code ?? '', error });
         void queryClient.invalidateQueries({ queryKey: queryKeys.promoCodes.all });
         requestAnimationFrame(() => formErrorRef.current?.focus());
         return;
       }
-      setFormError(error instanceof ApiError ? error : new ApiError({ status: 0, message: errorMessage(error) }));
+      setFormError(error instanceof ApiError ? error : new ApiError({ status: 0, message: msg('errors.generic') }));
       if (error instanceof ApiError && error.status === 409) {
         // Stock changed or a product was deactivated: show the fresh cart.
         cart.refetch();
@@ -126,9 +122,9 @@ export default function CheckoutPage() {
       }
       if (error instanceof ApiError && error.hasFieldErrors) {
         const fromServer: FieldErrors<Field> = {
-          address: error.fieldErrors.shipping_address,
-          phone: error.fieldErrors.contact_phone,
-          comment: error.fieldErrors.comment,
+          address: error.fieldMessages.shipping_address,
+          phone: error.fieldMessages.contact_phone,
+          comment: error.fieldMessages.comment,
         };
         setErrors(fromServer);
         const first = FIELD_ORDER.find((f) => fromServer[f]);
@@ -173,9 +169,13 @@ export default function CheckoutPage() {
 
   const header = (
     <PageHeader
-      title="Оформление заказа"
-      breadcrumbs={BREADCRUMBS}
-      description="Демо-оформление: заказ сохранится в личном кабинете, но не будет доставлен и не потребует оплаты."
+      title={t('checkout.title')}
+      breadcrumbs={[
+        { label: t('common.home'), to: '/' },
+        { label: t('common.cart'), to: '/cart' },
+        { label: t('checkout.title') },
+      ]}
+      description={t('checkout.description')}
     />
   );
 
@@ -186,7 +186,7 @@ export default function CheckoutPage() {
   if (cart.mode !== 'server' || cart.isMerging) {
     content = (
       <Card padding="lg">
-        <Spinner centered showLabel label="Готовим корзину к оформлению…" />
+        <Spinner centered showLabel label={t('checkout.preparing')} />
       </Card>
     );
   } else if (cart.isLoading) {
@@ -194,7 +194,7 @@ export default function CheckoutPage() {
       <div className={styles.layout}>
         <Card padding="lg">
           <span className="visually-hidden" role="status">
-            Загружаем корзину…
+            {t('cart.loading')}
           </span>
           <Skeleton lines={6} />
         </Card>
@@ -204,18 +204,18 @@ export default function CheckoutPage() {
       </div>
     );
   } else if (cart.isError) {
-    content = <ErrorState title="Не удалось загрузить корзину" error={cart.error} onRetry={cart.refetch} />;
+    content = <ErrorState title={t('cart.loadError')} error={cart.error} onRetry={cart.refetch} />;
   } else if (cart.isEmpty && !placing) {
     content = (
       <EmptyState
         icon="cart"
-        title="Корзина пуста"
-        description="Чтобы оформить демо-заказ, сначала добавьте товары из каталога."
+        title={t('common.cartEmpty')}
+        description={t('checkout.emptyText')}
         action={
           <>
-            <LinkButton to="/catalog">Перейти в каталог</LinkButton>
+            <LinkButton to="/catalog">{t('common.goToCatalog')}</LinkButton>
             <LinkButton to="/account/orders" variant="secondary">
-              Мои заказы
+              {t('common.myOrders')}
             </LinkButton>
           </>
         }
@@ -228,22 +228,20 @@ export default function CheckoutPage() {
         <form className={styles.form} onSubmit={onSubmit} noValidate aria-labelledby="checkout-form-title">
           <Card padding="lg" className={styles.formCard}>
             <h2 id="checkout-form-title" className={styles.sectionTitle}>
-              Данные заказа
+              {t('checkout.details')}
             </h2>
             {user ? (
               <p className={styles.account}>
                 <Icon name="user" size={16} />
-                <span>
-                  Заказ оформляется на аккаунт <strong>{user.email}</strong>
-                </span>
+                <span>{rich('checkout.account', { email: <strong>{user.email}</strong> })}</span>
               </p>
             ) : null}
 
             <FormField
-              label="Адрес доставки"
+              label={t('checkout.address')}
               required
-              error={errors.address}
-              hint="Город, улица, дом, квартира. Для демо подойдёт вымышленный адрес."
+              error={tm(errors.address)}
+              hint={t('checkout.addressHint')}
             >
               <Textarea
                 ref={addressRef}
@@ -253,15 +251,15 @@ export default function CheckoutPage() {
                 maxLength={ADDRESS_MAX}
                 value={values.address}
                 onChange={(e) => onFieldChange('address', e.target.value)}
-                placeholder="г. Демоград, ул. Примерная, д. 1, кв. 1"
+                placeholder={t('checkout.addressPlaceholder')}
               />
             </FormField>
 
             <FormField
-              label="Телефон"
+              label={t('checkout.phone')}
               optional
-              error={errors.phone}
-              hint="В демо-проекте никто не позвонит — поле можно оставить пустым."
+              error={tm(errors.phone)}
+              hint={t('checkout.phoneHint')}
             >
               <Input
                 ref={phoneRef}
@@ -277,9 +275,9 @@ export default function CheckoutPage() {
             </FormField>
 
             <FormField
-              label="Комментарий к заказу"
+              label={t('checkout.comment')}
               optional
-              error={errors.comment}
+              error={tm(errors.comment)}
               hint={`${charLength(values.comment)} / ${COMMENT_MAX}`}
             >
               <Textarea
@@ -294,30 +292,33 @@ export default function CheckoutPage() {
           </Card>
 
           {hasProblems ? (
-            <Alert tone="warning" role="status" title="Некоторые товары нельзя заказать">
+            <Alert tone="warning" role="status" title={t('cart.problemsTitle')}>
               <ul className={styles.problemList}>
                 {problemLines.map((line) => {
                   const check = checks.get(line.productId);
+                  let problem = '';
+                  if (check?.problem === 'insufficient') {
+                    problem = t('checkout.problemInsufficient', { count: check.stock });
+                  } else if (check?.problem) {
+                    problem = t(
+                      check.problem === 'unavailable' ? 'checkout.problemUnavailable' : 'checkout.problemOutOfStock',
+                    );
+                  }
                   return (
                     <li key={line.productId}>
-                      «{line.product.name}»:{' '}
-                      {check?.problem === 'insufficient'
-                        ? `в наличии только ${check.stock} шт.`
-                        : check?.problem
-                          ? LINE_PROBLEM_TEXT[check.problem].toLowerCase()
-                          : ''}
+                      {t('checkout.problemLine', { name: line.product.name, problem })}
                     </li>
                   );
                 })}
               </ul>
-              <Link to="/cart">Вернуться в корзину и исправить</Link>
+              <Link to="/cart">{t('checkout.backToCart')}</Link>
             </Alert>
           ) : null}
 
           {promoFailure ? (
             <div ref={formErrorRef} tabIndex={-1} className={styles.formError}>
-              <Alert tone="warning" role="alert" title={`Промокод ${promoFailure.code} не сработал`}>
-                {promoFailure.message} Заказ не оформлен.{' '}
+              <Alert tone="warning" role="alert" title={t('checkout.promoFailedTitle', { code: promoFailure.code })}>
+                {t('checkout.promoFailedText', { reason: promoErrorMessage(promoFailure.error) })}{' '}
                 {promo.code ? (
                   <Button
                     size="sm"
@@ -327,10 +328,10 @@ export default function CheckoutPage() {
                       setPromoFailure(null);
                     }}
                   >
-                    Убрать промокод
+                    {t('checkout.removePromo')}
                   </Button>
                 ) : (
-                  'Промокод убран — можно оформить заказ без скидки.'
+                  t('checkout.promoRemoved')
                 )}
               </Alert>
             </div>
@@ -338,33 +339,33 @@ export default function CheckoutPage() {
 
           {formError ? (
             <div ref={formErrorRef} tabIndex={-1} className={styles.formError}>
-              <Alert tone="danger" role="alert" title="Не удалось оформить заказ">
+              <Alert tone="danger" role="alert" title={t('checkout.errorTitle')}>
                 {formError.message}{' '}
                 {limitReached ? (
-                  <Link to="/account/orders?status=pending">Перейти к неоплаченным заказам</Link>
+                  <Link to="/account/orders?status=pending">{t('checkout.toUnpaid')}</Link>
                 ) : formError.status === 409 ? (
-                  <Link to="/cart">Проверить корзину</Link>
+                  <Link to="/cart">{t('checkout.checkCart')}</Link>
                 ) : null}
               </Alert>
             </div>
           ) : null}
 
           <div className={styles.submitBlock}>
-            <Alert tone="warning" title="Демо-режим">
-              {DEMO_ORDER_NOTICE}
+            <Alert tone="warning" title={t('demo.mode')}>
+              {t('demo.orderNotice')}
             </Alert>
             <Button
               type="submit"
               size="lg"
               fullWidth
               loading={placing}
-              loadingLabel="Оформляем заказ…"
+              loadingLabel={t('checkout.placing')}
               disabled={hasProblems}
               iconLeft={<Icon name="check" size={18} />}
             >
-              Оформить демо-заказ
+              {t('checkout.submit')}
             </Button>
-            <p className={styles.terms}>Данные карты не нужны: оплата в демо-проекте не предусмотрена.</p>
+            <p className={styles.terms}>{t('checkout.terms')}</p>
           </div>
         </form>
 

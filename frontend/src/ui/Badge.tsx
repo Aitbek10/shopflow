@@ -1,7 +1,8 @@
 import type { HTMLAttributes } from 'react';
 import type { OrderStatus } from '../api/types';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
-import { ORDER_STATUS_LABELS, ORDER_STATUS_TONES } from '../lib/orderStatus';
+import { ORDER_STATUS_TONES } from '../lib/orderStatus';
 import styles from './Badge.module.css';
 
 export type BadgeTone =
@@ -42,9 +43,10 @@ export interface OrderStatusBadgeProps {
 
 /** pending "Ожидает оплаты" (amber), paid (teal), shipped (blue), delivered (green), cancelled (gray). */
 export function OrderStatusBadge({ status, size = 'sm', className }: OrderStatusBadgeProps) {
+  const { t } = useI18n();
   return (
     <Badge tone={ORDER_STATUS_TONES[status]} size={size} dot className={className}>
-      {ORDER_STATUS_LABELS[status]}
+      {t(`orderStatus.${status}`)}
     </Badge>
   );
 }

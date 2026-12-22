@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { Route } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { DEMO_ORDER_NOTICE } from '../../lib/demo';
+import { demo } from '../../i18n/locales/ru/demo';
 import { mockFetch } from '../../test/fetchMock';
 import { makeCartLine, makeOrder, products } from '../../test/fixtures';
 import { renderWithProviders } from '../../test/renderWithProviders';
@@ -36,10 +36,10 @@ describe('CheckoutPage', () => {
     const { user } = renderCheckout();
 
     const submit = screen.getByRole('button', { name: 'Оформить демо-заказ' });
-    expect(screen.getByText(DEMO_ORDER_NOTICE)).toBeInTheDocument();
+    expect(screen.getByText(demo.orderNotice)).toBeInTheDocument();
     // The notice is rendered before (above) the submit button.
     expect(
-      screen.getByText(DEMO_ORDER_NOTICE).compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING,
+      screen.getByText(demo.orderNotice).compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     // Never asks for payment data.
     expect(screen.queryByLabelText(/карт/i)).not.toBeInTheDocument();

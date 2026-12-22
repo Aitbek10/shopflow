@@ -2,7 +2,7 @@ import logging
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     # Comma-separated list, e.g. "http://localhost:3000,https://shop.example.com"
     CORS_ORIGINS: str = ""
 
+    # Name of the request header with the client's IP address, e.g. "CF-Connecting-IP" on Render.
+    # Only for hosts whose edge proxy ALWAYS overwrites (or refuses) that header: anywhere else
+    # clients could pick their own address and escape the per-client limits. Leave it empty behind
+    # the Docker Compose nginx, which passes the address in X-Forwarded-For.
+    CLIENT_IP_HEADER: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]+$")
+
     # Directory with the built storefront (frontend/dist). When set, the API process serves it
     # itself (single-service hosting such as Render, see Dockerfile.render). Leave empty behind
     # the Docker Compose nginx, which serves the storefront on its own.
@@ -83,6 +89,22 @@ class Settings(BaseSettings):
         default="", validation_alias=AliasChoices("PUBLIC_BASE_URL", "RENDER_EXTERNAL_URL")
     )
 
+    # One-click demo access for portfolio visitors (POST /auth/demo-login): a personal temporary
+    # demo shopper, or the shared read-only demo admin that never sees personal data.
+    DEMO_LOGIN_ENABLED: bool = False
+    # Demo shoppers older than this are cleaned up (a small batch at every demo login).
+    DEMO_ACCOUNT_TTL_HOURS: int = Field(default=24, ge=1, le=24 * 365)
+
+    # Optional Telegram notification about every new order (no personal data in it).
+    # Both must be set; otherwise notifications are off.
+    TELEGRAM_BOT_TOKEN: SecretStr | None = None
+    TELEGRAM_CHAT_ID: str | None = Field(default=None, max_length=64)
+
+    # Optional error monitoring with Sentry: off unless SENTRY_DSN is set.
+    SENTRY_DSN: SecretStr | None = None
+    # Share of requests traced for Sentry performance monitoring (0.0 = errors only).
+    SENTRY_TRACES_SAMPLE_RATE: float = Field(default=0.0, ge=0.0, le=1.0)
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def _use_psycopg_driver(cls, value: object) -> object:
@@ -95,10 +117,21 @@ class Settings(BaseSettings):
                     return "postgresql+psycopg://" + value[len(scheme) :]
         return value
 
-    @field_validator("FRONTEND_DIST_DIR", mode="before")
+    @field_validator(
+        "CLIENT_IP_HEADER",
+        "FRONTEND_DIST_DIR",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_CHAT_ID",
+        "SENTRY_DSN",
+        mode="before",
+    )
     @classmethod
-    def _empty_dist_dir_is_none(cls, value: object) -> object:
-        return None if isinstance(value, str) and not value.strip() else value
+    def _blank_is_none(cls, value: object) -> object:
+        # Docker Compose passes unset optional variables as empty strings.
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
 
     @field_validator("PUBLIC_BASE_URL", mode="after")
     @classmethod
@@ -142,6 +175,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def telegram_enabled(self) -> bool:
+        return self.TELEGRAM_BOT_TOKEN is not None and self.TELEGRAM_CHAT_ID is not None
 
 
 @lru_cache

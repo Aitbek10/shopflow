@@ -4,18 +4,19 @@ ShopFlow is a **demo / portfolio pet project**, not a real shop. Every page must
 fictional products only, no marketing promises (no "быстрая доставка", "гарантия", "24/7", phone
 numbers, addresses, legal entities, payment logos, made-up reviews or ratings — only the real ones visitors
 leave through the reviews feature), and never ask for card or payment data.
-Ready-made copy lives in `src/lib/demo.ts` (`DEMO_NOTICE`, `DEMO_ORDER_NOTICE`, `DEMO_ORDER_PLACED_NOTE`,
-`PROJECT_FEATURES`, `PROJECT_STACK`, `PET_PROJECT_NOTE`). The `DemoBanner` and footer note are already
+Ready-made copy lives in the `demo` dictionary (`demo.notice`, `demo.orderNotice`, `demo.orderPlacedNote`,
+`demo.petProject`) and in `src/lib/demo.ts` (`PROJECT_FEATURES`, `PROJECT_STACK`, `DEMO_PROMO_CODES`). The `DemoBanner` and footer note are already
 rendered on every page by `AppLayout`.
 
 Stack: React 19 + TypeScript (strict) + Vite 8 + react-router 7 (library mode) + TanStack Query 5,
-plain CSS (tokens + CSS Modules), Vitest + Testing Library. The UI language is Russian.
+plain CSS (tokens + CSS Modules), Vitest + Testing Library. The UI is in Russian and English (section 11).
 
 ```
 npm run dev        # http://localhost:5173, proxies /api and /docs to VITE_PROXY_TARGET (default http://localhost)
 npm run typecheck  # tsc -b
 npm run lint       # eslint (zero warnings expected)
 npm test           # vitest run
+npm run test:e2e   # playwright against a running local stack (PW_CHANNEL=chrome uses the installed Chrome)
 npm run build      # tsc -b && vite build
 ```
 
@@ -28,25 +29,28 @@ src/
   auth/       AuthContext (useAuth), AuthProvider, guards (RequireAuth, RequireAdmin)
   cart/       CartContext (useCart), CartProvider, guestCart (pure logic)
   favorites/  FavoritesContext (useFavorites), FavoritesProvider, guestFavorites, FavoriteButton
-  layout/     AppLayout, Header, Footer, DemoBanner, AdminLayout, useCategories
+  compare/    useCompare, compareStore (localStorage, at most 4 products), CompareButton
+  i18n/       I18nProvider, useI18n, translate, locales/ru + locales/en (dictionaries)
+  layout/     AppLayout, Header, SearchCombobox, LanguageSwitch, Footer, DemoBanner, AdminLayout, useCategories
   lib/        errors, format, orderStatus, queryKeys, storage, slugify, catalogUrl, navigation, demo, pagination, cn ...
   ui/         design-system components, exported from src/ui/index.ts
   styles/     tokens.css (design tokens), global.css (reset + utilities)
   test/       renderWithProviders, fixtures, fetchMock, setup
   pages/
-    storefront/  HomePage, CatalogPage, ProductPage, NotFoundPage      -> storefront agent
+    storefront/  HomePage, CatalogPage, ProductPage, ComparePage,
+                 NotFoundPage
     account/     CartPage, CheckoutPage, LoginPage, RegisterPage,
-                 ProfilePage, OrdersPage, OrderPage                    -> account agent
+                 ProfilePage, OrdersPage, OrderPage
     admin/       AdminDashboardPage, AdminStatsPage, AdminProductsPage, AdminProductEditPage,
                  AdminCategoriesPage, AdminOrdersPage, AdminUsersPage,
-                 AdminPromoCodesPage, AdminReviewsPage                 -> admin agent
+                 AdminPromoCodesPage, AdminReviewsPage
 ```
 
-* Work **only inside your area folder** (`src/pages/<area>/**`). Page-specific components go to
+* Each area lives in its own folder (`src/pages/<area>/**`). Page-specific components go to
   `src/pages/<area>/components/`, page-specific hooks to `src/pages/<area>/hooks/`.
-* Do **not** edit shared foundation files (`api/`, `auth/`, `cart/`, `layout/`, `lib/`, `ui/`, `styles/`,
-  `test/`, `routes.tsx`, configs). Other agents work in parallel. If something shared is missing or buggy,
-  build a local version in your folder and report it in your final message.
+* Shared foundation files (`api/`, `auth/`, `cart/`, `layout/`, `lib/`, `ui/`, `styles/`, `test/`,
+  `routes.tsx`, configs) are used by every area: change them only when the change is useful for all of
+  them, otherwise keep the code in the area folder.
 * Each page file keeps a **default export** (routes.tsx lazy-loads it). Routes already exist:
 
 | Route | File | Guard |
@@ -54,6 +58,7 @@ src/
 | `/` | storefront/HomePage | — |
 | `/catalog` | storefront/CatalogPage | — |
 | `/product/:slug` | storefront/ProductPage (remounted per slug) | — |
+| `/compare` | storefront/ComparePage (up to 4 products of this browser) | — |
 | `*` | storefront/NotFoundPage | — |
 | `/cart` | account/CartPage | — (guest or server cart) |
 | `/login`, `/register` | account/LoginPage, RegisterPage | — |
@@ -166,7 +171,8 @@ API modules (all return typed promises; list endpoints return `Page<T> = { items
 
 Money is a decimal **string** (`"24990.00"`): display with `<Price value={…} />` or `formatMoney()`, compute
 with `toNumber`, `multiplyMoney`, `sumMoney` (`src/lib/format.ts`). Dates: `formatDate`, `formatDateTime`.
-Plurals: `plural(n, ['товар','товара','товаров'])`, `formatCount(n)` → "3 товара". Order number: `formatOrderNumber(id)` → "№ 42".
+All of them follow the current language. Plurals: `t('common.productCount', { count: 3 })` → "3 товара" / "3 products".
+Order number: `formatOrderNumber(id)` → "№ 42" / "#42".
 
 Pagination helpers (`src/lib/pagination.ts`): `pageCount(total, limit)`, `pageToOffset(page, limit)`, `parsePage(searchParams.get('page'))`.
 Keep list state (filters, page, status) in the URL search params.
@@ -186,21 +192,22 @@ Keep list state (filters, page, status) in the URL search params.
 * `CartLine = { productId, quantity, product: { id, name, slug, price, stock, is_active, image_url, category_slug }, subtotal (number), maxQuantity (min(stock,100)), available }`.
 * `add(product, qty)` accepts a `ProductRead` (preferred: remembers the category for the image placeholder);
   it clamps to `min(stock, 100)` and resolves `{ quantity, added, limited }`; it rejects with an `ApiError`
-  that already has a Russian `message` (out of stock / max reached / inactive / backend errors). Show
-  `toast.success('Товар добавлен в корзину')` / `toast.error(errorMessage(e))` and, if `limited`, a warning.
+  that already has a translated `message` (out of stock / max reached / inactive / backend errors). Show
+  `toast.success(t('product.addedTitle'))` / `toast.error(errorMessage(e))` and, if `limited`, a warning.
 * Guest items are merged into the server cart automatically after login (with a toast for problems).
 * Checkout requires login (route guard). Before creating an order, check `items.every(i => i.available)`.
   The backend returns 409 for stock problems and for the limit of 3 unpaid ("pending") orders; pending orders auto-cancel after 24 h.
 
-Order statuses (`src/lib/orderStatus.ts`): `ORDER_STATUS_LABELS` (pending «Ожидает оплаты», paid «Оплачен», shipped «Отправлен», delivered «Доставлен», cancelled «Отменён»),
-`ORDER_STATUS_TONES`, `ORDER_STATUS_OPTIONS`, `ORDER_STATUS_TRANSITIONS` / `allowedTransitions(status)` / `canTransition(a, b)`
-(pending→paid|cancelled, paid→shipped|cancelled, shipped→delivered), `ORDER_STATUS_ACTION_LABELS`, `canCustomerCancel(status)`. Render with `<OrderStatusBadge status=… />`.
+Order statuses (`src/lib/orderStatus.ts`): `orderStatusLabel(status)` (pending «Ожидает оплаты», paid «Оплачен», shipped «Отправлен», delivered «Доставлен», cancelled «Отменён»),
+`ORDER_STATUS_TONES`, `orderStatusOptions(lang)`, `ORDER_STATUS_TRANSITIONS` / `allowedTransitions(status)` / `canTransition(a, b)`
+(pending→paid|cancelled, paid→shipped|cancelled, shipped→delivered), `canCustomerCancel(status)`. Render with `<OrderStatusBadge status=… />`.
 
 ## 5. Errors and forms
 
-* Every API error is an `ApiError` with: `status` (0 = network), `message` (ready **Russian** text — show it as is),
-  `fieldErrors` (`{ email: 'Введите корректный email.' }` from 422 `loc`), `detail`/`detailText` (raw English, for
-  matching specific cases), `retryAfter` (seconds, 429). `errorMessage(anything)` returns a Russian message for any thrown value.
+* Every API error is an `ApiError` with: `status` (0 = network), `message` (ready text in the current language — show it as is),
+  `fieldErrors` (`{ email: 'Введите корректный email.' }` from 422 `loc`), `fieldMessages` (the same as translatable
+  messages, for forms that keep errors in state), `detail`/`detailText` (raw English, for
+  matching specific cases), `retryAfter` (seconds, 429). `errorMessage(anything)` returns a translated message for any thrown value.
 * Map field errors onto inputs: `<FormField label="Email" error={fieldErrors.email ?? apiError?.fieldErrors.email} required><Input … /></FormField>`.
   `FormField` wires `id`, `aria-describedby`, `aria-invalid`, `required` into the child control automatically.
 * Form-level errors: `<Alert tone="danger" role="alert">{error.message}</Alert>` above the submit button.
@@ -275,9 +282,9 @@ always render `ProductImage` with `src={product.image_url}` and `categorySlug={p
 
 Polite «вы» (lower-case), short and friendly: «Корзина пуста», «Добавьте товары из каталога», «Не удалось загрузить заказы».
 Buttons are verbs: «В корзину», «Оформить демо-заказ», «Сохранить», «Отменить заказ». Use «ё» (Отменён, ещё).
-Number + noun via `formatCount`/`plural`. Never promise real delivery, payment, warranty or support.
-Checkout must show `DEMO_ORDER_NOTICE` («Это демонстрационный заказ: он не будет доставлен, оплата не списывается.») before submit;
-order/thank-you pages mention the order is a demo (`DEMO_ORDER_PLACED_NOTE`).
+Number + noun via plural keys (`common.productCount`). Never promise real delivery, payment, warranty or support.
+Checkout must show `demo.orderNotice` («Это демонстрационный заказ: он не будет доставлен, оплата не списывается.») before submit;
+order/thank-you pages mention the order is a demo (`demo.orderPlacedNote`).
 
 ## 10. Testing
 
@@ -307,5 +314,21 @@ it('filters by category', async () => {
   The current location is rendered in `screen.getByTestId('location')` (assert redirects).
 * `mockFetch(routes)` matches `method` + `path` (without `/api/v1` and query; string or RegExp); `body` may be a function of the request
   (`req.query`, `req.body`, `req.headers`); `status`, `headers`, `once`, `delay`. Unmatched requests return 500. Use `api.calls` / `api.callsTo()`.
+* The tests run in a "Russian browser"; pass `lang: 'en'` to `renderWithProviders` for the English version.
 * Query by role and accessible name (Russian labels), not by class names. CSS module class names are not scoped in tests.
 * localStorage/sessionStorage and the token are reset after each test (`src/test/setup.ts`).
+
+## 11. Languages (RU / EN)
+
+* No interface text in components: everything lives in `src/i18n/locales/ru/<namespace>.ts` and `locales/en/<namespace>.ts`.
+  The Russian file is the source of truth: a missing key, an extra key or a forgotten `{parameter}` in the English one
+  fails `npm run typecheck`, and Cyrillic outside the dictionaries fails `src/i18n/sources.test.ts`.
+* In components: `const { t, tm, rich } = useI18n()`. `t('cart.maxPieces', { count })` returns a string, `rich(key, { link: <Link … /> })`
+  puts elements into a text. Outside of rendering (toasts in mutation callbacks): `translate(key, params)`.
+* Pure code (validators, API errors) returns a `Message` made with `msg(key, params)`; components render it with `tm(message)`,
+  so it follows a language switch.
+* Admin pages import from `i18n/admin`, which also loads the `admin*` dictionaries; other code must not use those keys.
+* A number with a noun is a plural key with `count`. After «до» / «не более» Russian needs the genitive ("до 4 товаров"):
+  write such a text out with a `{max}` parameter instead of inserting a plural.
+* The language is the visitor's choice (`shopflow.lang`) or the browser language: Russian for `ru*`, English otherwise.
+  Data from the API (product names, descriptions, categories, reviews) is not translated.

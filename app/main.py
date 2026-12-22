@@ -1,9 +1,12 @@
+import json
 import logging
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, Response, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
@@ -24,6 +27,8 @@ from app.api.routes import (
 )
 from app.core.config import settings
 from app.core.frontend import SecurityHeadersMiddleware, mount_frontend
+from app.core.monitoring import init_sentry
+from app.core.privacy import DemoPrivacyMiddleware
 from app.db.session import SessionLocal
 from app.services.orders import run_expiry_once
 
@@ -96,6 +101,19 @@ async def data_error_handler(_request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def validation_error_handler(_request: Request, exc: Exception) -> Response:
+    # FastAPI's own answer, made safe for any input: it quotes the invalid values, and a lone
+    # surrogate ("\ud800", not encodable as UTF-8) or NaN (not JSON) in them would end in a 500.
+    # So non-ASCII characters are escaped and NaN / Infinity become strings.
+    errors = exc.errors() if isinstance(exc, RequestValidationError) else []
+    detail = json.loads(json.dumps(jsonable_encoder(errors)), parse_constant=str)
+    return Response(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content=json.dumps({"detail": detail}),
+        media_type="application/json",
+    )
+
+
 def configure_logging() -> None:
     """Make the application's INFO messages visible.
 
@@ -114,12 +132,16 @@ def configure_logging() -> None:
 
 def create_app() -> FastAPI:
     configure_logging()
+    # Before the app is created, so the Sentry integrations can hook into it (no-op without DSN).
+    if init_sentry(settings):
+        logger.info("Sentry error monitoring is on (environment %s)", settings.ENVIRONMENT)
     app = FastAPI(
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
         description=(
-            "REST API демо-магазина ShopFlow: каталог, отзывы, избранное, корзина, промокоды, "
-            "заказы, статистика продаж, JWT-авторизация. Товары вымышленные, ничего не продаётся."
+            "REST API демо-магазина ShopFlow: каталог, поиск с подсказками, сравнение, отзывы, "
+            "избранное, корзина, промокоды, заказы, статистика продаж, JWT-авторизация и "
+            "демо-вход в один клик. Товары вымышленные, ничего не продаётся."
         ),
         openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
         docs_url="/docs",
@@ -136,10 +158,13 @@ def create_app() -> FastAPI:
             allow_headers=["*"],
         )
     app.add_middleware(JSONCharsetMiddleware)
+    # Masks other people's personal data in the responses to the read-only demo admin.
+    app.add_middleware(DemoPrivacyMiddleware)
     if settings.FRONTEND_DIST_DIR:
         # No nginx in front (single-service hosting): add the headers nginx would add.
         app.add_middleware(SecurityHeadersMiddleware)
     app.add_exception_handler(DataError, data_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     prefix = settings.API_V1_PREFIX
     app.include_router(health.router, prefix=prefix)

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ApiError, errorMessage } from '../../../api';
 import { REVIEW_TEXT_MAX, type ReviewRead } from '../../../api/types';
+import { msg, useI18n, type Message } from '../../../i18n';
 import { Alert, Button, FormField, Textarea } from '../../../ui';
 import styles from './ProductReviews.module.css';
 import { StarRatingInput } from './StarRatingInput';
@@ -27,20 +28,21 @@ function charLength(value: string): number {
 
 /** Create / edit form for the current user's review. */
 export function ReviewForm({ initial, submitting, error, onSubmit, onCancel }: ReviewFormProps) {
+  const { t, tm } = useI18n();
   const [rating, setRating] = useState(initial?.rating ?? 0);
   const [text, setText] = useState(initial?.text ?? '');
-  const [ratingError, setRatingError] = useState<string | undefined>();
-  const [textError, setTextError] = useState<string | undefined>();
+  const [ratingError, setRatingError] = useState<Message | undefined>();
+  const [textError, setTextError] = useState<Message | undefined>();
   const formRef = useRef<HTMLFormElement>(null);
   const editing = Boolean(initial);
 
-  const apiFieldErrors = error instanceof ApiError ? error.fieldErrors : {};
+  const apiFieldErrors = error instanceof ApiError ? error.fieldMessages : {};
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting) return;
-    const rErr = rating >= 1 && rating <= 5 ? undefined : 'Поставьте оценку от 1 до 5 звёзд.';
-    const tErr = charLength(text.trim()) > REVIEW_TEXT_MAX ? `Не более ${REVIEW_TEXT_MAX} символов.` : undefined;
+    const rErr = rating >= 1 && rating <= 5 ? undefined : msg('validation.ratingRequired');
+    const tErr = charLength(text.trim()) > REVIEW_TEXT_MAX ? msg('validation.maxChars', { max: REVIEW_TEXT_MAX }) : undefined;
     setRatingError(rErr);
     setTextError(tErr);
     if (rErr) {
@@ -57,7 +59,7 @@ export function ReviewForm({ initial, submitting, error, onSubmit, onCancel }: R
       className={styles.form}
       onSubmit={submit}
       noValidate
-      aria-label={editing ? 'Изменить отзыв' : 'Написать отзыв'}
+      aria-label={t(editing ? 'reviews.editTitle' : 'reviews.writeTitle')}
     >
       <StarRatingInput
         value={rating}
@@ -65,14 +67,14 @@ export function ReviewForm({ initial, submitting, error, onSubmit, onCancel }: R
           setRating(v);
           setRatingError(undefined);
         }}
-        error={ratingError ?? apiFieldErrors.rating}
+        error={tm(ratingError ?? apiFieldErrors.rating)}
         disabled={submitting}
       />
       <FormField
-        label="Комментарий"
+        label={t('reviews.comment')}
         optional
-        error={textError ?? apiFieldErrors.text}
-        hint={`${charLength(text)} / ${REVIEW_TEXT_MAX}. Что понравилось или нет? Не указывайте личные данные.`}
+        error={tm(textError ?? apiFieldErrors.text)}
+        hint={t('reviews.commentHint', { length: charLength(text), max: REVIEW_TEXT_MAX })}
       >
         <Textarea
           name="text"
@@ -92,12 +94,12 @@ export function ReviewForm({ initial, submitting, error, onSubmit, onCancel }: R
         </Alert>
       ) : null}
       <div className={styles.formActions}>
-        <Button type="submit" loading={submitting} loadingLabel="Сохраняем…">
-          {editing ? 'Сохранить отзыв' : 'Опубликовать отзыв'}
+        <Button type="submit" loading={submitting} loadingLabel={t('common.saving')}>
+          {t(editing ? 'reviews.save' : 'reviews.publish')}
         </Button>
         {onCancel ? (
           <Button variant="ghost" onClick={onCancel} disabled={submitting}>
-            Отмена
+            {t('common.cancel')}
           </Button>
         ) : null}
       </div>

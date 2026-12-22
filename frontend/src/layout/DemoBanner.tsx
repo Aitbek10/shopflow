@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import { STORAGE_KEYS, sessionStore } from '../lib/storage';
 import { Icon } from '../ui/Icon';
@@ -9,6 +10,7 @@ import styles from './DemoBanner.module.css';
  * It can only be collapsed to a slim bar for the current browser session - never hidden.
  */
 export function DemoBanner() {
+  const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(() => sessionStore.get(STORAGE_KEYS.demoBannerCollapsed) === '1');
 
   const toggle = () => {
@@ -19,21 +21,20 @@ export function DemoBanner() {
   };
 
   return (
-    <aside className={cn(styles.banner, collapsed && styles.collapsed)} aria-label="Демо-проект">
+    <aside className={cn(styles.banner, collapsed && styles.collapsed)} aria-label={t('layout.bannerLabel')}>
       <div className={cn('container', styles.inner)}>
         <Icon name="info" size={collapsed ? 16 : 18} className={styles.icon} />
         <p className={styles.text}>
           {collapsed ? (
-            <span className={styles.label}>Демо-проект: покупки невозможны</span>
+            <span className={styles.label}>{t('layout.bannerCollapsed')}</span>
           ) : (
             <>
-              <span className={styles.label}>Демо-проект (портфолио).</span> Товары вымышленные, заказы не
-              выполняются, оплата не принимается.
+              <span className={styles.label}>{t('layout.bannerTitle')}</span> {t('layout.bannerText')}
             </>
           )}
         </p>
         <button type="button" className={styles.toggle} onClick={toggle} aria-expanded={!collapsed}>
-          {collapsed ? 'Подробнее' : 'Свернуть'}
+          {t(collapsed ? 'layout.bannerMore' : 'layout.bannerCollapse')}
           <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={14} />
         </button>
       </div>

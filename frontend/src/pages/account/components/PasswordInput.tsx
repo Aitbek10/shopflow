@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../../../i18n';
 import { cn } from '../../../lib/cn';
 import { Input, type InputProps } from '../../../ui';
 import styles from './PasswordInput.module.css';
@@ -28,8 +29,9 @@ export type PasswordInputProps = Omit<InputProps, 'type' | 'endAdornment' | 'ico
 
 /** Password field with a show/hide toggle. Use inside <FormField> (id/aria wiring is automatic). */
 export function PasswordInput({ className, ...rest }: PasswordInputProps) {
+  const { t } = useI18n();
   const [visible, setVisible] = useState(false);
-  const label = visible ? 'Скрыть пароль' : 'Показать пароль';
+  const label = t(visible ? 'auth.hidePassword' : 'auth.showPassword');
   return (
     <div className={cn(styles.wrap, className)}>
       <Input

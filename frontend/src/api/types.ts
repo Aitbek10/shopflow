@@ -52,6 +52,20 @@ export interface Token {
   token_type: string;
 }
 
+/** Roles of the one-click demo login. */
+export const DEMO_LOGIN_ROLES = ['customer', 'admin'] as const;
+export type DemoLoginRole = (typeof DEMO_LOGIN_ROLES)[number];
+
+/** GET /auth/demo-login */
+export interface DemoLoginStatus {
+  enabled: boolean;
+}
+
+/** POST /auth/demo-login body. */
+export interface DemoLoginRequest {
+  role: DemoLoginRole;
+}
+
 /** Body_login_api_v1_auth_login_post (sent as application/x-www-form-urlencoded). */
 export interface LoginForm {
   /** The user's email. */
@@ -71,6 +85,11 @@ export interface UserRead {
   full_name: string | null;
   is_active: boolean;
   is_admin: boolean;
+  /**
+   * One-click demo account: a temporary personal demo shopper, or the shared READ-ONLY demo admin.
+   * Demo accounts cannot change their profile, log in with a password or write reviews.
+   */
+  is_demo: boolean;
   created_at: DateTimeString;
 }
 
@@ -130,6 +149,19 @@ export interface CategoryUpdate {
   description?: string | null;
 }
 
+/** One row of a product's specifications (comparison table). */
+export interface ProductSpec {
+  /** 1..60 chars, unique per product (case-insensitive). */
+  name: string;
+  /** 1..200 chars. */
+  value: string;
+}
+
+/** Backend limits of `specs`. */
+export const PRODUCT_SPECS_MAX = 30;
+export const PRODUCT_SPEC_NAME_MAX = 60;
+export const PRODUCT_SPEC_VALUE_MAX = 200;
+
 export interface ProductRead {
   id: number;
   name: string;
@@ -144,6 +176,8 @@ export interface ProductRead {
   /** Average rating like "4.33", or null when there are no reviews. */
   rating_avg: DecimalString | null;
   reviews_count: number;
+  /** Specifications in display order (always present, may be empty). */
+  specs: ProductSpec[];
   created_at: DateTimeString;
   updated_at: DateTimeString;
 }
@@ -176,6 +210,8 @@ export interface ProductCreate {
   /** up to 500 chars. */
   image_url?: string | null;
   category_id?: number | null;
+  /** At most 30 rows; default []. */
+  specs?: ProductSpec[];
 }
 
 export interface ProductUpdate {
@@ -187,6 +223,8 @@ export interface ProductUpdate {
   is_active?: boolean | null;
   image_url?: string | null;
   category_id?: number | null;
+  /** Replaces the whole list (null is rejected: send [] to clear). */
+  specs?: ProductSpec[];
 }
 
 /** "rating": best average first, more reviews win a tie, unrated products last. */
@@ -207,6 +245,38 @@ export interface ProductListParams extends PageParams {
   /** Admins only: also return inactive products. */
   include_inactive?: boolean;
 }
+
+/** GET /products/by-ids accepts at most this many ids (more -> 422). */
+export const PRODUCTS_BY_IDS_MAX = 24;
+/** GET /products/{id}/similar: limit 1..12. */
+export const SIMILAR_PRODUCTS_MAX = 12;
+
+// ---------- Search suggestions ----------
+
+/** Product option of GET /products/suggest. */
+export interface ProductSuggestion {
+  id: number;
+  name: string;
+  slug: string;
+  price: DecimalString;
+  image_url: string | null;
+  category: CategoryShort | null;
+}
+
+/** GET /products/suggest?q=&limit= */
+export interface SearchSuggestions {
+  products: ProductSuggestion[];
+  categories: CategoryShort[];
+  /**
+   * Corrected query when the results came from the keyboard-layout fix or typo-tolerant matching
+   * ("Возможно, вы искали: …"); null for plain matches.
+   */
+  did_you_mean: string | null;
+}
+
+/** q: 1..100 chars; limit 1..10. */
+export const SUGGEST_QUERY_MAX = 100;
+export const SUGGEST_LIMIT_MAX = 10;
 
 // ---------- Cart ----------
 

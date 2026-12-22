@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { CategoryRead } from '../../../api/types';
+import { useI18n } from '../../../i18n';
 import { cn } from '../../../lib/cn';
 import { Button, Icon, Input, Skeleton, Switch } from '../../../ui';
 import {
@@ -20,7 +21,7 @@ export interface CatalogFiltersPanelProps {
   onRetryCategories?: () => void;
   onChange: (patch: Partial<CatalogFilters>) => void;
   onReset: () => void;
-  /** Show the "Сбросить фильтры" button at the bottom (the mobile dialog has its own). Default true. */
+  /** Show the "Reset filters" button at the bottom (the mobile dialog has its own). Default true. */
   showReset?: boolean;
   className?: string;
 }
@@ -37,13 +38,14 @@ export function CatalogFiltersPanel({
   showReset = true,
   className,
 }: CatalogFiltersPanelProps) {
+  const { t } = useI18n();
   const radioName = useId();
   const knownCategory = categories?.some((c) => c.slug === filters.category) ?? false;
 
   return (
     <div className={cn(styles.panel, className)}>
       <fieldset className={styles.group}>
-        <legend className={styles.legend}>Категория</legend>
+        <legend className={styles.legend}>{t('common.category')}</legend>
         {categoriesLoading ? (
           <div className={styles.skeletons} aria-hidden="true">
             {Array.from({ length: 5 }, (_, i) => (
@@ -61,7 +63,7 @@ export function CatalogFiltersPanel({
                 checked={!filters.category}
                 onChange={() => onChange({ category: null })}
               />
-              <span>Все товары</span>
+              <span>{t('common.allProducts')}</span>
             </label>
             {categories?.map((category) => (
               <label key={category.id} className={styles.option}>
@@ -77,14 +79,14 @@ export function CatalogFiltersPanel({
               </label>
             ))}
             {filters.category && categories && !knownCategory ? (
-              <p className={styles.note}>Категория «{filters.category}» не найдена.</p>
+              <p className={styles.note}>{t('catalog.unknownCategory', { category: filters.category })}</p>
             ) : null}
             {categoriesError ? (
               <p className={styles.note}>
-                Не удалось загрузить категории.{' '}
+                {t('catalog.categoriesError')}{' '}
                 {onRetryCategories ? (
                   <button type="button" className={styles.inlineButton} onClick={onRetryCategories}>
-                    Повторить
+                    {t('common.retry')}
                   </button>
                 ) : null}
               </p>
@@ -101,9 +103,9 @@ export function CatalogFiltersPanel({
       />
 
       <fieldset className={styles.group}>
-        <legend className={styles.legend}>Наличие</legend>
+        <legend className={styles.legend}>{t('common.availability')}</legend>
         <Switch
-          label="Только в наличии"
+          label={t('common.onlyInStock')}
           checked={filters.inStock}
           onCheckedChange={(checked) => onChange({ inStock: checked })}
         />
@@ -111,7 +113,7 @@ export function CatalogFiltersPanel({
 
       {showReset && activeFilterCount(filters) > 0 ? (
         <Button variant="ghost" iconLeft={<Icon name="close" size={16} />} onClick={onReset} fullWidth>
-          Сбросить фильтры
+          {t('catalog.resetFilters')}
         </Button>
       ) : null}
     </div>
@@ -129,6 +131,7 @@ interface PriceFilterProps {
  * Invalid input or min > max shows an inline hint and is never sent to the API.
  */
 function PriceFilter({ minPrice, maxPrice, onApply }: PriceFilterProps) {
+  const { t, tm } = useI18n();
   const id = useId();
   const minRef = useRef<HTMLInputElement>(null);
   const maxRef = useRef<HTMLInputElement>(null);
@@ -161,11 +164,11 @@ function PriceFilter({ minPrice, maxPrice, onApply }: PriceFilterProps) {
   return (
     <form className={styles.priceForm} onSubmit={onSubmit} noValidate>
       <fieldset className={styles.group}>
-        <legend className={styles.legend}>Цена, {CURRENCY_SIGN}</legend>
+        <legend className={styles.legend}>{t('catalog.priceLegend', { currency: CURRENCY_SIGN })}</legend>
         <div className={styles.priceRow}>
           <div className={styles.priceField}>
             <label htmlFor={`${id}-min`} className={styles.priceLabel}>
-              от
+              {t('catalog.priceMin')}
             </label>
             <Input
               ref={minRef}
@@ -186,7 +189,7 @@ function PriceFilter({ minPrice, maxPrice, onApply }: PriceFilterProps) {
           </span>
           <div className={styles.priceField}>
             <label htmlFor={`${id}-max`} className={styles.priceLabel}>
-              до
+              {t('catalog.priceMax')}
             </label>
             <Input
               ref={maxRef}
@@ -206,17 +209,17 @@ function PriceFilter({ minPrice, maxPrice, onApply }: PriceFilterProps) {
           {error ? (
             <p id={errorId} className={styles.error}>
               <Icon name="alertCircle" size={14} />
-              <span>{error}</span>
+              <span>{tm(error)}</span>
             </p>
           ) : null}
         </div>
         <div className={styles.priceActions}>
           <Button type="submit" variant="secondary" size="sm" disabled={!changed && !error}>
-            Применить
+            {t('common.apply')}
           </Button>
           {hasValue ? (
             <Button variant="ghost" size="sm" onClick={() => onApply('', '')}>
-              Сбросить цену
+              {t('catalog.resetPrice')}
             </Button>
           ) : null}
         </div>

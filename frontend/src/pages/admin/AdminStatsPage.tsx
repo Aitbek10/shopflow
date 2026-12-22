@@ -2,8 +2,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { statsApi } from '../../api';
 import { ORDER_STATUSES, STATS_PERIODS, type SalesStats, type StatsPeriod } from '../../api/types';
-import { formatCount, formatMoney, formatNumber, toNumber } from '../../lib/format';
-import { ORDER_STATUS_LABELS } from '../../lib/orderStatus';
+import { useI18n } from '../../i18n/admin';
+import { formatMoney, formatNumber, toNumber } from '../../lib/format';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import {
@@ -24,9 +24,6 @@ import { SalesBarChart } from './components/SalesBarChart';
 import { formatDayLong, formatOrders, formatRevenue, orderPoints, revenuePoints } from './components/salesChartModel';
 import { useListParams } from './hooks/useListParams';
 import styles from './AdminStatsPage.module.css';
-
-const ORDER_FORMS = ['заказ', 'заказа', 'заказов'] as const;
-const PERIOD_OPTIONS = STATS_PERIODS.map((days) => ({ value: String(days), label: `${days} дней` }));
 
 function parsePeriod(value: string | null): StatsPeriod {
   const n = Number(value);
@@ -57,10 +54,11 @@ function Kpi({ label, value, icon, note, tone = 'default' }: KpiProps) {
 }
 
 function StatsSkeleton() {
+  const { t } = useI18n();
   return (
     <div className={styles.skeleton} aria-busy="true">
       <p role="status" className="visually-hidden">
-        Загрузка статистики…
+        {t('adminStats.loading')}
       </p>
       <div className={styles.kpis}>
         {[0, 1, 2, 3].map((i) => (
@@ -74,6 +72,7 @@ function StatsSkeleton() {
 }
 
 function StatusBreakdown({ stats }: { stats: SalesStats }) {
+  const { t } = useI18n();
   const total = ORDER_STATUSES.reduce((sum, s) => sum + (stats.by_status[s] ?? 0), 0);
   const max = Math.max(1, ...ORDER_STATUSES.map((s) => stats.by_status[s] ?? 0));
   return (
@@ -90,9 +89,9 @@ function StatusBreakdown({ stats }: { stats: SalesStats }) {
               <span className={styles.statusFill} style={{ width: `${(count / max) * 100}%` }} />
             </span>
             <span className={styles.statusCount}>
-              <span className="visually-hidden">{ORDER_STATUS_LABELS[status]}: </span>
+              <span className="visually-hidden">{t(`orderStatus.${status}`)}: </span>
               {formatNumber(count)}
-              <span className={styles.statusShare}> · {share} %</span>
+              <span className={styles.statusShare}> · {t('adminStats.share', { percent: share })}</span>
             </span>
           </li>
         );
@@ -102,6 +101,7 @@ function StatusBreakdown({ stats }: { stats: SalesStats }) {
 }
 
 function TopProducts({ stats }: { stats: SalesStats }) {
+  const { t } = useI18n();
   if (stats.top_products.length === 0) {
     return (
       <EmptyState
@@ -109,21 +109,21 @@ function TopProducts({ stats }: { stats: SalesStats }) {
         plain
         headingAs="h3"
         icon="box"
-        title="Продаж пока нет"
-        description="Товары появятся здесь, когда демо-заказы будут оплачены."
+        title={t('adminStats.noSales')}
+        description={t('adminStats.noSalesText')}
       />
     );
   }
   return (
-    <Table caption="Топ-5 товаров по выручке" captionHidden dense minWidth={420}>
+    <Table caption={t('adminStats.topCaption')} captionHidden dense minWidth={420}>
       <thead>
         <tr>
-          <th scope="col">Товар</th>
+          <th scope="col">{t('product.product')}</th>
           <th scope="col" className={tableCell.num}>
-            Продано, шт.
+            {t('adminStats.colSold')}
           </th>
           <th scope="col" className={tableCell.num}>
-            Выручка
+            {t('adminStats.revenue')}
           </th>
         </tr>
       </thead>
@@ -138,7 +138,7 @@ function TopProducts({ stats }: { stats: SalesStats }) {
                 <Link to={`/admin/products/${product.product_id}`}>{product.name}</Link>
               ) : (
                 <span>
-                  {product.name} <span className={tableCell.muted}>(удалён)</span>
+                  {product.name} <span className={tableCell.muted}>{t('adminStats.deletedProduct')}</span>
                 </span>
               )}
             </th>
@@ -154,7 +154,8 @@ function TopProducts({ stats }: { stats: SalesStats }) {
 }
 
 export default function AdminStatsPage() {
-  useDocumentTitle('Статистика продаж — админ-панель');
+  const { t } = useI18n();
+  useDocumentTitle(t('admin.pageTitle', { section: t('adminStats.title') }));
   const { searchParams, update } = useListParams();
   const days = parsePeriod(searchParams.get('days'));
 
@@ -170,7 +171,7 @@ export default function AdminStatsPage() {
   if (statsQuery.isError && !stats) {
     content = (
       <ErrorState
-        title="Не удалось загрузить статистику"
+        title={t('adminStats.loadError')}
         error={statsQuery.error}
         onRetry={() => void statsQuery.refetch()}
         retrying={statsQuery.isFetching}
@@ -183,35 +184,45 @@ export default function AdminStatsPage() {
     content = (
       <div className={styles.content} aria-busy={busy || undefined}>
         <p className={styles.period}>
-          {formatDayLong(stats.from)} — {formatDayLong(stats.to)} (дни по UTC, сегодня включительно)
+          {t('adminStats.range', { from: formatDayLong(stats.from), to: formatDayLong(stats.to) })}
         </p>
 
-        <h2 className="visually-hidden">Показатели за период</h2>
+        <h2 className="visually-hidden">{t('adminStats.figures')}</h2>
         <div className={styles.kpis}>
           <Kpi
-            label="Выручка"
+            label={t('adminStats.revenue')}
             value={formatMoney(stats.totals.revenue)}
             icon="chart"
-            note="оплаченные заказы, со скидками"
+            note={t('adminStats.revenueNote')}
           />
-          <Kpi label="Заказов" value={formatNumber(stats.totals.orders)} icon="package" note="без отменённых" />
           <Kpi
-            label="Средний чек"
+            label={t('adminStats.orders')}
+            value={formatNumber(stats.totals.orders)}
+            icon="package"
+            note={t('adminStats.ordersNote')}
+          />
+          <Kpi
+            label={t('adminStats.averageOrder')}
             value={toNumber(stats.totals.average_order) > 0 ? formatMoney(stats.totals.average_order) : '—'}
             icon="tag"
           />
-          <Kpi label="Отменено" value={formatNumber(stats.totals.cancelled)} icon="close" tone="muted" />
+          <Kpi
+            label={t('adminStats.cancelled')}
+            value={formatNumber(stats.totals.cancelled)}
+            icon="close"
+            tone="muted"
+          />
         </div>
 
         {empty ? (
           <EmptyState
             icon="chart"
-            title="За этот период заказов нет"
-            description="Оформите демо-заказ на витрине или выберите другой период — графики появятся здесь."
+            title={t('adminStats.empty')}
+            description={t('adminStats.emptyText')}
             action={
               days !== 90 ? (
                 <LinkButton to="/admin/stats?days=90" variant="secondary">
-                  Показать 90 дней
+                  {t('adminStats.showPeriod', { period: t('adminStats.days', { count: 90 }) })}
                 </LinkButton>
               ) : undefined
             }
@@ -220,17 +231,22 @@ export default function AdminStatsPage() {
           <>
             <section className={styles.panel} aria-labelledby="stats-revenue-title">
               <h2 id="stats-revenue-title" className={styles.panelTitle}>
-                Выручка по дням
+                {t('adminStats.byDay', { title: t('adminStats.revenue') })}
               </h2>
-              <SalesBarChart title="Выручка" points={revenuePoints(stats.days)} format={formatRevenue} busy={busy} />
+              <SalesBarChart
+                title={t('adminStats.revenue')}
+                points={revenuePoints(stats.days)}
+                format={formatRevenue}
+                busy={busy}
+              />
             </section>
 
             <section className={styles.panel} aria-labelledby="stats-orders-title">
               <h2 id="stats-orders-title" className={styles.panelTitle}>
-                Заказы по дням
+                {t('adminStats.byDay', { title: t('adminStats.ordersSeries') })}
               </h2>
               <SalesBarChart
-                title="Заказы"
+                title={t('adminStats.ordersSeries')}
                 points={orderPoints(stats.days)}
                 format={formatOrders}
                 integer
@@ -243,24 +259,23 @@ export default function AdminStatsPage() {
             <div className={styles.columns}>
               <section className={styles.panel} aria-labelledby="stats-status-title">
                 <h2 id="stats-status-title" className={styles.panelTitle}>
-                  Заказы по статусам
+                  {t('adminStats.byStatus')}
                 </h2>
                 <StatusBreakdown stats={stats} />
                 <p className={styles.panelNote}>
-                  Всего за период:{' '}
-                  {formatCount(
-                    ORDER_STATUSES.reduce((sum, s) => sum + (stats.by_status[s] ?? 0), 0),
-                    ORDER_FORMS,
-                  )}
-                  .
+                  {t('adminStats.statusTotal', {
+                    orders: t('common.orderCount', {
+                      count: ORDER_STATUSES.reduce((sum, s) => sum + (stats.by_status[s] ?? 0), 0),
+                    }),
+                  })}
                 </p>
               </section>
               <section className={styles.panel} aria-labelledby="stats-top-title">
                 <h2 id="stats-top-title" className={styles.panelTitle}>
-                  Топ-5 товаров
+                  {t('adminStats.top')}
                 </h2>
                 <TopProducts stats={stats} />
-                <p className={styles.panelNote}>Выручка по ценам товаров, до скидок по промокодам.</p>
+                <p className={styles.panelNote}>{t('adminStats.topNote')}</p>
               </section>
             </div>
           </>
@@ -272,20 +287,20 @@ export default function AdminStatsPage() {
   return (
     <>
       <PageHeader
-        title="Статистика продаж"
-        description="Демо-данные: выручка считается по демо-заказам, реальных платежей нет."
-        breadcrumbs={[{ label: 'Админ-панель', to: '/admin' }, { label: 'Статистика' }]}
+        title={t('adminStats.title')}
+        description={t('adminStats.description')}
+        breadcrumbs={[{ label: t('common.adminPanel'), to: '/admin' }, { label: t('layout.adminStats') }]}
       />
       <div className={styles.toolbar}>
         <SegmentedControl
-          label="Период"
-          options={PERIOD_OPTIONS}
+          label={t('adminStats.period')}
+          options={STATS_PERIODS.map((n) => ({ value: String(n), label: t('adminStats.days', { count: n }) }))}
           value={String(days)}
           onChange={(value) => update({ days: value === '30' ? null : value }, { replace: true })}
         />
         {statsQuery.isFetching && stats ? (
           <span className={styles.refreshing} role="status">
-            Обновляем…
+            {t('adminStats.refreshing')}
           </span>
         ) : null}
       </div>

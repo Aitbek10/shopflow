@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
+import { useI18n } from '../../../i18n';
 import { useCategories } from '../../../layout/useCategories';
 import { catalogUrl } from '../../../lib/catalogUrl';
 import { Icon, LinkButton, type IconName } from '../../../ui';
@@ -23,6 +24,7 @@ export function NotFoundState({
   icon = 'search',
   headingAs: Heading = 'h1',
 }: NotFoundStateProps) {
+  const { t } = useI18n();
   const { data: categories } = useCategories();
   const titleId = useId();
 
@@ -40,15 +42,15 @@ export function NotFoundState({
       <p className={styles.description}>{description}</p>
       <div className={styles.actions}>
         <LinkButton to="/catalog" iconRight={<Icon name="arrowRight" size={16} />}>
-          В каталог
+          {t('common.toCatalog')}
         </LinkButton>
         <LinkButton to="/" variant="secondary" iconLeft={<Icon name="home" size={16} />}>
-          На главную
+          {t('common.toHome')}
         </LinkButton>
       </div>
       {categories && categories.length > 0 ? (
-        <nav className={styles.suggestions} aria-label="Популярные категории">
-          <p className={styles.suggestionsTitle}>Или загляните в категории:</p>
+        <nav className={styles.suggestions} aria-label={t('home.popularCategories')}>
+          <p className={styles.suggestionsTitle}>{t('home.orCategories')}</p>
           <ul role="list" className={styles.links}>
             {categories.map((c) => (
               <li key={c.id}>

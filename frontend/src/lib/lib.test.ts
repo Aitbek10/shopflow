@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { translateDetail, translateValidationError } from './errors';
-import { formatCount, formatMoney, plural, sumMoney } from './format';
+import { translate } from '../i18n';
+import { formatMoney, sumMoney } from './format';
 import { getTokenExpiry } from './jwt';
 import { safeNextPath } from './navigation';
 import { canTransition, orderStatusLabel } from './orderStatus';
@@ -23,11 +24,11 @@ describe('format', () => {
   });
 
   it('picks russian plural forms', () => {
-    const forms = ['товар', 'товара', 'товаров'] as const;
-    expect([1, 2, 5, 11, 12, 21, 22, 25, 101, 111].map((n) => plural(n, forms))).toEqual([
+    const noun = (count: number) => translate('common.productCount', { count }).replace(/^\d+ /, '');
+    expect([1, 2, 5, 11, 12, 21, 22, 25, 101, 111].map(noun)).toEqual([
       'товар', 'товара', 'товаров', 'товаров', 'товаров', 'товар', 'товара', 'товаров', 'товар', 'товаров',
     ]);
-    expect(formatCount(3)).toBe('3 товара');
+    expect(translate('common.productCount', { count: 3 })).toBe('3 товара');
   });
 });
 

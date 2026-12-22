@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import { pageRange } from '../lib/pagination';
 import { Icon } from './Icon';
@@ -22,9 +23,10 @@ export function Pagination({
   pageCount,
   onPageChange,
   siblings = 1,
-  label = 'Страницы',
+  label,
   className,
 }: PaginationProps) {
+  const { t } = useI18n();
   if (pageCount <= 1) return null;
   const current = Math.min(Math.max(1, page), pageCount);
   const go = (p: number) => {
@@ -32,7 +34,7 @@ export function Pagination({
   };
 
   return (
-    <nav aria-label={label} className={cn(styles.nav, className)}>
+    <nav aria-label={label ?? t('ui.pages')} className={cn(styles.nav, className)}>
       <ul className={styles.list}>
         <li>
           <button
@@ -40,11 +42,11 @@ export function Pagination({
             className={cn(styles.item, styles.arrow)}
             onClick={() => go(current - 1)}
             disabled={current <= 1}
-            aria-label="Предыдущая страница"
+            aria-label={t('ui.previousPage')}
           >
             <Icon name="chevronLeft" size={18} />
             <span className={styles.arrowText} aria-hidden="true">
-              Назад
+              {t('ui.previous')}
             </span>
           </button>
         </li>
@@ -60,7 +62,7 @@ export function Pagination({
                 className={styles.item}
                 onClick={() => go(p)}
                 aria-current={p === current ? 'page' : undefined}
-                aria-label={`Страница ${p}`}
+                aria-label={t('ui.page', { page: p })}
               >
                 {p}
               </button>
@@ -73,10 +75,10 @@ export function Pagination({
             className={cn(styles.item, styles.arrow)}
             onClick={() => go(current + 1)}
             disabled={current >= pageCount}
-            aria-label="Следующая страница"
+            aria-label={t('ui.nextPage')}
           >
             <span className={styles.arrowText} aria-hidden="true">
-              Вперёд
+              {t('ui.next')}
             </span>
             <Icon name="chevronRight" size={18} />
           </button>

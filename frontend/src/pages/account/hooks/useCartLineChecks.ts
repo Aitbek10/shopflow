@@ -2,6 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import { ApiError, catalogApi, type ProductRead } from '../../../api';
 import type { CartLine } from '../../../cart/CartContext';
 import { MAX_ITEM_QUANTITY } from '../../../cart/guestCart';
+import type { PlainKey } from '../../../i18n';
 import { toNumber } from '../../../lib/format';
 import { queryKeys } from '../../../lib/queryKeys';
 
@@ -94,8 +95,9 @@ export function useCartLineChecks(items: CartLine[], mode: 'guest' | 'server'): 
   };
 }
 
-export const LINE_PROBLEM_TEXT: Record<LineProblem, string> = {
-  unavailable: 'Товар больше недоступен — удалите его из корзины.',
-  out_of_stock: 'Товар закончился — удалите его из корзины.',
-  insufficient: 'В наличии меньше, чем в корзине.',
-};
+/** Texts of the cart line problems. */
+export const LINE_PROBLEM_KEYS = {
+  unavailable: 'cart.problemUnavailable',
+  out_of_stock: 'cart.problemOutOfStock',
+  insufficient: 'cart.problemInsufficient',
+} as const satisfies Record<LineProblem, PlainKey>;

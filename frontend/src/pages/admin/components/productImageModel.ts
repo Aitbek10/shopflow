@@ -1,6 +1,7 @@
 /** Pure helpers of the admin product image uploader. */
 import { API_BASE } from '../../../api/client';
 import { PRODUCT_IMAGE_TYPES } from '../../../api/types';
+import { getLang, translateTo, type Lang } from '../../../i18n/admin';
 import { formatNumber } from '../../../lib/format';
 
 /** `accept` attribute of the file input (never SVG). */
@@ -13,12 +14,13 @@ export function isUploadedProductImage(url: string | null | undefined, productId
   return url === base || url.startsWith(`${base}?`);
 }
 
-/** 1536 -> "1,5 КБ", 2097152 -> "2 МБ". */
-export function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${formatNumber(bytes)} Б`;
+/** 1536 -> "1,5 КБ" / "1.5 KB", 2097152 -> "2 МБ" / "2 MB". */
+export function formatFileSize(bytes: number, lang: Lang = getLang()): string {
+  const size = (value: number) => formatNumber(Math.round(value * 10) / 10, lang);
+  if (bytes < 1024) return translateTo(lang, 'adminProducts.sizeB', { size: size(bytes) });
   const kb = bytes / 1024;
-  if (kb < 1024) return `${formatNumber(Math.round(kb * 10) / 10)} КБ`;
-  return `${formatNumber(Math.round((kb / 1024) * 10) / 10)} МБ`;
+  if (kb < 1024) return translateTo(lang, 'adminProducts.sizeKb', { size: size(kb) });
+  return translateTo(lang, 'adminProducts.sizeMb', { size: size(kb / 1024) });
 }
 
 /** Reads a file as a data: URL for the preview (the CSP allows data: images, not blob:). */

@@ -18,11 +18,11 @@ const product = makeProduct({
   category: categoryShort('laptops'),
 });
 
-function renderEdit() {
+function renderEdit(auth: 'admin' | 'demoAdmin' = 'admin') {
   return renderWithProviders(<AdminProductEditPage />, {
     route: '/admin/products/5',
     path: '/admin/products/:id',
-    auth: 'admin',
+    auth,
     extraRoutes: listRoute,
   });
 }
@@ -38,6 +38,15 @@ function drop(files: File[]) {
   const event = createEvent.drop(zone);
   Object.defineProperty(event, 'dataTransfer', { value: { files, types: ['Files'] } });
   fireEvent(zone, event);
+}
+
+function dragOver() {
+  const zone = screen.getByTestId('image-dropzone');
+  const event = createEvent.dragOver(zone);
+  const dataTransfer = { types: ['Files'], dropEffect: 'move' };
+  Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+  fireEvent(zone, event);
+  return { prevented: event.defaultPrevented, dropEffect: dataTransfer.dropEffect };
 }
 
 describe('productImageModel', () => {
@@ -76,6 +85,21 @@ describe('AdminProductEditPage — product photo', () => {
 
     expect(screen.queryByRole('button', { name: 'Загрузить фото' })).not.toBeInTheDocument();
     expect(api.callsTo('PUT', '/products/5/image')).toHaveLength(0);
+  });
+
+  it('never lets the browser open a file dropped on the photo area, even when it is read-only', async () => {
+    mockFetch([
+      { path: '/categories', body: categories },
+      { path: '/products/5', body: product },
+    ]);
+    const { unmount } = renderEdit();
+    await screen.findByRole('textbox', { name: /^Название/ });
+    expect(dragOver()).toEqual({ prevented: true, dropEffect: 'copy' });
+    unmount();
+
+    renderEdit('demoAdmin');
+    await screen.findByRole('textbox', { name: /^Название/ });
+    expect(dragOver()).toEqual({ prevented: true, dropEffect: 'none' });
   });
 
   it('previews a picked file and uploads it with its content type', async () => {

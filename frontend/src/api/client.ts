@@ -3,17 +3,11 @@
  *
  * - JSON and application/x-www-form-urlencoded bodies
  * - Authorization: Bearer <token> from tokenStore (unless `auth: false`)
- * - Throws ApiError with a ready Russian `message`, raw `detail`, `fieldErrors` (422) and `retryAfter` (429)
+ * - Throws ApiError with a ready `message` in the UI language, raw `detail`, `fieldErrors` (422) and `retryAfter` (429)
  * - On 401 for a request that carried a token, emits the global "unauthorized" event
  */
-import {
-  GENERIC_ERROR_MESSAGE,
-  NETWORK_ERROR_MESSAGE,
-  VALIDATION_ERROR_MESSAGE,
-  messageForStatus,
-  translateDetail,
-  translateValidationError,
-} from '../lib/errors';
+import { messageText, translate, type Message } from '../i18n';
+import { detailMessage, statusMessage, validationMessage } from '../lib/errors';
 import { formatRetryAfter } from '../lib/format';
 import { emitUnauthorized } from './events';
 import { tokenStore } from './tokenStore';
@@ -49,7 +43,8 @@ export interface ApiErrorInit {
   method?: string;
   path?: string;
   retryAfter?: number | null;
-  message?: string;
+  /** Overrides the message built from status and detail. */
+  message?: string | Message;
   cause?: unknown;
 }
 
@@ -58,25 +53,39 @@ export class ApiError extends Error {
   readonly status: number;
   /** Raw `detail` from the response body (string, validation array, or undefined). */
   readonly detail: unknown;
-  /** Field -> Russian message (from 422 `loc`), e.g. { email: "Введите корректный email." }. */
-  readonly fieldErrors: Record<string, string>;
+  /** Field -> translatable message (from 422 `loc`); forms keep these to follow a language switch. */
+  readonly fieldMessages: Readonly<Record<string, Message>>;
   /** Seconds to wait (429 Retry-After), or null. */
   readonly retryAfter: number | null;
   readonly method: string;
   readonly path: string;
+  private readonly customMessage: string | Message | undefined;
 
   constructor(init: ApiErrorInit) {
-    const fieldErrors = extractFieldErrors(init.detail);
-    const message =
-      init.message ?? buildMessage(init.status, init.detail, fieldErrors, init.retryAfter ?? null);
-    super(message, init.cause === undefined ? undefined : { cause: init.cause });
+    // No own `message`: the getter below builds it in the current UI language.
+    super(undefined, init.cause === undefined ? undefined : { cause: init.cause });
     this.name = 'ApiError';
     this.status = init.status;
     this.detail = init.detail;
-    this.fieldErrors = fieldErrors;
+    this.fieldMessages = extractFieldMessages(init.detail);
     this.retryAfter = init.retryAfter ?? null;
     this.method = init.method ?? 'GET';
     this.path = init.path ?? '';
+    this.customMessage = init.message;
+  }
+
+  /** Friendly text in the current UI language. */
+  override get message(): string {
+    const custom = this.customMessage;
+    if (custom !== undefined) return typeof custom === 'string' ? custom : messageText(custom);
+    return buildMessage(this.status, this.detail, this.fieldErrors, this.retryAfter);
+  }
+
+  /** Field -> text in the current UI language, e.g. { email: "Введите корректный email." }. */
+  get fieldErrors(): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(this.fieldMessages ?? {}).map(([field, message]) => [field, messageText(message)]),
+    );
   }
 
   /** The raw detail if it is a plain string (useful for matching specific backend errors). */
@@ -93,7 +102,7 @@ export class ApiError extends Error {
   }
 
   get hasFieldErrors(): boolean {
-    return Object.keys(this.fieldErrors).length > 0;
+    return Object.keys(this.fieldMessages).length > 0;
   }
 }
 
@@ -101,10 +110,10 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
-/** Russian message for any thrown value (ApiError or not). */
-export function errorMessage(error: unknown, fallback = GENERIC_ERROR_MESSAGE): string {
+/** Message in the current UI language for any thrown value (ApiError or not). */
+export function errorMessage(error: unknown, fallback?: string): string {
   if (error instanceof ApiError) return error.message;
-  return fallback;
+  return fallback ?? translate('errors.generic');
 }
 
 function isValidationArray(detail: unknown): detail is ValidationErrorItem[] {
@@ -122,13 +131,13 @@ export function locToField(loc: (string | number)[]): string {
   return parts.map(String).join('.');
 }
 
-function extractFieldErrors(detail: unknown): Record<string, string> {
-  const result: Record<string, string> = {};
+function extractFieldMessages(detail: unknown): Record<string, Message> {
+  const result: Record<string, Message> = {};
   if (!isValidationArray(detail)) return result;
   for (const item of detail) {
     const key = locToField(item.loc);
     if (!key || key in result) continue;
-    result[key] = translateValidationError(item);
+    result[key] = validationMessage(item);
   }
   return result;
 }
@@ -139,18 +148,16 @@ function buildMessage(
   fieldErrors: Record<string, string>,
   retryAfter: number | null,
 ): string {
-  if (status === 0) return NETWORK_ERROR_MESSAGE;
-  let message: string | null = null;
-  if (typeof detail === 'string') message = translateDetail(detail);
-  if (!message && isValidationArray(detail)) {
-    const first = Object.values(fieldErrors)[0];
-    message = Object.keys(fieldErrors).length === 1 && first
-      ? `${VALIDATION_ERROR_MESSAGE} ${first}`
-      : VALIDATION_ERROR_MESSAGE;
+  if (status === 0) return messageText(statusMessage(status));
+  const known = typeof detail === 'string' ? detailMessage(detail) : null;
+  let message = messageText(known ?? statusMessage(status));
+  if (isValidationArray(detail)) {
+    const texts = Object.values(fieldErrors);
+    message = translate('errors.validation');
+    if (texts.length === 1) message = `${message} ${texts[0]}`;
   }
-  if (!message) message = messageForStatus(status);
   if (status === 429 && retryAfter && retryAfter > 0) {
-    message = `${message.replace(/\.$/, '')}. Повторите через ${formatRetryAfter(retryAfter)}`;
+    message = `${message.replace(/\.$/, '')}. ${translate('common.retryIn', { wait: formatRetryAfter(retryAfter) })}`;
   }
   return message;
 }

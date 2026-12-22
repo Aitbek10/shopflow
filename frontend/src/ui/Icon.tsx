@@ -38,6 +38,9 @@ export type IconName =
   | 'headphones'
   | 'house'
   | 'box'
+  | 'compare'
+  | 'clock'
+  | 'sparkles'
   | 'heart'
   | 'star'
   | 'percent'
@@ -230,6 +233,26 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   chart: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />,
+  /** Two columns side by side (product comparison). */
+  compare: (
+    <>
+      <rect x="3.5" y="4" width="7" height="16" rx="1.5" />
+      <rect x="13.5" y="4" width="7" height="16" rx="1.5" />
+      <path d="M6 8.5h2M6 12h2M16 8.5h2M16 12h2" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  sparkles: (
+    <>
+      <path d="M12 3.5 13.8 9 19.5 11 13.8 13 12 18.5 10.2 13 4.5 11 10.2 9 12 3.5Z" />
+      <path d="M19 3.5v3M17.5 5h3M5 17.5v3M3.5 19h3" />
+    </>
+  ),
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

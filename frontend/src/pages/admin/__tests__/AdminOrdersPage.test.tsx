@@ -1,14 +1,22 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ORDER_STATUSES, type OrderRead, type OrderStatus } from '../../../api/types';
-import { ORDER_STATUS_ACTION_LABELS, allowedTransitions } from '../../../lib/orderStatus';
+import { orderStatus } from '../../../i18n/locales/ru/orderStatus';
+import { allowedTransitions } from '../../../lib/orderStatus';
 import { mockFetch, type MockRequest } from '../../../test/fetchMock';
 import { adminUser, customerUser, makeOrder, page } from '../../../test/fixtures';
 import { renderWithProviders } from '../../../test/renderWithProviders';
 import AdminOrdersPage from '../AdminOrdersPage';
 import { OrderStatusControl } from '../components/OrderStatusControl';
 
-const ALL_ACTIONS = Object.values(ORDER_STATUS_ACTION_LABELS);
+const ACTIONS: Record<OrderStatus, string> = {
+  pending: orderStatus.actionPending,
+  paid: orderStatus.actionPaid,
+  shipped: orderStatus.actionShipped,
+  delivered: orderStatus.actionDelivered,
+  cancelled: orderStatus.actionCancelled,
+};
+const ALL_ACTIONS = Object.values(ACTIONS);
 
 describe('OrderStatusControl', () => {
   it.each(ORDER_STATUSES.map((s) => [s] as const))(
@@ -16,7 +24,7 @@ describe('OrderStatusControl', () => {
     (status: OrderStatus) => {
       mockFetch([]);
       renderWithProviders(<OrderStatusControl order={makeOrder({ id: 42 }, status)} />, { auth: 'admin' });
-      const expected = allowedTransitions(status).map((s) => ORDER_STATUS_ACTION_LABELS[s]);
+      const expected = allowedTransitions(status).map((s) => ACTIONS[s]);
 
       if (expected.length === 0) {
         expect(screen.queryByRole('group')).not.toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { MessageResponse, Token, UserCreate, UserRead } from './types';
+import type { DemoLoginRole, DemoLoginStatus, MessageResponse, Token, UserCreate, UserRead } from './types';
 
 /** POST /auth/register -> 201 UserRead. 409 "Email already registered". */
 export function register(data: UserCreate, signal?: AbortSignal): Promise<UserRead> {
@@ -42,4 +42,18 @@ export function confirmPasswordReset(token: string, newPassword: string): Promis
     json: { token, new_password: newPassword },
     auth: false,
   });
+}
+
+/** GET /auth/demo-login -> {"enabled": boolean} (public): is the one-click demo login switched on. */
+export function getDemoLoginStatus(signal?: AbortSignal): Promise<DemoLoginStatus> {
+  return request<DemoLoginStatus>('/auth/demo-login', { auth: false, signal });
+}
+
+/**
+ * POST /auth/demo-login {"role"} -> Token (same shape as /auth/login).
+ * "customer": a NEW personal temporary demo shopper every time; "admin": the shared READ-ONLY demo admin.
+ * 404 "Demo login is disabled", 429 (+ Retry-After) when asked too often.
+ */
+export function demoLogin(role: DemoLoginRole, signal?: AbortSignal): Promise<Token> {
+  return request<Token>('/auth/demo-login', { method: 'POST', json: { role }, auth: false, signal });
 }

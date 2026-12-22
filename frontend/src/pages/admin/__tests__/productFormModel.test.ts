@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeProduct, categoryShort } from '../../../test/fixtures';
+import { errorText, errorTexts } from '../../../test/messages';
 import {
   EMPTY_PRODUCT_VALUES,
   buildCreatePayload,
@@ -24,36 +25,37 @@ describe('product form model', () => {
     expect(parsePrice('1 290,5')).toEqual({ value: '1290.50' });
     expect(parsePrice('0')).toEqual({ value: '0.00' });
     expect(parsePrice('00012.30')).toEqual({ value: '12.30' });
-    expect(parsePrice('12.345').error).toBe('Не более 2 знаков после запятой.');
-    expect(parsePrice('-5').error).toBe('Цена не может быть отрицательной.');
-    expect(parsePrice('abc').error).toMatch(/Введите цену числом/);
-    expect(parsePrice('').error).toBe('Укажите цену.');
-    expect(parsePrice('123456789').error).toBe('Слишком большая цена.');
+    expect(errorText(parsePrice('12.345').error)).toBe('Не более 2 знаков после запятой.');
+    expect(errorText(parsePrice('-5').error)).toBe('Цена не может быть отрицательной.');
+    expect(errorText(parsePrice('abc').error)).toMatch(/Введите цену числом/);
+    expect(errorText(parsePrice('').error)).toBe('Укажите цену.');
+    expect(errorText(parsePrice('123456789').error)).toBe('Слишком большая цена.');
     expect(parsePrice('99999999.99')).toEqual({ value: '99999999.99' });
   });
 
   it('validates every field with the backend limits', () => {
-    expect(validateProduct(EMPTY_PRODUCT_VALUES)).toEqual({
+    expect(errorTexts(validateProduct(EMPTY_PRODUCT_VALUES))).toEqual({
       name: 'Введите название товара.',
       slug: 'Укажите slug — адрес страницы на витрине.',
       price: 'Укажите цену.',
     });
-    const errors = validateProduct({
-      ...EMPTY_PRODUCT_VALUES,
-      name: 'x'.repeat(201),
-      slug: 'Bad slug',
-      price: '10',
-      stock: '-1',
-      imageUrl: 'ftp://example.com/a.png',
-    });
+    const errors = errorTexts(
+      validateProduct({
+        ...EMPTY_PRODUCT_VALUES,
+        name: 'x'.repeat(201),
+        slug: 'Bad slug',
+        price: '10',
+        stock: '-1',
+        imageUrl: 'ftp://example.com/a.png',
+      }),
+    );
     expect(errors.name).toBe('Не более 200 символов.');
     expect(errors.slug).toMatch(/Только строчные латинские буквы/);
     expect(errors.stock).toBe('Введите целое неотрицательное число.');
     expect(errors.imageUrl).toMatch(/https:\/\/ или \//);
     expect(validateProduct({ ...EMPTY_PRODUCT_VALUES, name: 'A', slug: 'a--b', price: '1' }).slug).toBeDefined();
-    expect(validateProduct({ ...EMPTY_PRODUCT_VALUES, name: 'A', slug: 'a-b-1', price: '1', stock: '2147483648' }).stock).toBe(
-      'Слишком большое число.',
-    );
+    const bigStock = { ...EMPTY_PRODUCT_VALUES, name: 'A', slug: 'a-b-1', price: '1', stock: '2147483648' };
+    expect(errorText(validateProduct(bigStock).stock)).toBe('Слишком большое число.');
   });
 
   it('accepts https and root-relative image URLs only', () => {
@@ -63,7 +65,7 @@ describe('product form model', () => {
     expect(validateImageUrl('//example.com/a.png')).not.toBeNull();
     expect(validateImageUrl('javascript:alert(1)')).not.toBeNull();
     expect(validateImageUrl('https://exa mple.com')).not.toBeNull();
-    expect(validateImageUrl('http://example.com/a.png')).toMatch(/https:\/\//);
+    expect(errorText(validateImageUrl('http://example.com/a.png'))).toMatch(/https:\/\//);
     expect(validateImageUrl('/\\example.com/a.png')).not.toBeNull();
     expect(validateImageUrl('/api/v1/products/5/image?v=0123456789ab')).toBeNull();
   });
@@ -79,6 +81,7 @@ describe('product form model', () => {
         isActive: false,
         imageUrl: '   ',
         description: '  ',
+        specs: [],
       }),
     ).toEqual({
       name: 'Наушники Echo',
@@ -89,6 +92,7 @@ describe('product form model', () => {
       is_active: false,
       image_url: null,
       category_id: 3,
+      specs: [],
     });
   });
 
@@ -123,7 +127,7 @@ describe('product form model', () => {
 
 describe('category form model', () => {
   it('validates name and slug and patches only changed fields', () => {
-    expect(validateCategory({ name: ' ', slug: 'Аудио', description: '' })).toEqual({
+    expect(errorTexts(validateCategory({ name: ' ', slug: 'Аудио', description: '' }))).toEqual({
       name: 'Введите название категории.',
       slug: expect.stringMatching(/Только строчные латинские буквы/),
     });

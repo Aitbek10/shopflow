@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { emitUnauthorized } from '../api/events';
 import { tokenStore } from '../api/tokenStore';
+import { I18nProvider } from '../i18n';
 import { STORAGE_KEYS } from '../lib/storage';
 import { mockFetch } from '../test/fetchMock';
 import { customerUser, token } from '../test/fixtures';
@@ -28,22 +29,24 @@ function Probe() {
 
 function renderAuth(route = '/') {
   return render(
-    <QueryClientProvider client={createTestQueryClient()}>
-      <MemoryRouter initialEntries={[route]}>
-        <ToastProvider>
-          <AuthProvider>
-            <Routes>
-              <Route path="/" element={<Probe />} />
-              <Route path="/login" element={<p>login page</p>} />
-              <Route element={<RequireAuth />}>
-                <Route path="/account" element={<Probe />} />
-              </Route>
-            </Routes>
-            <LocationDisplay />
-          </AuthProvider>
-        </ToastProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <I18nProvider>
+      <QueryClientProvider client={createTestQueryClient()}>
+        <MemoryRouter initialEntries={[route]}>
+          <ToastProvider>
+            <AuthProvider>
+              <Routes>
+                <Route path="/" element={<Probe />} />
+                <Route path="/login" element={<p>login page</p>} />
+                <Route element={<RequireAuth />}>
+                  <Route path="/account" element={<Probe />} />
+                </Route>
+              </Routes>
+              <LocationDisplay />
+            </AuthProvider>
+          </ToastProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nProvider>,
   );
 }
 

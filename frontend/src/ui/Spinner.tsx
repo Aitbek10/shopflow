@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import styles from './Spinner.module.css';
 
@@ -14,15 +15,16 @@ export interface SpinnerProps {
 
 export function Spinner({
   size = 'md',
-  label = 'Загрузка…',
+  label,
   showLabel = false,
   centered = false,
   className,
 }: SpinnerProps) {
+  const { t } = useI18n();
   return (
     <span role="status" className={cn(styles.root, centered && styles.centered, className)}>
       <span className={cn(styles.circle, styles[size])} aria-hidden="true" />
-      <span className={showLabel ? undefined : 'visually-hidden'}>{label}</span>
+      <span className={showLabel ? undefined : 'visually-hidden'}>{label ?? t('ui.loading')}</span>
     </span>
   );
 }

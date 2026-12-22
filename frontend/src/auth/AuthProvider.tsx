@@ -5,9 +5,9 @@ import * as authApi from '../api/auth';
 import { ApiError } from '../api/client';
 import { onUnauthorized } from '../api/events';
 import { tokenStore } from '../api/tokenStore';
-import type { UserCreate, UserRead } from '../api/types';
+import type { DemoLoginRole, UserCreate, UserRead } from '../api/types';
 import * as usersApi from '../api/users';
-import { SESSION_EXPIRED_MESSAGE } from '../lib/errors';
+import { translate } from '../i18n';
 import { getTokenExpiry, isTokenExpired } from '../lib/jwt';
 import { loginPath } from '../lib/navigation';
 import { queryKeys } from '../lib/queryKeys';
@@ -80,17 +80,33 @@ export function AuthProvider({ children }: AuthProviderProps) {
     staleTime: 5 * 60 * 1000,
   });
 
-  const login = useCallback(
-    async (email: string, password: string): Promise<UserRead> => {
-      const { access_token } = await authApi.login(email.trim(), password);
-      const user = await usersApi.getMe({ token: access_token });
+  /** Shared post-login flow: load the user with the new token, then switch the session to it. */
+  const startSession = useCallback(
+    async (accessToken: string): Promise<UserRead> => {
+      const user = await usersApi.getMe({ token: accessToken });
       clearUserData();
-      tokenStore.set(access_token);
+      tokenStore.set(accessToken);
       queryClient.setQueryData(queryKeys.me, user);
-      setToken(access_token);
+      setToken(accessToken);
       return user;
     },
     [queryClient, clearUserData],
+  );
+
+  const login = useCallback(
+    async (email: string, password: string): Promise<UserRead> => {
+      const { access_token } = await authApi.login(email.trim(), password);
+      return startSession(access_token);
+    },
+    [startSession],
+  );
+
+  const demoLogin = useCallback(
+    async (role: DemoLoginRole): Promise<UserRead> => {
+      const { access_token } = await authApi.demoLogin(role);
+      return startSession(access_token);
+    },
+    [startSession],
   );
 
   const register = useCallback(
@@ -129,7 +145,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       onUnauthorized(() => {
         if (!tokenStore.get()) return; // already logged out (parallel 401s)
         logout();
-        toast.error(SESSION_EXPIRED_MESSAGE);
+        toast.error(translate('errors.sessionExpired'));
         const { pathname, search } = locationRef.current;
         if (pathname !== '/login') navigate(loginPath(pathname + search), { replace: true });
       }),
@@ -160,7 +176,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const timer = window.setTimeout(() => {
       if (tokenStore.get() !== token) return;
       logout();
-      toast.info(SESSION_EXPIRED_MESSAGE);
+      toast.info(translate('errors.sessionExpired'));
     }, Math.max(0, delay));
     return () => window.clearTimeout(timer);
   }, [token, logout, toast]);
@@ -181,15 +197,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
       status,
       isAuthenticated: status === 'authenticated',
       isAdmin: status === 'authenticated' && Boolean(user?.is_admin),
+      isDemo: status === 'authenticated' && Boolean(user?.is_demo),
+      isDemoAdmin: status === 'authenticated' && Boolean(user?.is_demo && user.is_admin),
       error: status === 'error' ? meQuery.error : null,
       login,
+      demoLogin,
       register,
       logout,
       updateToken,
       setUser,
       refreshUser,
     }),
-    [user, token, status, meQuery.error, login, register, logout, updateToken, setUser, refreshUser],
+    [user, token, status, meQuery.error, login, demoLogin, register, logout, updateToken, setUser, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

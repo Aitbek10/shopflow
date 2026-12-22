@@ -2,9 +2,9 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ApiError, catalogApi, errorMessage, ordersApi, type OrderItemRead, type ProductRead } from '../../api';
+import { useI18n } from '../../i18n';
 import { productUrl } from '../../lib/catalogUrl';
-import { DEMO_ORDER_PLACED_NOTE } from '../../lib/demo';
-import { formatCount, formatDateTime, formatMoney, formatOrderNumber } from '../../lib/format';
+import { formatDateTime, formatMoney, formatOrderNumber } from '../../lib/format';
 import { canCustomerCancel } from '../../lib/orderStatus';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -29,8 +29,6 @@ import { OrderTimeline } from './components/OrderTimeline';
 import { isJustPlaced } from './links';
 import styles from './OrderPage.module.css';
 
-const ORDERS_CRUMB = { label: 'Мои заказы', to: '/account/orders' };
-
 function parseOrderId(raw: string | undefined): number | null {
   if (!raw || !/^\d{1,10}$/.test(raw)) return null;
   const id = Number(raw);
@@ -54,25 +52,34 @@ function useOrderedProducts(items: OrderItemRead[] | undefined): Map<number, Pro
   return map;
 }
 
-function NotFound({ id }: { id: string | undefined }) {
+function NotFound({ id }: { id: number | null }) {
+  const { t } = useI18n();
   return (
     <div className="container page">
-      <PageHeader title="Заказ не найден" breadcrumbs={[{ label: 'Главная', to: '/' }, ORDERS_CRUMB, { label: 'Заказ' }]} />
+      <PageHeader
+        title={t('orders.notFoundTitle')}
+        breadcrumbs={[
+          { label: t('common.home'), to: '/' },
+          { label: t('common.myOrders'), to: '/account/orders' },
+          { label: t('orders.order') },
+        ]}
+      />
       <EmptyState
         icon="package"
-        title={id ? `Заказа № ${id} нет среди ваших заказов` : 'Такого заказа нет'}
-        description="Возможно, ссылка устарела или заказ оформлен с другого аккаунта."
-        action={<LinkButton to="/account/orders">Мои заказы</LinkButton>}
+        title={id === null ? t('orders.notFoundAny') : t('orders.notFoundId', { number: formatOrderNumber(id) })}
+        description={t('orders.notFoundText')}
+        action={<LinkButton to="/account/orders">{t('common.myOrders')}</LinkButton>}
       />
     </div>
   );
 }
 
 function OrderSkeleton() {
+  const { t } = useI18n();
   return (
     <div className={styles.layout}>
       <span className="visually-hidden" role="status">
-        Загружаем заказ…
+        {t('orders.loading')}
       </span>
       <div className={styles.main}>
         <Card padding="lg">
@@ -90,6 +97,7 @@ function OrderSkeleton() {
 }
 
 export default function OrderPage() {
+  const { t } = useI18n();
   const { id: rawId } = useParams();
   const orderId = parseOrderId(rawId);
   const location = useLocation();
@@ -106,7 +114,9 @@ export default function OrderPage() {
   });
   const products = useOrderedProducts(order?.items);
 
-  useDocumentTitle(orderId ? `Заказ ${formatOrderNumber(orderId)}` : 'Заказ');
+  useDocumentTitle(
+    orderId ? t('orders.orderTitle', { number: formatOrderNumber(orderId) }) : t('orders.order'),
+  );
 
   // Move focus to the thank-you message right after checkout (screen readers announce it).
   useEffect(() => {
@@ -119,7 +129,7 @@ export default function OrderPage() {
       queryClient.setQueryData(queryKeys.orders.detail(updated.id), updated);
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all }); // stock returned
-      toast.success(`Заказ ${formatOrderNumber(updated.id)} отменён`);
+      toast.success(t('orders.cancelled', { number: formatOrderNumber(updated.id) }));
     },
     onError: (e) => {
       toast.error(errorMessage(e));
@@ -129,21 +139,26 @@ export default function OrderPage() {
     onSettled: () => setConfirmCancel(false),
   });
 
-  if (orderId === null) return <NotFound id={undefined} />;
-  if (isError && error instanceof ApiError && error.status === 404) return <NotFound id={String(orderId)} />;
+  if (orderId === null) return <NotFound id={null} />;
+  if (isError && error instanceof ApiError && error.status === 404) return <NotFound id={orderId} />;
 
   const number = formatOrderNumber(orderId);
-  const breadcrumbs = [{ label: 'Главная', to: '/' }, ORDERS_CRUMB, { label: `Заказ ${number}` }];
+  const title = t('orders.orderTitle', { number });
+  const breadcrumbs = [
+    { label: t('common.home'), to: '/' },
+    { label: t('common.myOrders'), to: '/account/orders' },
+    { label: title },
+  ];
 
   if (isPending || isError) {
     return (
       <div className="container page">
-        <PageHeader title={`Заказ ${number}`} breadcrumbs={breadcrumbs} />
+        <PageHeader title={title} breadcrumbs={breadcrumbs} />
         {isPending ? (
           <OrderSkeleton />
         ) : (
           <ErrorState
-            title="Не удалось загрузить заказ"
+            title={t('orders.loadError')}
             error={error}
             onRetry={() => void refetch()}
             retrying={isFetching}
@@ -159,9 +174,9 @@ export default function OrderPage() {
   return (
     <div className="container page">
       <PageHeader
-        title={`Заказ ${number}`}
+        title={title}
         breadcrumbs={breadcrumbs}
-        description={`Оформлен ${formatDateTime(order.created_at)} · демо-заказ`}
+        description={t('orders.placedAt', { date: formatDateTime(order.created_at) })}
         actions={<OrderStatusBadge status={order.status} size="md" />}
       />
 
@@ -172,17 +187,15 @@ export default function OrderPage() {
           </span>
           <div className={styles.thanksBody}>
             <h2 id="order-thanks-title" ref={thanksRef} tabIndex={-1} className={styles.thanksTitle}>
-              Спасибо за заказ!
+              {t('orders.thanksTitle')}
             </h2>
-            <p>
-              Демо-заказ {number} оформлен. {DEMO_ORDER_PLACED_NOTE}
-            </p>
+            <p>{t('orders.thanksText', { number, note: t('demo.orderPlacedNote') })}</p>
             <div className={styles.thanksActions}>
               <LinkButton to="/catalog" variant="secondary" size="sm">
-                Продолжить покупки
+                {t('cart.continueShopping')}
               </LinkButton>
               <LinkButton to="/account/orders" variant="ghost" size="sm">
-                Все заказы
+                {t('orders.allOrders')}
               </LinkButton>
             </div>
           </div>
@@ -194,38 +207,38 @@ export default function OrderPage() {
           <Card as="section" padding="lg" aria-labelledby="order-status-title">
             <div className={styles.sectionHead}>
               <h2 id="order-status-title" className={styles.sectionTitle}>
-                Статус заказа
+                {t('orders.status')}
               </h2>
             </div>
             <OrderTimeline order={order} />
             <p className={styles.statusNote}>
               {order.status === 'pending'
-                ? 'Оплачивать демо-заказ не нужно: статусы меняет администратор демо-проекта, а неоплаченные заказы через некоторое время отменяются автоматически.'
+                ? t('orders.notePending')
                 : order.status === 'cancelled'
-                  ? 'Заказ отменён, товары вернулись в наличие.'
-                  : 'Статусы демо-заказа меняет администратор демо-проекта; реальной доставки нет.'}
+                  ? t('orders.noteCancelled')
+                  : t('orders.noteOther')}
             </p>
           </Card>
 
           <Card as="section" padding="none" aria-labelledby="order-items-title" className={styles.itemsCard}>
             <div className={styles.itemsHead}>
               <h2 id="order-items-title" className={styles.sectionTitle}>
-                Состав заказа
+                {t('orders.items')}
               </h2>
-              <span className="muted text-sm">{formatCount(itemsCount)}</span>
+              <span className="muted text-sm">{t('common.productCount', { count: itemsCount })}</span>
             </div>
-            <Table caption="Товары в заказе" captionHidden minWidth={520}>
+            <Table caption={t('orders.itemsCaption')} captionHidden minWidth={520}>
               <thead>
                 <tr>
-                  <th scope="col">Товар</th>
+                  <th scope="col">{t('orders.colProduct')}</th>
                   <th scope="col" className={tableCell.num}>
-                    Цена
+                    {t('common.price')}
                   </th>
                   <th scope="col" className={tableCell.num}>
-                    Кол-во
+                    {t('orders.colQuantity')}
                   </th>
                   <th scope="col" className={tableCell.num}>
-                    Сумма
+                    {t('orders.colSum')}
                   </th>
                 </tr>
               </thead>
@@ -252,7 +265,7 @@ export default function OrderPage() {
                               <span>{item.product_name}</span>
                             )}
                             {item.product_id === null ? (
-                              <span className={styles.itemNote}>товар удалён из каталога</span>
+                              <span className={styles.itemNote}>{t('orders.itemDeleted')}</span>
                             ) : null}
                           </span>
                         </span>
@@ -271,13 +284,13 @@ export default function OrderPage() {
                   <>
                     <tr>
                       <th scope="row" colSpan={3} className={styles.totalLabel}>
-                        Товары
+                        {t('common.products')}
                       </th>
                       <td className={tableCell.num}>{formatMoney(order.subtotal)}</td>
                     </tr>
                     <tr className={styles.discountRow}>
                       <th scope="row" colSpan={3} className={styles.totalLabel}>
-                        Скидка по промокоду {order.promo_code}
+                        {t('cart.promoDiscount', { code: order.promo_code })}
                       </th>
                       <td className={tableCell.num}>−{formatMoney(order.discount_amount)}</td>
                     </tr>
@@ -285,7 +298,7 @@ export default function OrderPage() {
                 ) : null}
                 <tr>
                   <th scope="row" colSpan={3} className={styles.totalLabel}>
-                    Итого
+                    {t('common.total')}
                   </th>
                   <td className={tableCell.num}>
                     <Price value={order.total_amount} size="md" />
@@ -295,34 +308,34 @@ export default function OrderPage() {
             </Table>
             <p className={styles.tableNote}>
               <Icon name="info" size={16} />
-              <span>Цены зафиксированы на момент оформления. Оплата не списывается — это демо-заказ.</span>
+              <span>{t('orders.pricesNote')}</span>
             </p>
           </Card>
         </div>
 
-        <aside className={styles.aside} aria-label="Детали заказа">
+        <aside className={styles.aside} aria-label={t('orders.details')}>
           <Card as="section" padding="lg" aria-labelledby="order-shipping-title" className={styles.sideCard}>
             <h2 id="order-shipping-title" className={styles.sectionTitle}>
-              Адрес и контакты
+              {t('orders.contacts')}
             </h2>
             <dl className={styles.details}>
               <div>
-                <dt>Адрес</dt>
+                <dt>{t('orders.address')}</dt>
                 <dd className={styles.multiline}>{order.shipping_address}</dd>
               </div>
               <div>
-                <dt>Телефон</dt>
-                <dd>{order.contact_phone || <span className="muted">не указан</span>}</dd>
+                <dt>{t('orders.phone')}</dt>
+                <dd>{order.contact_phone || <span className="muted">{t('orders.phoneNone')}</span>}</dd>
               </div>
               {order.comment ? (
                 <div>
-                  <dt>Комментарий</dt>
+                  <dt>{t('orders.comment')}</dt>
                   <dd className={styles.multiline}>{order.comment}</dd>
                 </div>
               ) : null}
               {order.updated_at !== order.created_at ? (
                 <div>
-                  <dt>Обновлён</dt>
+                  <dt>{t('orders.updated')}</dt>
                   <dd>
                     <time dateTime={order.updated_at}>{formatDateTime(order.updated_at)}</time>
                   </dd>
@@ -333,30 +346,30 @@ export default function OrderPage() {
 
           {cancellable ? (
             <Card padding="lg" className={styles.sideCard}>
-              <p className={styles.sideNote}>Пока заказ не оплачен, его можно отменить.</p>
+              <p className={styles.sideNote}>{t('orders.cancelHint')}</p>
               <Button
                 variant="secondary"
                 fullWidth
                 iconLeft={<Icon name="close" size={16} />}
                 onClick={() => setConfirmCancel(true)}
               >
-                Отменить заказ
+                {t('orders.cancel')}
               </Button>
             </Card>
           ) : null}
 
           <LinkButton to="/account/orders" variant="ghost" iconLeft={<Icon name="arrowLeft" size={16} />}>
-            Ко всем заказам
+            {t('orders.backToOrders')}
           </LinkButton>
         </aside>
       </div>
 
       <ConfirmDialog
         open={confirmCancel}
-        title={`Отменить заказ ${number}?`}
-        message="Заказ получит статус «Отменён», товары вернутся в наличие. Это действие нельзя отменить."
-        confirmLabel="Отменить заказ"
-        cancelLabel="Не отменять"
+        title={t('orders.cancelTitle', { number })}
+        message={t('orders.cancelText')}
+        confirmLabel={t('orders.cancel')}
+        cancelLabel={t('orders.keep')}
         tone="danger"
         loading={cancel.isPending}
         onConfirm={() => cancel.mutate(order.id)}

@@ -1,13 +1,15 @@
 /**
- * Test renderer with QueryClient, MemoryRouter, Toasts and injectable Auth/Cart state.
+ * Test renderer with I18n, QueryClient, MemoryRouter, Toasts and injectable Auth/Cart state.
  *
  *   const { user, auth, cart } = renderWithProviders(<CartPage />, {
  *     route: '/cart',
- *     auth: 'customer',                       // 'anonymous' | 'customer' | 'admin' | Partial<AuthContextValue>
+ *     auth: 'customer',                       // 'anonymous' | 'customer' | 'admin' | 'demoCustomer' | 'demoAdmin' | Partial<AuthContextValue>
  *     cart: { items: [makeCartLine(products[0], 2)] },  // fake cart (vi.fn methods) or 'real'
  *   });
  *   await user.click(screen.getByRole('button', { name: 'Оформить заказ' }));
  *   expect(screen.getByTestId('location')).toHaveTextContent('/checkout');
+ *
+ * The UI language is Russian; pass { lang: 'en' } to render the English version.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderOptions } from '@testing-library/react';
@@ -22,8 +24,9 @@ import { CartProvider } from '../cart/CartProvider';
 import type { GuestCartItem } from '../cart/guestCart';
 import { FavoritesContext, type FavoritesContextValue } from '../favorites/FavoritesContext';
 import { FavoritesProvider } from '../favorites/FavoritesProvider';
+import { I18nProvider, getLang, setLang, type Lang } from '../i18n';
 import { ToastProvider } from '../ui/Toasts';
-import { adminUser, customerUser, token } from './fixtures';
+import { adminUser, customerUser, demoAdminUser, demoCustomerUser, token } from './fixtures';
 
 export function createTestQueryClient(): QueryClient {
   return new QueryClient({
@@ -34,16 +37,19 @@ export function createTestQueryClient(): QueryClient {
   });
 }
 
-export type FakeAuthPreset = 'anonymous' | 'customer' | 'admin';
+export type FakeAuthPreset = 'anonymous' | 'customer' | 'admin' | 'demoCustomer' | 'demoAdmin';
+
+const PRESET_USERS: Record<Exclude<FakeAuthPreset, 'anonymous'>, UserRead> = {
+  customer: customerUser,
+  admin: adminUser,
+  demoCustomer: demoCustomerUser,
+  demoAdmin: demoAdminUser,
+};
 
 /** A complete AuthContextValue with vi.fn() actions. */
 export function createFakeAuth(input: FakeAuthPreset | Partial<AuthContextValue> = 'anonymous'): AuthContextValue {
   const overrides: Partial<AuthContextValue> =
-    typeof input === 'string'
-      ? input === 'anonymous'
-        ? {}
-        : { user: input === 'admin' ? adminUser : customerUser }
-      : input;
+    typeof input === 'string' ? (input === 'anonymous' ? {} : { user: PRESET_USERS[input] }) : input;
   const user: UserRead | null = overrides.user ?? null;
   const status = overrides.status ?? (user ? 'authenticated' : 'anonymous');
   return {
@@ -52,8 +58,11 @@ export function createFakeAuth(input: FakeAuthPreset | Partial<AuthContextValue>
     status,
     isAuthenticated: status === 'authenticated',
     isAdmin: status === 'authenticated' && Boolean(user?.is_admin),
+    isDemo: status === 'authenticated' && Boolean(user?.is_demo),
+    isDemoAdmin: status === 'authenticated' && Boolean(user?.is_demo && user.is_admin),
     error: null,
     login: vi.fn(async () => user ?? customerUser),
+    demoLogin: vi.fn(async (role) => (role === 'admin' ? demoAdminUser : demoCustomerUser)),
     register: vi.fn(async () => user ?? customerUser),
     logout: vi.fn(),
     updateToken: vi.fn(),
@@ -112,6 +121,8 @@ export function LocationDisplay() {
 }
 
 export interface ProvidersOptions {
+  /** UI language. Default "ru". */
+  lang?: Lang;
   /** Initial URL. Default "/". */
   route?: string;
   /** Route pattern for `ui` (enables useParams), e.g. "/product/:slug". Default "*". */
@@ -159,6 +170,7 @@ export function renderWithProviders(
 export function renderWithProviders(
   ui: ReactElement,
   {
+    lang = 'ru',
     route = '/',
     path = '*',
     extraRoutes,
@@ -171,6 +183,7 @@ export function renderWithProviders(
     ...renderOptions
   }: RenderProvidersOptions = {},
 ): RenderProvidersResult & { cart: CartContextValue | null } {
+  if (getLang() !== lang) setLang(lang);
   const auth = createFakeAuth(authInput);
   const cart = cartInput === 'real' ? null : createFakeCart(cartInput);
   const favorites = favoritesInput === 'real' ? null : createFakeFavorites(favoritesInput);
@@ -190,26 +203,28 @@ export function renderWithProviders(
     );
 
   const tree = (
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[route]}>
-        <ToastProvider>
-          <AuthContext.Provider value={auth}>
-            {cartLayer(
-              favoritesLayer(
-                <>
-                  <Routes>
-                    <Route path={path} element={ui} />
-                    {path !== '*' ? <Route path="*" element={null} /> : null}
-                    {extraRoutes}
-                  </Routes>
-                  <LocationDisplay />
-                </>,
-              ),
-            )}
-          </AuthContext.Provider>
-        </ToastProvider>
-      </MemoryRouter>
-    </QueryClientProvider>
+    <I18nProvider>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[route]}>
+          <ToastProvider>
+            <AuthContext.Provider value={auth}>
+              {cartLayer(
+                favoritesLayer(
+                  <>
+                    <Routes>
+                      <Route path={path} element={ui} />
+                      {path !== '*' ? <Route path="*" element={null} /> : null}
+                      {extraRoutes}
+                    </Routes>
+                    <LocationDisplay />
+                  </>,
+                ),
+              )}
+            </AuthContext.Provider>
+          </ToastProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nProvider>
   );
 
   const result = render(tree, renderOptions);

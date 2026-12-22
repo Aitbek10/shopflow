@@ -19,6 +19,7 @@ function CartProbe() {
       <p data-testid="mode">{cart.mode}</p>
       <p data-testid="count">{cart.totalQuantity}</p>
       <p data-testid="amount">{cart.totalAmount}</p>
+      <p data-testid="merging">{String(cart.isMerging)}</p>
       <ul>
         {cart.items.map((i) => (
           <li key={i.productId}>
@@ -101,6 +102,19 @@ describe('CartProvider', () => {
     });
     expect(await screen.findByText('Не все товары перенесены в корзину')).toBeInTheDocument();
     expect(screen.getByText(/«Смартфон Nova X1»/)).toBeInTheDocument();
+  });
+
+  it('keeps the guest cart for later when the read-only demo admin logs in, without a merge in progress', async () => {
+    const api = mockFetch([{ path: '/cart', body: makeCart([]) }]);
+    const item = { product: toGuestProduct(phone), quantity: 1 };
+    window.localStorage.setItem(STORAGE_KEYS.guestCart, JSON.stringify([item]));
+    renderWithProviders(<CartProbe />, { cart: 'real', auth: 'demoAdmin' });
+    expect(screen.getByTestId('mode')).toHaveTextContent('server');
+    await waitFor(() => expect(api.callsTo('GET', '/cart')).toHaveLength(1));
+    // Otherwise the cart, the checkout and the favorites would wait for the merge forever.
+    expect(screen.getByTestId('merging')).toHaveTextContent('false');
+    expect(api.callsTo('POST', '/cart/items')).toHaveLength(0);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEYS.guestCart) ?? '[]')).toHaveLength(1);
   });
 
   it('uses the server cart when logged in (optimistic quantity update)', async () => {

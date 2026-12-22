@@ -4,7 +4,7 @@ import { catalogApi, favoritesApi, isApiError } from '../../api';
 import type { ProductRead } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { useFavorites } from '../../favorites/FavoritesContext';
-import { formatCount } from '../../lib/format';
+import { useI18n } from '../../i18n';
 import { loginPath } from '../../lib/navigation';
 import { pageCount, pageToOffset, parsePage } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
@@ -15,20 +15,22 @@ import { AccountNav } from './components/AccountNav';
 import styles from './FavoritesPage.module.css';
 
 export const FAVORITES_PAGE_SIZE = 12;
-const BREADCRUMBS = [{ label: 'Главная', to: '/' }, { label: 'Избранное' }];
 
-const EMPTY = (
-  <EmptyState
-    icon="heart"
-    title="В избранном пока пусто"
-    description="Нажимайте на сердечко у товаров в каталоге, чтобы отложить их сюда."
-    action={
-      <LinkButton to="/catalog" iconRight={<Icon name="arrowRight" size={16} />}>
-        Перейти в каталог
-      </LinkButton>
-    }
-  />
-);
+function NoFavorites() {
+  const { t } = useI18n();
+  return (
+    <EmptyState
+      icon="heart"
+      title={t('favorites.emptyTitle')}
+      description={t('favorites.emptyText')}
+      action={
+        <LinkButton to="/catalog" iconRight={<Icon name="arrowRight" size={16} />}>
+          {t('common.goToCatalog')}
+        </LinkButton>
+      }
+    />
+  );
+}
 
 function usePageParam() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -44,6 +46,7 @@ function usePageParam() {
 
 /** Logged-in user: GET /favorites (server pagination). */
 function ServerFavorites() {
+  const { t } = useI18n();
   const [page, setPage] = usePageParam();
   const params = { limit: FAVORITES_PAGE_SIZE, offset: pageToOffset(page, FAVORITES_PAGE_SIZE) };
   const { data, isPending, isError, error, refetch, isFetching, isPlaceholderData } = useQuery({
@@ -52,10 +55,10 @@ function ServerFavorites() {
     placeholderData: keepPreviousData,
   });
 
-  if (isPending) return <ProductGridSkeleton count={4} variant="wide" label="Загружаем избранное…" />;
+  if (isPending) return <ProductGridSkeleton count={4} variant="wide" label={t('favorites.loading')} />;
   if (isError) {
     return (
-      <ErrorState title="Не удалось загрузить избранное" error={error} onRetry={() => void refetch()} retrying={isFetching} />
+      <ErrorState title={t('favorites.loadError')} error={error} onRetry={() => void refetch()} retrying={isFetching} />
     );
   }
   if (data.items.length === 0) {
@@ -63,27 +66,28 @@ function ServerFavorites() {
       return (
         <EmptyState
           icon="heart"
-          title="На этой странице товаров нет"
-          action={<Button onClick={() => setPage(1)}>К первой странице</Button>}
+          title={t('catalog.emptyPage')}
+          action={<Button onClick={() => setPage(1)}>{t('common.toFirstPage')}</Button>}
         />
       );
     }
-    return EMPTY;
+    return <NoFavorites />;
   }
   const pages = pageCount(data.total, FAVORITES_PAGE_SIZE);
   return (
     <>
       <p className={styles.summary} role="status">
-        В избранном: {formatCount(data.total)}
+        {t('favorites.summary', { items: t('common.productCount', { count: data.total }) })}
       </p>
-      <ProductGrid products={data.items} variant="wide" stale={isPlaceholderData} label="Избранные товары" />
-      <Pagination page={Math.min(page, pages)} pageCount={pages} onPageChange={setPage} label="Страницы избранного" />
+      <ProductGrid products={data.items} variant="wide" stale={isPlaceholderData} label={t('favorites.listLabel')} />
+      <Pagination page={Math.min(page, pages)} pageCount={pages} onPageChange={setPage} label={t('favorites.pages')} />
     </>
   );
 }
 
 /** Guest: ids from localStorage, products loaded one by one for the current page. */
 function GuestFavorites() {
+  const { t } = useI18n();
   const favorites = useFavorites();
   const [page, setPage] = usePageParam();
   const pages = pageCount(favorites.count, FAVORITES_PAGE_SIZE);
@@ -99,9 +103,9 @@ function GuestFavorites() {
     })),
   });
 
-  if (favorites.count === 0) return EMPTY;
+  if (favorites.count === 0) return <NoFavorites />;
   if (results.some((r) => r.isPending)) {
-    return <ProductGridSkeleton count={Math.min(ids.length, 4)} variant="wide" label="Загружаем избранное…" />;
+    return <ProductGridSkeleton count={Math.min(ids.length, 4)} variant="wide" label={t('favorites.loading')} />;
   }
   const products = results.map((r) => r.data).filter((p): p is ProductRead => Boolean(p));
   const goneIds = ids.filter((_, i) => {
@@ -117,39 +121,40 @@ function GuestFavorites() {
   return (
     <>
       <p className={styles.summary} role="status">
-        В избранном: {formatCount(favorites.count)}
+        {t('favorites.summary', { items: t('common.productCount', { count: favorites.count }) })}
       </p>
       {failed ? (
         <ErrorState
           compact
-          title="Не удалось загрузить часть товаров"
+          title={t('favorites.partialError')}
           onRetry={() => results.forEach((r) => r.isError && void r.refetch())}
         />
       ) : null}
       {goneIds.length > 0 ? (
         <Alert tone="info">
           {goneIds.length === 1
-            ? 'Один товар больше недоступен в каталоге.'
-            : `${formatCount(goneIds.length)} больше недоступны в каталоге.`}{' '}
+            ? t('favorites.goneOne')
+            : t('favorites.goneMany', { items: t('common.productCount', { count: goneIds.length }) })}{' '}
           <Button size="sm" variant="secondary" onClick={removeGone}>
-            Убрать из избранного
+            {t('product.favoriteRemove')}
           </Button>
         </Alert>
       ) : null}
-      {products.length > 0 ? <ProductGrid products={products} variant="wide" label="Избранные товары" /> : null}
-      <Pagination page={current} pageCount={pages} onPageChange={setPage} label="Страницы избранного" />
+      {products.length > 0 ? <ProductGrid products={products} variant="wide" label={t('favorites.listLabel')} /> : null}
+      <Pagination page={current} pageCount={pages} onPageChange={setPage} label={t('favorites.pages')} />
     </>
   );
 }
 
 export default function FavoritesPage() {
-  useDocumentTitle('Избранное');
+  const { t, rich } = useI18n();
+  useDocumentTitle(t('common.favorites'));
   const { status, isAuthenticated } = useAuth();
   const favorites = useFavorites();
 
   let content;
   if (status === 'loading' || favorites.isMerging) {
-    content = <Spinner centered showLabel label="Загружаем избранное…" />;
+    content = <Spinner centered showLabel label={t('favorites.loading')} />;
   } else if (isAuthenticated) {
     content = <ServerFavorites />;
   } else {
@@ -157,11 +162,13 @@ export default function FavoritesPage() {
       <>
         {favorites.count > 0 ? (
           <Alert tone="info">
-            Избранное сохранено только в этом браузере.{' '}
-            <Link to={loginPath('/account/favorites')} className={styles.noticeLink}>
-              Войдите
-            </Link>
-            , чтобы перенести его в аккаунт.
+            {rich('favorites.guestNote', {
+              link: (
+                <Link to={loginPath('/account/favorites')} className={styles.noticeLink}>
+                  {t('favorites.guestLink')}
+                </Link>
+              ),
+            })}
           </Alert>
         ) : null}
         <GuestFavorites />
@@ -172,9 +179,9 @@ export default function FavoritesPage() {
   return (
     <div className="container page">
       <PageHeader
-        title="Избранное"
-        breadcrumbs={BREADCRUMBS}
-        description="Товары, которые вы отметили сердечком. Это демо-витрина: товары вымышленные."
+        title={t('common.favorites')}
+        breadcrumbs={[{ label: t('common.home'), to: '/' }, { label: t('common.favorites') }]}
+        description={t('favorites.description')}
       />
       {isAuthenticated ? <AccountNav /> : null}
       <div className={styles.content}>{content}</div>

@@ -4,6 +4,7 @@ import * as cartApi from '../api/cart';
 import { errorMessage } from '../api/client';
 import type { CartRead } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { translate } from '../i18n';
 import { multiplyMoney, toDecimalString, toNumber } from '../lib/format';
 import { queryKeys } from '../lib/queryKeys';
 import { STORAGE_KEYS } from '../lib/storage';
@@ -38,7 +39,7 @@ function recomputeCart(items: CartRead['items']): CartRead {
 }
 
 function names(items: GuestCartItem[]): string {
-  return items.map((i) => `«${i.product.name}»`).join(', ');
+  return items.map((i) => translate('common.quoted', { text: i.product.name })).join(', ');
 }
 
 export interface CartProviderProps {
@@ -52,10 +53,12 @@ export interface CartProviderProps {
  * After login, guest items are merged into the server cart and the guest cart is cleared.
  */
 export function CartProvider({ children, initialGuestItems }: CartProviderProps) {
-  const { status } = useAuth();
+  const { status, isDemoAdmin } = useAuth();
   const queryClient = useQueryClient();
   const toast = useToast();
   const isServer = status === 'authenticated';
+  // The read-only demo admin cannot change a cart: keep the guest cart for a later login.
+  const canMerge = isServer && !isDemoAdmin;
 
   const [guestItems, setGuestItems] = useState<GuestCartItem[]>(() => initialGuestItems ?? loadGuestCart());
   const [pending, setPending] = useState<ReadonlySet<number>>(() => new Set());
@@ -81,7 +84,7 @@ export function CartProvider({ children, initialGuestItems }: CartProviderProps)
 
   // ---- merge guest cart after login ----
   useEffect(() => {
-    if (!isServer || guestItems.length === 0 || mergeInFlight.current) return;
+    if (!canMerge || guestItems.length === 0 || mergeInFlight.current) return;
     mergeInFlight.current = true;
     const items = guestItems;
     void mergeGuestItems(items, {
@@ -99,21 +102,21 @@ export function CartProvider({ children, initialGuestItems }: CartProviderProps)
           const reason = first ? errorMessage(first.error) : '';
           toast.show({
             tone: 'warning',
-            title: 'Не все товары перенесены в корзину',
-            message: `Не удалось добавить: ${names(result.failed.map((f) => f.item))}. ${reason}`.trim(),
+            title: translate('cart.mergeFailedTitle'),
+            message: translate('cart.mergeFailed', { names: names(result.failed.map((f) => f.item)), reason }).trim(),
           });
         }
         if (result.limited.length > 0) {
           toast.show({
             tone: 'info',
-            message: `Количество уменьшено до доступного: ${names(result.limited)}.`,
+            message: translate('cart.mergeLimited', { names: names(result.limited) }),
           });
         }
       })
       .finally(() => {
         mergeInFlight.current = false;
       });
-  }, [isServer, guestItems, queryClient, toast]);
+  }, [canMerge, guestItems, queryClient, toast]);
 
   // ---- cross-tab sync of the guest cart ----
   useEffect(() => {
@@ -279,7 +282,7 @@ export function CartProvider({ children, initialGuestItems }: CartProviderProps)
       isError: isServer && cartIsError,
       error: isServer ? cartError : null,
       refetch: () => void refetchCart(),
-      isMerging: isServer && guestItems.length > 0,
+      isMerging: canMerge && guestItems.length > 0,
       isPending: (productId) => pending.has(productId),
       getQuantity: (productId) => byId.get(productId) ?? 0,
       add,
@@ -287,7 +290,7 @@ export function CartProvider({ children, initialGuestItems }: CartProviderProps)
       remove,
       clear,
     };
-  }, [isServer, serverCart, guestItems, cartPending, cartIsError, cartError, refetchCart, pending, add, setQuantity, remove, clear]);
+  }, [isServer, canMerge, serverCart, guestItems, cartPending, cartIsError, cartError, refetchCart, pending, add, setQuantity, remove, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

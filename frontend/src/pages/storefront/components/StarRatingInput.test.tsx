@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
+import { I18nProvider } from '../../../i18n';
 import { StarRatingInput } from './StarRatingInput';
 
 function Harness() {
@@ -15,7 +16,7 @@ function Harness() {
 
 describe('StarRatingInput', () => {
   it('is a labelled radio group usable with the keyboard', () => {
-    render(<Harness />);
+    render(<Harness />, { wrapper: I18nProvider });
     expect(screen.getByRole('group', { name: /Оценка/ })).toBeInTheDocument();
     const radios = screen.getAllByRole('radio');
     expect(radios).toHaveLength(5);

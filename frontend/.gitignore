@@ -12,6 +12,10 @@ node_modules/.tmp/
 coverage/
 *.tsbuildinfo
 
+# Playwright (npm run test:e2e): reports, traces, screenshots
+playwright-report/
+test-results/
+
 # Logs
 npm-debug.log*
 *.log

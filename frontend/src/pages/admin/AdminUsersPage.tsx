@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { errorMessage, usersApi } from '../../api';
 import type { Page, UserAdminUpdate, UserRead } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
+import { translate, useI18n, type I18nValue } from '../../i18n/admin';
 import { cn } from '../../lib/cn';
-import { formatCount, formatDate } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { pageCount, pageToOffset } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
+import { systemText } from '../../lib/systemText';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import {
   Alert,
@@ -23,13 +25,13 @@ import {
   useToast,
 } from '../../ui';
 import { TableSkeletonRows } from './components/TableSkeletonRows';
+import { useAdminReadOnly } from './hooks/useAdminReadOnly';
 import { useListParams } from './hooks/useListParams';
 import shared from './admin.module.css';
 import styles from './AdminUsersPage.module.css';
 
 export const ADMIN_USERS_PAGE_SIZE = 20;
 const COLUMNS = 6;
-const USER_FORMS = ['пользователь', 'пользователя', 'пользователей'] as const;
 const SELF_HINT_ID = 'admin-users-self-hint';
 
 interface PendingChange {
@@ -37,47 +39,47 @@ interface PendingChange {
   data: UserAdminUpdate;
 }
 
-function confirmCopy(change: PendingChange) {
-  const { user, data } = change;
+function confirmCopy(t: I18nValue['t'], { user, data }: PendingChange) {
+  const { email } = user;
   if (data.is_active === false) {
     return {
-      title: 'Заблокировать пользователя?',
-      message: `${user.email} не сможет войти в аккаунт и оформлять демо-заказы. Его заказы сохранятся, разблокировать можно в любой момент.`,
-      confirmLabel: 'Заблокировать',
+      title: t('adminUsers.blockTitle'),
+      message: t('adminUsers.blockText', { email }),
+      confirmLabel: t('adminUsers.block'),
       tone: 'danger' as const,
     };
   }
   if (data.is_admin === true) {
     return {
-      title: 'Выдать права администратора?',
-      message: `${user.email} получит доступ к админ-панели: товарам, категориям, заказам и пользователям.`,
-      confirmLabel: 'Выдать права',
+      title: t('adminUsers.grantTitle'),
+      message: t('adminUsers.grantText', { email }),
+      confirmLabel: t('adminUsers.grant'),
       tone: 'primary' as const,
     };
   }
   return {
-    title: 'Снять права администратора?',
-    message: `${user.email} потеряет доступ к админ-панели.`,
-    confirmLabel: 'Снять права',
+    title: t('adminUsers.revokeTitle'),
+    message: t('adminUsers.revokeText', { email }),
+    confirmLabel: t('adminUsers.revoke'),
     tone: 'danger' as const,
   };
 }
 
-function successMessage(updated: UserRead, data: UserAdminUpdate): string {
+function successMessage({ email, is_active, is_admin }: UserRead, data: UserAdminUpdate): string {
   if (data.is_active !== undefined) {
-    return updated.is_active ? `${updated.email} разблокирован` : `${updated.email} заблокирован`;
+    return translate(is_active ? 'adminUsers.unblockedDone' : 'adminUsers.blockedDone', { email });
   }
-  return updated.is_admin
-    ? `${updated.email} теперь администратор`
-    : `${updated.email} больше не администратор`;
+  return translate(is_admin ? 'adminUsers.grantedDone' : 'adminUsers.revokedDone', { email });
 }
 
 export default function AdminUsersPage() {
-  useDocumentTitle('Пользователи — админ-панель');
+  const { t } = useI18n();
+  useDocumentTitle(t('admin.pageTitle', { section: t('layout.adminUsers') }));
   const toast = useToast();
   const queryClient = useQueryClient();
   const { user: me, refreshUser } = useAuth();
   const { page, setPage } = useListParams();
+  const { readOnly, disabledProps } = useAdminReadOnly();
 
   const params = { limit: ADMIN_USERS_PAGE_SIZE, offset: pageToOffset(page, ADMIN_USERS_PAGE_SIZE) };
   const usersQuery = useQuery({
@@ -114,13 +116,13 @@ export default function AdminUsersPage() {
   };
 
   const pendingUserId = mutation.isPending ? mutation.variables.user.id : null;
-  const dialog = confirm ? confirmCopy(confirm) : null;
+  const dialog = confirm ? confirmCopy(t, confirm) : null;
 
   let content;
   if (usersQuery.isError && !data) {
     content = (
       <ErrorState
-        title="Не удалось загрузить пользователей"
+        title={t('adminUsers.loadError')}
         error={usersQuery.error}
         onRetry={() => void usersQuery.refetch()}
         retrying={usersQuery.isFetching}
@@ -131,17 +133,17 @@ export default function AdminUsersPage() {
       data.total > 0 ? (
         <EmptyState
           icon="users"
-          title="На этой странице ничего нет"
-          description="Вернитесь на первую страницу списка."
-          action={<Button onClick={() => setPage(1)}>На первую страницу</Button>}
+          title={t('admin.emptyPage')}
+          description={t('adminUsers.emptyPageText')}
+          action={<Button onClick={() => setPage(1)}>{t('admin.toFirstPage')}</Button>}
         />
       ) : (
-        <EmptyState icon="users" title="Пользователей пока нет" />
+        <EmptyState icon="users" title={t('adminUsers.empty')} />
       );
   } else {
     content = (
       <Table
-        caption="Пользователи"
+        caption={t('layout.adminUsers')}
         captionHidden
         minWidth={760}
         aria-busy={usersQuery.isFetching || undefined}
@@ -152,11 +154,11 @@ export default function AdminUsersPage() {
             <th scope="col" className={tableCell.num}>
               ID
             </th>
-            <th scope="col">Email</th>
-            <th scope="col">Имя</th>
-            <th scope="col">Регистрация</th>
-            <th scope="col">Активен</th>
-            <th scope="col">Администратор</th>
+            <th scope="col">{t('common.email')}</th>
+            <th scope="col">{t('common.name')}</th>
+            <th scope="col">{t('adminUsers.colRegistered')}</th>
+            <th scope="col">{t('adminUsers.colActive')}</th>
+            <th scope="col">{t('adminUsers.colAdmin')}</th>
           </tr>
         </thead>
         <tbody>
@@ -166,26 +168,33 @@ export default function AdminUsersPage() {
             data.items.map((user) => {
               const isSelf = me?.id === user.id;
               const busy = pendingUserId === user.id;
-              const lockTitle = isSelf ? 'Свою учётную запись изменить нельзя' : undefined;
+              const lockTitle = readOnly
+                ? disabledProps.title
+                : isSelf
+                  ? t('adminUsers.selfLocked')
+                  : undefined;
+              const describedBy = readOnly ? disabledProps['aria-describedby'] : isSelf ? SELF_HINT_ID : undefined;
               return (
                 <tr key={user.id} className={isSelf ? styles.selfRow : undefined}>
                   <td className={cn(tableCell.num, tableCell.muted)}>{user.id}</td>
                   <td>
                     <span className={styles.email}>
                       {user.email}
-                      {isSelf ? <Badge tone="teal">Вы</Badge> : null}
-                      {!user.is_active ? <Badge tone="danger">Заблокирован</Badge> : null}
+                      {isSelf ? <Badge tone="teal">{t('adminUsers.you')}</Badge> : null}
+                      {!user.is_active ? <Badge tone="danger">{t('adminUsers.blocked')}</Badge> : null}
                     </span>
                   </td>
-                  <td>{user.full_name || <span className={tableCell.muted}>—</span>}</td>
+                  <td>{user.full_name ? systemText(user.full_name) : <span className={tableCell.muted}>—</span>}</td>
                   <td className={tableCell.nowrap}>{formatDate(user.created_at)}</td>
                   <td>
                     <span className={styles.switchCell} title={lockTitle}>
                       <Switch
-                        label={<span className="visually-hidden">Учётная запись активна: {user.email}</span>}
+                        label={
+                          <span className="visually-hidden">{t('adminUsers.activeSwitch', { email: user.email })}</span>
+                        }
                         checked={user.is_active}
-                        disabled={isSelf || busy}
-                        aria-describedby={isSelf ? SELF_HINT_ID : undefined}
+                        disabled={readOnly || isSelf || busy}
+                        aria-describedby={describedBy}
                         onCheckedChange={(checked) => requestChange({ user, data: { is_active: checked } })}
                       />
                     </span>
@@ -193,10 +202,12 @@ export default function AdminUsersPage() {
                   <td>
                     <span className={styles.switchCell} title={lockTitle}>
                       <Switch
-                        label={<span className="visually-hidden">Права администратора: {user.email}</span>}
+                        label={
+                          <span className="visually-hidden">{t('adminUsers.adminSwitch', { email: user.email })}</span>
+                        }
                         checked={user.is_admin}
-                        disabled={isSelf || busy}
-                        aria-describedby={isSelf ? SELF_HINT_ID : undefined}
+                        disabled={readOnly || isSelf || busy}
+                        aria-describedby={describedBy}
                         onCheckedChange={(checked) => requestChange({ user, data: { is_admin: checked } })}
                       />
                     </span>
@@ -213,21 +224,24 @@ export default function AdminUsersPage() {
   return (
     <>
       <PageHeader
-        title="Пользователи"
-        description="Учётные записи демо-проекта: блокировка и права администратора."
-        breadcrumbs={[{ label: 'Админ-панель', to: '/admin' }, { label: 'Пользователи' }]}
+        title={t('layout.adminUsers')}
+        description={t('adminUsers.description')}
+        breadcrumbs={[{ label: t('common.adminPanel'), to: '/admin' }, { label: t('layout.adminUsers') }]}
       />
 
-      <Alert tone="info" className={styles.hint}>
-        <span id={SELF_HINT_ID}>
-          Свою учётную запись нельзя заблокировать или лишить прав администратора — так вы не потеряете доступ к
-          админ-панели.
-        </span>
-      </Alert>
+      {readOnly ? null : (
+        <Alert tone="info" className={styles.hint}>
+          <span id={SELF_HINT_ID}>{t('adminUsers.selfHint')}</span>
+        </Alert>
+      )}
 
       <div className={shared.summary}>
         <p role="status">
-          {data ? `Всего: ${formatCount(data.total, USER_FORMS)}` : usersQuery.isPending ? 'Загрузка пользователей…' : ''}
+          {data
+            ? t('admin.total', { items: t('common.userCount', { count: data.total }) })
+            : usersQuery.isPending
+              ? t('adminUsers.loading')
+              : ''}
         </p>
       </div>
 
@@ -239,7 +253,7 @@ export default function AdminUsersPage() {
             page={page}
             pageCount={pageCount(data.total, ADMIN_USERS_PAGE_SIZE)}
             onPageChange={setPage}
-            label="Страницы списка пользователей"
+            label={t('adminUsers.pages')}
           />
         </div>
       ) : null}

@@ -7,6 +7,7 @@ import { translateDetail, translateValidationError } from './errors';
 import { formatRating } from './format';
 import { safeNextPath } from './navigation';
 import { isDemoArt, validateProductImageFile } from './productImages';
+import { errorText } from '../test/messages';
 import { STORAGE_KEYS } from './storage';
 
 describe('new error translations', () => {
@@ -58,9 +59,9 @@ describe('product images', () => {
   it('accepts PNG/JPEG/WebP up to 2 MB only', () => {
     expect(validateProductImageFile({ type: 'image/png', size: 1000 })).toBeNull();
     expect(validateProductImageFile({ type: 'image/webp', size: 2 * 1024 * 1024 })).toBeNull();
-    expect(validateProductImageFile({ type: 'image/svg+xml', size: 100 })).toMatch(/PNG, JPEG или WebP/);
-    expect(validateProductImageFile({ type: 'image/jpeg', size: 2 * 1024 * 1024 + 1 })).toMatch(/2 МБ/);
-    expect(validateProductImageFile({ type: 'image/jpeg', size: 0 })).toMatch(/пустой/);
+    expect(errorText(validateProductImageFile({ type: 'image/svg+xml', size: 100 }))).toMatch(/PNG, JPEG или WebP/);
+    expect(errorText(validateProductImageFile({ type: 'image/jpeg', size: 2 * 1024 * 1024 + 1 }))).toMatch(/2 МБ/);
+    expect(errorText(validateProductImageFile({ type: 'image/jpeg', size: 0 }))).toMatch(/пустой/);
   });
 
   it('detects the demo art', () => {

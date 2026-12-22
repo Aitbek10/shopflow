@@ -3,16 +3,20 @@ import { useId } from 'react';
 import { Link } from 'react-router';
 import { catalogApi } from '../../api';
 import type { ProductListParams } from '../../api/types';
+import { useAuth } from '../../auth/AuthContext';
+import { DemoLoginActions } from '../../auth/DemoLoginActions';
+import { useI18n } from '../../i18n';
 import { useCategories } from '../../layout/useCategories';
 import { catalogUrl } from '../../lib/catalogUrl';
 import { cn } from '../../lib/cn';
-import { PET_PROJECT_NOTE, PROJECT_FEATURES, PROJECT_STACK } from '../../lib/demo';
+import { PROJECT_FEATURES, PROJECT_STACK } from '../../lib/demo';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { Badge, EmptyState, ErrorState, Icon, LinkButton } from '../../ui';
 import { CategoryTile, CategoryTileSkeleton } from './components/CategoryTile';
 import { CATEGORY_ICONS } from './components/categoryVisual';
 import { ProductGrid, ProductGridSkeleton } from './components/ProductGrid';
+import { RecentlyViewedSection } from './components/RecentlyViewedSection';
 import styles from './HomePage.module.css';
 
 const NEW_PRODUCTS_PARAMS: ProductListParams = { sort: 'newest', limit: 8 };
@@ -26,25 +30,23 @@ const HERO_ART = [
 ];
 
 function Hero() {
+  const { t, rich } = useI18n();
   return (
     <section className={styles.hero} aria-labelledby="home-title">
       <div className={styles.heroText}>
         <Badge tone="amber" size="md" dot>
-          Демо-витрина · pet-проект
+          {t('home.heroBadge')}
         </Badge>
         <h1 id="home-title" className={styles.heroTitle}>
-          Электроника, которую <span className={styles.heroAccent}>приятно выбирать</span>
+          {rich('home.heroTitle', { accent: <span className={styles.heroAccent}>{t('home.heroAccent')}</span> })}
         </h1>
-        <p className={styles.heroLead}>
-          Смартфоны, ноутбуки, аудио и умный дом в учебном интернет-магазине ShopFlow. Товары вымышленные: каталог,
-          корзина и оформление заказа работают по-настоящему, но ничего не продаётся и не доставляется.
-        </p>
+        <p className={styles.heroLead}>{t('home.heroLead')}</p>
         <div className={styles.heroActions}>
           <LinkButton to="/catalog" size="lg" iconRight={<Icon name="arrowRight" size={18} />}>
-            Перейти в каталог
+            {t('common.goToCatalog')}
           </LinkButton>
           <a href="#about" className={styles.heroLink}>
-            Что внутри проекта
+            {t('home.heroAbout')}
             <Icon name="chevronDown" size={16} />
           </a>
         </div>
@@ -78,6 +80,7 @@ function SectionHeader({ id, title, link }: { id: string; title: string; link?: 
 }
 
 function Categories() {
+  const { t } = useI18n();
   const headingId = useId();
   const { data, isPending, isError, error, refetch, isFetching } = useCategories();
 
@@ -86,7 +89,7 @@ function Categories() {
     content = (
       <>
         <p role="status" className="visually-hidden">
-          Загружаем категории…
+          {t('home.loadingCategories')}
         </p>
         <ul role="list" className={styles.categoryGrid} aria-hidden="true">
           {Array.from({ length: 4 }, (_, i) => (
@@ -102,14 +105,14 @@ function Categories() {
       <ErrorState
         compact
         headingAs="h3"
-        title="Не удалось загрузить категории"
+        title={t('home.categoriesError')}
         error={error}
         onRetry={() => void refetch()}
         retrying={isFetching}
       />
     );
   } else if (data.length === 0) {
-    content = <EmptyState compact headingAs="h3" icon="tag" title="Категорий пока нет" />;
+    content = <EmptyState compact headingAs="h3" icon="tag" title={t('home.noCategories')} />;
   } else {
     content = (
       <ul role="list" className={styles.categoryGrid}>
@@ -124,13 +127,14 @@ function Categories() {
 
   return (
     <section className={styles.section} aria-labelledby={headingId}>
-      <SectionHeader id={headingId} title="Категории" link={{ to: '/catalog', label: 'Все товары' }} />
+      <SectionHeader id={headingId} title={t('common.categories')} link={{ to: '/catalog', label: t('common.allProducts') }} />
       {content}
     </section>
   );
 }
 
 function NewProducts() {
+  const { t } = useI18n();
   const headingId = useId();
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: queryKeys.products.list(NEW_PRODUCTS_PARAMS),
@@ -139,13 +143,13 @@ function NewProducts() {
 
   let content;
   if (isPending) {
-    content = <ProductGridSkeleton count={8} variant="wide" label="Загружаем новинки…" />;
+    content = <ProductGridSkeleton count={8} variant="wide" label={t('home.loadingNew')} />;
   } else if (isError) {
     content = (
       <ErrorState
         compact
         headingAs="h3"
-        title="Не удалось загрузить новинки"
+        title={t('home.newError')}
         error={error}
         onRetry={() => void refetch()}
         retrying={isFetching}
@@ -157,34 +161,48 @@ function NewProducts() {
         compact
         headingAs="h3"
         icon="box"
-        title="Товаров пока нет"
-        description="Администратор демо-проекта ещё не добавил товары."
+        title={t('home.noProducts')}
+        description={t('home.noProductsText')}
       />
     );
   } else {
-    content = <ProductGrid products={data.items} variant="wide" label="Новинки" />;
+    content = <ProductGrid products={data.items} variant="wide" label={t('home.newProducts')} />;
   }
 
   return (
     <section className={styles.section} aria-labelledby={headingId}>
-      <SectionHeader id={headingId} title="Новинки" link={{ to: catalogUrl({ sort: 'newest' }), label: 'Весь каталог' }} />
+      <SectionHeader
+        id={headingId}
+        title={t('home.newProducts')}
+        link={{ to: catalogUrl({ sort: 'newest' }), label: t('home.wholeCatalog') }}
+      />
       {content}
     </section>
   );
 }
 
 function AboutProject() {
+  const { t } = useI18n();
+  const { status } = useAuth();
   return (
     <section id="about" className={styles.about} aria-labelledby="about-title">
       <div className={styles.aboutIntro}>
         <h2 id="about-title" className={styles.sectionTitle}>
-          О проекте
+          {t('common.aboutProject')}
         </h2>
-        <p className={styles.aboutLead}>
-          {PET_PROJECT_NOTE} для портфолио. Магазин ненастоящий: товары и цены вымышленные, заказы не выполняются,
-          оплата не принимается. Зато всё, что обычно скрыто за витриной, работает как в реальном проекте.
-        </p>
+        <p className={styles.aboutLead}>{t('home.aboutLead', { note: t('demo.petProject') })}</p>
       </div>
+
+      {/* One-click demo access for visitors who are not logged in yet. */}
+      {status === 'anonymous' ? (
+        <DemoLoginActions
+          variant="plain"
+          headingAs="h3"
+          title={t('demo.homeLoginTitle')}
+          description={t('demo.homeLoginText')}
+          className={styles.demoLogin}
+        />
+      ) : null}
 
       <ul role="list" className={styles.features}>
         {PROJECT_FEATURES.map((feature) => (
@@ -192,8 +210,8 @@ function AboutProject() {
             <span className={styles.featureIcon} aria-hidden="true">
               <Icon name={feature.icon} size={22} />
             </span>
-            <h3 className={styles.featureTitle}>{feature.title}</h3>
-            <p className={styles.featureText}>{feature.text}</p>
+            <h3 className={styles.featureTitle}>{t(feature.title)}</h3>
+            <p className={styles.featureText}>{t(feature.text)}</p>
           </li>
         ))}
       </ul>
@@ -201,9 +219,9 @@ function AboutProject() {
       <div className={styles.stack}>
         <span className={styles.stackLabel}>
           <Icon name="code" size={18} />
-          Стек:
+          {t('home.stack')}
         </span>
-        <ul role="list" className={styles.stackList} aria-label="Технологии проекта">
+        <ul role="list" className={styles.stackList} aria-label={t('home.stackLabel')}>
           {PROJECT_STACK.map((tech) => (
             <li key={tech}>
               <Badge tone="teal" size="md">
@@ -213,9 +231,9 @@ function AboutProject() {
           ))}
         </ul>
         <a className={styles.docsLink} href="/docs" target="_blank" rel="noreferrer">
-          Документация API (Swagger)
+          {t('common.apiDocs')}
           <Icon name="externalLink" size={16} />
-          <span className="visually-hidden"> (откроется в новой вкладке)</span>
+          <span className="visually-hidden"> {t('common.opensInNewTab')}</span>
         </a>
       </div>
     </section>
@@ -229,6 +247,7 @@ export default function HomePage() {
       <Hero />
       <Categories />
       <NewProducts />
+      <RecentlyViewedSection className={styles.section} titleClassName={styles.sectionTitle} />
       <AboutProject />
     </div>
   );

@@ -11,6 +11,7 @@ import {
   promoToValues,
   validatePromoCode,
 } from '../components/promoCodeFormModel';
+import { errorText, errorTexts } from '../../../test/messages';
 import { makePromo } from './adminFixtures';
 
 const NOW = new Date('2026-12-20T12:00:00Z');
@@ -28,34 +29,38 @@ describe('promoCodeFormModel', () => {
   it('formats the discount and the usage', () => {
     expect(formatDiscount('percent', '15.00')).toBe('15 %');
     expect(formatDiscount('fixed', '500.00')).toMatch(/^500\s₽$/);
+    expect(formatDiscount('percent', '15.00', 'en')).toBe('15%');
+    expect(formatDiscount('fixed', '500.00', 'en')).toBe('₽500');
     expect(formatUsage({ used_count: 2, max_uses: null })).toBe('2 / ∞');
     expect(formatUsage({ used_count: 2, max_uses: 100 })).toBe('2 / 100');
   });
 
   it('validates with the backend rules', () => {
-    expect(validatePromoCode(EMPTY_PROMO_VALUES)).toEqual({
+    expect(errorTexts(validatePromoCode(EMPTY_PROMO_VALUES))).toEqual({
       code: 'Введите код.',
       value: 'Укажите размер скидки.',
     });
-    const errors = validatePromoCode({
-      ...EMPTY_PROMO_VALUES,
-      code: 'ab',
-      value: '95',
-      minOrderTotal: '-1',
-      maxUses: '0',
-      validFrom: '2026-12-31T10:00',
-      validUntil: '2026-12-01T10:00',
-    });
+    const errors = errorTexts(
+      validatePromoCode({
+        ...EMPTY_PROMO_VALUES,
+        code: 'ab',
+        value: '95',
+        minOrderTotal: '-1',
+        maxUses: '0',
+        validFrom: '2026-12-31T10:00',
+        validUntil: '2026-12-01T10:00',
+      }),
+    );
     expect(errors.code).toBe('От 3 до 32 символов.');
     expect(errors.value).toBe('Скидка в процентах должна быть от 1 до 90.');
     expect(errors.minOrderTotal).toBe('Значение не может быть отрицательным.');
     expect(errors.maxUses).toMatch(/Не меньше 1/);
     expect(errors.validUntil).toBe('Окончание должно быть позже начала.');
-    expect(validatePromoCode({ ...EMPTY_PROMO_VALUES, code: 'SALE 15', value: '10' }).code).toMatch(/Только латинские/);
-    expect(validatePromoCode({ ...EMPTY_PROMO_VALUES, code: 'скидка', value: '10' }).code).toMatch(/Только латинские/);
-    expect(validatePromoCode({ ...EMPTY_PROMO_VALUES, code: 'FIX', discountType: 'fixed', value: '0' }).value).toBe(
-      'Скидка должна быть больше нуля.',
-    );
+    for (const code of ['SALE 15', 'скидка']) {
+      expect(errorText(validatePromoCode({ ...EMPTY_PROMO_VALUES, code, value: '10' }).code)).toMatch(/Только латинские/);
+    }
+    const zero = validatePromoCode({ ...EMPTY_PROMO_VALUES, code: 'FIX', discountType: 'fixed', value: '0' });
+    expect(errorText(zero.value)).toBe('Скидка должна быть больше нуля.');
     expect(validatePromoCode({ ...EMPTY_PROMO_VALUES, code: 'FIX', discountType: 'fixed', value: '1500' })).toEqual({});
     // The code is not validated when editing (it cannot be changed).
     expect(validatePromoCode({ ...EMPTY_PROMO_VALUES, code: '', value: '5' }, true)).toEqual({});

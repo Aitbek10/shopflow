@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { catalogApi, errorMessage } from '../../../api';
 import type { CategoryRead, ProductRead } from '../../../api/types';
+import { msg, translate, useI18n } from '../../../i18n/admin';
 import { formatMoney } from '../../../lib/format';
 import {
   Alert,
@@ -22,8 +23,12 @@ import {
   Textarea,
   useToast,
 } from '../../../ui';
-import { focusFirstError, mapApiError } from './apiFormErrors';
+import { useAdminReadOnly } from '../hooks/useAdminReadOnly';
+import { failureText, focusFirstError, mapApiError, type FormFailure } from './apiFormErrors';
 import { ProductImageField, type SelectedImage } from './ProductImageField';
+import { ReadOnlyFormNote } from './ReadOnlyFormNote';
+import { SpecsEditor } from './SpecsEditor';
+import { firstInvalidSpecInput, validateSpecs } from './specsModel';
 import {
   EMPTY_PRODUCT_VALUES,
   PRODUCT_API_DETAILS,
@@ -55,6 +60,7 @@ const FIELD_IDS: Record<ProductField, string> = {
   stock: 'product-stock',
   isActive: 'product-active',
   imageUrl: 'product-image-url',
+  specs: 'product-specs',
 };
 
 export interface ProductFormProps {
@@ -63,7 +69,7 @@ export interface ProductFormProps {
   categories: CategoryRead[];
   categoriesError?: boolean;
   onSaved: (product: ProductRead, mode: 'create' | 'update') => void;
-  /** Where "Отмена" leads. */
+  /** Where the cancel link leads. */
   cancelTo: string;
   /** Edit mode: the photo was uploaded or deleted (the product is saved on the server already). */
   onImageChanged?: (product: ProductRead) => void;
@@ -89,8 +95,10 @@ export function ProductForm({
   cancelTo,
   onImageChanged,
 }: ProductFormProps) {
+  const { t, tm, rich } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();
+  const { readOnly, lock } = useAdminReadOnly();
   const isEdit = product !== undefined;
   const [initialValues, setInitialValues] = useState<ProductFormValues>(() =>
     product ? productToValues(product) : EMPTY_PRODUCT_VALUES,
@@ -101,7 +109,7 @@ export function ProductForm({
   const [submitted, setSubmitted] = useState(false);
   const [clientErrors, setClientErrors] = useState<ProductFormErrors>({});
   const [serverErrors, setServerErrors] = useState<ProductFormErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<FormFailure | null>(null);
   /** Photo picked in the uploader (create mode: uploaded right after the product is created). */
   const [image, setImage] = useState<SelectedImage | null>(null);
 
@@ -121,9 +129,12 @@ export function ProductForm({
       if (imageError) {
         toast.show({
           tone: 'warning',
-          title: 'Товар создан, но фото не загрузилось',
+          title: translate('adminProducts.imageFailedTitle'),
           message: imageError,
-          action: { label: 'Открыть товар', onClick: () => navigate(`/admin/products/${saved.id}`) },
+          action: {
+            label: translate('adminProducts.imageFailedOpen'),
+            onClick: () => navigate(`/admin/products/${saved.id}`),
+          },
         });
       }
     },
@@ -131,14 +142,15 @@ export function ProductForm({
       const mapped = mapApiError(error, PRODUCT_API_FIELDS, PRODUCT_API_DETAILS);
       flushSync(() => {
         setServerErrors(mapped.fieldErrors);
-        setFormError(mapped.formError ?? 'Не удалось сохранить товар: исправьте ошибки в форме.');
+        setFormError(mapped.formError ?? { message: msg('adminProducts.saveError') });
       });
       focusFirstError(PRODUCT_FIELD_ORDER, mapped.fieldErrors, (f) => FIELD_IDS[f]);
     },
   });
 
   const dirty = isProductDirty(values, initialValues) || image !== null;
-  const guardUnload = dirty && !mutation.isPending && !mutation.isSuccess;
+  // The read-only demo admin cannot save anyway: no "unsaved changes" prompt for them.
+  const guardUnload = dirty && !readOnly && !mutation.isPending && !mutation.isSuccess;
   useEffect(() => {
     if (!guardUnload) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -170,22 +182,24 @@ export function ProductForm({
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (mutation.isPending) return;
+    if (mutation.isPending || readOnly) return;
     const errors = validateProduct(values);
     setSubmitted(true);
     setServerErrors({});
     if (Object.keys(errors).length > 0) {
       flushSync(() => {
         setClientErrors(errors);
-        setFormError('Проверьте выделенные поля.');
+        setFormError({ message: msg('admin.checkFields') });
       });
-      focusFirstError(PRODUCT_FIELD_ORDER, errors, (f) => FIELD_IDS[f]);
+      // Specifications: focus the first invalid row input (the group itself for list errors).
+      const specInput = firstInvalidSpecInput(values.specs, validateSpecs(values.specs));
+      focusFirstError(PRODUCT_FIELD_ORDER, errors, (f) => (f === 'specs' && specInput ? specInput : FIELD_IDS[f]));
       return;
     }
     setClientErrors({});
     setFormError(null);
     if (product && Object.keys(buildUpdatePayload(values, product)).length === 0) {
-      toast.info('Изменений нет — сохранять нечего.');
+      toast.info(translate('admin.noChanges'));
       return;
     }
     mutation.mutate(values);
@@ -207,15 +221,20 @@ export function ProductForm({
 
   return (
     <div className={styles.layout}>
-      <form className={styles.form} onSubmit={onSubmit} noValidate aria-label={isEdit ? 'Редактирование товара' : 'Новый товар'}>
-        <Card as="section" padding="lg" title="Основное" className={styles.section}>
+      <form
+        className={styles.form}
+        onSubmit={onSubmit}
+        noValidate
+        aria-label={isEdit ? t('adminProducts.editTitle') : t('adminProducts.newTitle')}
+      >
+        <Card as="section" padding="lg" title={t('adminProducts.sectionMain')} className={styles.section}>
           <div className={styles.fields}>
-            <FormField label="Название" id={FIELD_IDS.name} required error={errorFor('name')}>
+            <FormField label={t('admin.fieldName')} id={FIELD_IDS.name} required error={tm(errorFor('name'))}>
               <Input
                 value={values.name}
                 maxLength={PRODUCT_NAME_MAX}
                 autoComplete="off"
-                placeholder="Например, Смартфон Nova X1"
+                placeholder={t('adminProducts.namePlaceholder')}
                 onChange={(e) => {
                   const name = e.target.value;
                   change(slugAuto ? { name, slug: productSlug(name) } : { name });
@@ -224,14 +243,16 @@ export function ProductForm({
             </FormField>
 
             <FormField
-              label="Slug (адрес страницы)"
+              label={t('adminProducts.slug')}
               id={FIELD_IDS.slug}
               required
-              error={errorFor('slug')}
+              error={tm(errorFor('slug'))}
               hint={
                 <>
-                  {slugAuto ? 'Заполняется автоматически из названия. ' : null}
-                  Адрес на витрине: <span className={styles.mono}>/product/{slugPreview}</span>
+                  {slugAuto ? `${t('admin.slugAuto')} ` : null}
+                  {rich('adminProducts.slugPreview', {
+                    path: <span className={styles.mono}>/product/{slugPreview}</span>,
+                  })}
                 </>
               }
             >
@@ -241,7 +262,7 @@ export function ProductForm({
                 autoComplete="off"
                 spellCheck={false}
                 autoCapitalize="none"
-                placeholder="smartfon-nova-x1"
+                placeholder={t('adminProducts.slugPlaceholder')}
                 className={styles.mono}
                 onChange={(e) => {
                   const slug = e.target.value.toLowerCase();
@@ -250,7 +271,7 @@ export function ProductForm({
                 }}
                 endAdornment={
                   <IconButton
-                    label="Сгенерировать slug из названия"
+                    label={t('admin.slugGenerate')}
                     icon={<Icon name="refresh" size={16} />}
                     size="sm"
                     disabled={!values.name.trim()}
@@ -264,39 +285,48 @@ export function ProductForm({
             </FormField>
 
             <FormField
-              label="Категория"
+              label={t('common.category')}
               id={FIELD_IDS.categoryId}
-              error={errorFor('categoryId')}
-              hint={categoriesError ? 'Не удалось загрузить список категорий — попробуйте обновить страницу.' : undefined}
+              error={tm(errorFor('categoryId'))}
+              hint={categoriesError ? t('adminProducts.categoriesError') : undefined}
             >
               <Select
                 value={values.categoryId}
-                placeholder="Без категории"
+                placeholder={t('adminProducts.noCategory')}
                 options={categoryOptions}
                 onChange={(e) => change({ categoryId: e.target.value })}
               />
             </FormField>
 
-            <FormField label="Описание" id={FIELD_IDS.description} optional error={errorFor('description')}>
+            <FormField
+              label={t('product.description')}
+              id={FIELD_IDS.description}
+              optional
+              error={tm(errorFor('description'))}
+            >
               <Textarea
                 value={values.description}
                 rows={5}
-                placeholder="Пара предложений о вымышленном товаре"
+                placeholder={t('adminProducts.descriptionPlaceholder')}
                 onChange={(e) => change({ description: e.target.value })}
               />
             </FormField>
           </div>
         </Card>
 
-        <Card as="section" padding="lg" title="Цена и наличие" className={styles.section}>
+        <Card as="section" padding="lg" title={t('adminProducts.sectionPrice')} className={styles.section}>
           <div className={styles.fields}>
             <div className={styles.row}>
               <FormField
-                label="Цена"
+                label={t('common.price')}
                 id={FIELD_IDS.price}
                 required
-                error={errorFor('price')}
-                hint={price.value ? `На витрине: ${formatMoney(price.value)}` : 'Например, 1990 или 1990,50.'}
+                error={tm(errorFor('price'))}
+                hint={
+                  price.value
+                    ? t('adminProducts.pricePreview', { price: formatMoney(price.value) })
+                    : t('adminProducts.priceHint')
+                }
               >
                 <Input
                   value={values.price}
@@ -307,11 +337,11 @@ export function ProductForm({
                 />
               </FormField>
               <FormField
-                label="Остаток на складе, шт."
+                label={t('adminProducts.stock')}
                 id={FIELD_IDS.stock}
                 required
-                error={errorFor('stock')}
-                hint="0 — товар будет показан как «Нет в наличии»."
+                error={tm(errorFor('stock'))}
+                hint={t('adminProducts.stockHint')}
               >
                 <Input
                   type="number"
@@ -325,15 +355,15 @@ export function ProductForm({
             </div>
             <Switch
               id={FIELD_IDS.isActive}
-              label="Показывать на витрине"
-              description="Скрытые товары видны только в админ-панели."
+              label={t('adminProducts.visible')}
+              description={t('adminProducts.visibleHint')}
               checked={values.isActive}
               onCheckedChange={(isActive) => change({ isActive })}
             />
           </div>
         </Card>
 
-        <Card as="section" padding="lg" title="Изображение" className={styles.section}>
+        <Card as="section" padding="lg" title={t('adminProducts.sectionImage')} className={styles.section}>
           <div className={styles.fields}>
             <ProductImageField
               product={product}
@@ -346,11 +376,11 @@ export function ProductForm({
               disabled={mutation.isPending}
             />
             <FormField
-              label="Ссылка на изображение"
+              label={t('adminProducts.imageUrl')}
               id={FIELD_IDS.imageUrl}
               optional
-              error={errorFor('imageUrl')}
-              hint="Вместо загрузки файла можно указать адрес https:// или путь на этом сайте. Без изображения показывается заглушка категории."
+              error={tm(errorFor('imageUrl'))}
+              hint={t('adminProducts.imageUrlHint')}
             >
               <Input
                 type="url"
@@ -365,42 +395,63 @@ export function ProductForm({
           </div>
         </Card>
 
+        <Card as="section" padding="lg" title={t('adminProducts.sectionSpecs')} className={styles.section}>
+          <SpecsEditor
+            id={FIELD_IDS.specs}
+            rows={values.specs}
+            onChange={(specs) => change({ specs })}
+            showErrors={submitted}
+            error={serverErrors.specs}
+            disabled={mutation.isPending}
+          />
+        </Card>
+
         {formError ? (
           <Alert tone="danger" role="alert">
-            {formError}
+            {failureText(formError)}
           </Alert>
         ) : null}
 
+        {readOnly ? <ReadOnlyFormNote /> : null}
+
         <div className={styles.actions}>
           <LinkButton to={cancelTo} variant="secondary">
-            Отмена
+            {t('common.cancel')}
           </LinkButton>
-          <Button type="submit" loading={mutation.isPending} iconLeft={<Icon name="check" size={18} />}>
-            {isEdit ? 'Сохранить изменения' : 'Создать товар'}
+          <Button type="submit" loading={mutation.isPending} iconLeft={<Icon name="check" size={18} />} {...lock}>
+            {isEdit ? t('adminProducts.saveChanges') : t('adminProducts.create')}
           </Button>
         </div>
       </form>
 
-      <aside className={styles.previewColumn} aria-label="Предпросмотр карточки">
+      <aside className={styles.previewColumn} aria-label={t('adminProducts.previewLabel')}>
         <Card padding="md" className={styles.preview}>
-          <p className={styles.previewLabel}>Предпросмотр</p>
+          <p className={styles.previewLabel}>{t('adminProducts.preview')}</p>
           <ProductImage
             src={image?.preview ?? imageUrl}
-            alt={values.name.trim() || 'Изображение товара'}
+            alt={values.name.trim() || t('adminProducts.imageAlt')}
             categorySlug={selectedCategory?.slug}
             aspect="landscape"
           />
           <div className={styles.previewBody}>
-            <p className={styles.previewCategory}>{selectedCategory?.name ?? 'Без категории'}</p>
-            <p className={styles.previewName}>{values.name.trim() || 'Название товара'}</p>
-            {price.value ? <Price value={price.value} size="lg" /> : <span className="muted">Цена не указана</span>}
+            <p className={styles.previewCategory}>{selectedCategory?.name ?? t('adminProducts.noCategory')}</p>
+            <p className={styles.previewName}>{values.name.trim() || t('adminProducts.previewName')}</p>
+            {price.value ? (
+              <Price value={price.value} size="lg" />
+            ) : (
+              <span className="muted">{t('adminProducts.previewNoPrice')}</span>
+            )}
             <div className={styles.previewBadges}>
               {stockNumber === null ? null : stockNumber > 0 ? (
-                <Badge tone="success">В наличии: {stockNumber} шт.</Badge>
+                <Badge tone="success">{t('adminProducts.previewStock', { number: stockNumber })}</Badge>
               ) : (
-                <Badge tone="danger">Нет в наличии</Badge>
+                <Badge tone="danger">{t('common.outOfStock')}</Badge>
               )}
-              {values.isActive ? <Badge tone="teal">На витрине</Badge> : <Badge tone="gray">Скрыт</Badge>}
+              {values.isActive ? (
+                <Badge tone="teal">{t('admin.onStorefront')}</Badge>
+              ) : (
+                <Badge tone="gray">{t('adminProducts.hidden')}</Badge>
+              )}
             </div>
           </div>
         </Card>

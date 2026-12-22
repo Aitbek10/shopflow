@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ApiError, errorMessage, promoCodesApi } from '../../../api';
 import type { PromoCodeQuote } from '../../../api/types';
 import { useCart, type CartLine } from '../../../cart/CartContext';
+import { translate } from '../../../i18n';
 import { formatRetryAfter } from '../../../lib/format';
 import { queryKeys } from '../../../lib/queryKeys';
 import { STORAGE_KEYS, sessionStore } from '../../../lib/storage';
@@ -27,11 +28,12 @@ export function isPromoError(error: unknown): error is ApiError {
   return PROMO_ERROR_DETAILS.has(detail) || (error.status === 429 && detail === TOO_MANY_ATTEMPTS);
 }
 
-/** Russian message for a promo code error (429 is about wrong codes here, not about logins). */
+/** Message (current language) for a promo code error (429 is about wrong codes here, not about logins). */
 export function promoErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 429) {
-    const wait = error.retryAfter ? ` Повторите через ${formatRetryAfter(error.retryAfter)}` : ' Попробуйте позже.';
-    return `Слишком много неверных промокодов подряд.${wait}`;
+    return error.retryAfter
+      ? translate('cart.promoTooManyWait', { wait: formatRetryAfter(error.retryAfter) })
+      : translate('cart.promoTooMany');
   }
   return errorMessage(error);
 }

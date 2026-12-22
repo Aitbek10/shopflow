@@ -18,10 +18,15 @@ export function getFocusable(root: HTMLElement): HTMLElement[] {
   );
 }
 
+/** An open combobox popup (e.g. the search suggestions) takes the first Escape itself. */
+function hasOpenPopup(target: EventTarget | null): boolean {
+  return target instanceof Element && target.matches('[role="combobox"][aria-expanded="true"]');
+}
+
 export interface FocusTrapOptions {
   /** Element to focus first (otherwise the first focusable, otherwise the container). */
   initialFocus?: RefObject<HTMLElement | null>;
-  /** Called on Escape. */
+  /** Called on Escape (not when it closes the popup of a combobox inside). */
   onEscape?: () => void;
   /** Return focus to the previously focused element on deactivate. Default true. */
   restoreFocus?: boolean;
@@ -56,6 +61,7 @@ export function useFocusTrap(
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (hasOpenPopup(event.target)) return;
         if (optionsRef.current.onEscape) {
           event.stopPropagation();
           optionsRef.current.onEscape();

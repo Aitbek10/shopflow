@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router';
 import { useAuth } from '../../../auth/AuthContext';
+import { useI18n } from '../../../i18n';
 import { cn } from '../../../lib/cn';
 import { Icon, type IconName } from '../../../ui';
 import styles from './AccountNav.module.css';
@@ -13,17 +14,18 @@ interface NavItem {
 
 /** Tabs between the account sections (profile / orders / admin panel for admins). */
 export function AccountNav() {
+  const { t } = useI18n();
   const { isAdmin } = useAuth();
   const items: NavItem[] = [
-    { to: '/account', label: 'Профиль', icon: 'user', end: true },
-    { to: '/account/orders', label: 'Мои заказы', icon: 'package' },
-    { to: '/account/favorites', label: 'Избранное', icon: 'heart' },
-    { to: '/cart', label: 'Корзина', icon: 'cart' },
+    { to: '/account', label: t('profile.navProfile'), icon: 'user', end: true },
+    { to: '/account/orders', label: t('common.myOrders'), icon: 'package' },
+    { to: '/account/favorites', label: t('common.favorites'), icon: 'heart' },
+    { to: '/cart', label: t('common.cart'), icon: 'cart' },
   ];
-  if (isAdmin) items.push({ to: '/admin', label: 'Админ-панель', icon: 'shield' });
+  if (isAdmin) items.push({ to: '/admin', label: t('common.adminPanel'), icon: 'shield' });
 
   return (
-    <nav aria-label="Личный кабинет" className={styles.nav}>
+    <nav aria-label={t('profile.navLabel')} className={styles.nav}>
       <ul role="list" className={styles.list}>
         {items.map((item) => (
           <li key={item.to}>

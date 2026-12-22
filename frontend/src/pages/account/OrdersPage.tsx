@@ -2,8 +2,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { ordersApi, type OrderListParams, type OrderRead, type OrderStatus } from '../../api';
 import { orderUrl } from '../../lib/catalogUrl';
-import { formatCount, formatDateTime, formatOrderNumber } from '../../lib/format';
-import { ORDER_STATUS_LABELS, ORDER_STATUS_OPTIONS, isOrderStatus } from '../../lib/orderStatus';
+import { useI18n } from '../../i18n';
+import { formatDateTime, formatOrderNumber } from '../../lib/format';
+import { isOrderStatus, orderStatusLabel, orderStatusOptions } from '../../lib/orderStatus';
 import { pageCount, pageToOffset, parsePage } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -25,25 +26,15 @@ import { AccountNav } from './components/AccountNav';
 import styles from './OrdersPage.module.css';
 
 const PAGE_SIZE = 10;
-const ORDER_FORMS = ['заказ', 'заказа', 'заказов'] as const;
-const BREADCRUMBS = [
-  { label: 'Главная', to: '/' },
-  { label: 'Мой профиль', to: '/account' },
-  { label: 'Мои заказы' },
-];
 
 type StatusFilter = OrderStatus | 'all';
-
-const FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'Все' },
-  ...ORDER_STATUS_OPTIONS,
-];
 
 function itemsCount(order: OrderRead): number {
   return order.items.reduce((acc, i) => acc + i.quantity, 0);
 }
 
 function OrderRow({ order }: { order: OrderRead }) {
+  const { t } = useI18n();
   const titleId = `order-${order.id}-title`;
   const names = order.items.map((i) => i.product_name).join(', ');
   return (
@@ -53,17 +44,17 @@ function OrderRow({ order }: { order: OrderRead }) {
           <div className={styles.orderMain}>
             <h2 className={styles.orderTitle} id={titleId}>
               <Link to={orderUrl(order.id)} className={styles.orderLink}>
-                Заказ {formatOrderNumber(order.id)}
+                {t('orders.orderTitle', { number: formatOrderNumber(order.id) })}
               </Link>
             </h2>
             <p className={styles.orderMeta}>
               <time dateTime={order.created_at}>{formatDateTime(order.created_at)}</time>
               <span aria-hidden="true"> · </span>
-              <span>{formatCount(itemsCount(order))}</span>
+              <span>{t('common.productCount', { count: itemsCount(order) })}</span>
               {order.promo_code ? (
                 <>
                   <span aria-hidden="true"> · </span>
-                  <span className={styles.promo}>промокод {order.promo_code}</span>
+                  <span className={styles.promo}>{t('orders.promoUsed', { code: order.promo_code })}</span>
                 </>
               ) : null}
             </p>
@@ -103,7 +94,8 @@ function OrdersSkeleton() {
 }
 
 export default function OrdersPage() {
-  useDocumentTitle('Мои заказы');
+  const { t, lang } = useI18n();
+  useDocumentTitle(t('common.myOrders'));
   const [searchParams, setSearchParams] = useSearchParams();
   const rawStatus = searchParams.get('status');
   const status: StatusFilter = isOrderStatus(rawStatus) ? rawStatus : 'all';
@@ -141,7 +133,7 @@ export default function OrdersPage() {
     content = (
       <>
         <span className="visually-hidden" role="status">
-          Загружаем заказы…
+          {t('orders.loadingList')}
         </span>
         <OrdersSkeleton />
       </>
@@ -149,7 +141,7 @@ export default function OrdersPage() {
   } else if (isError) {
     content = (
       <ErrorState
-        title="Не удалось загрузить заказы"
+        title={t('orders.listError')}
         error={error}
         onRetry={() => void refetch()}
         retrying={isFetching}
@@ -160,19 +152,19 @@ export default function OrdersPage() {
       content = (
         <EmptyState
           icon="package"
-          title="На этой странице заказов нет"
-          action={<Button onClick={() => updateParams({ page: 1 })}>К первой странице</Button>}
+          title={t('orders.emptyPage')}
+          action={<Button onClick={() => updateParams({ page: 1 })}>{t('common.toFirstPage')}</Button>}
         />
       );
     } else if (status !== 'all') {
       content = (
         <EmptyState
           icon="filter"
-          title={`Нет заказов со статусом «${ORDER_STATUS_LABELS[status]}»`}
-          description="Попробуйте выбрать другой статус."
+          title={t('orders.emptyStatus', { status: orderStatusLabel(status, lang) })}
+          description={t('orders.emptyStatusText')}
           action={
             <Button variant="secondary" onClick={() => updateParams({ status: 'all' })}>
-              Показать все заказы
+              {t('orders.showAll')}
             </Button>
           }
         />
@@ -181,9 +173,9 @@ export default function OrdersPage() {
       content = (
         <EmptyState
           icon="package"
-          title="Заказов пока нет"
-          description="Добавьте товары в корзину и оформите демо-заказ — он появится здесь."
-          action={<LinkButton to="/catalog">Перейти в каталог</LinkButton>}
+          title={t('orders.emptyTitle')}
+          description={t('orders.emptyText')}
+          action={<LinkButton to="/catalog">{t('common.goToCatalog')}</LinkButton>}
         />
       );
     }
@@ -191,7 +183,7 @@ export default function OrdersPage() {
     content = (
       <>
         <p className={styles.summary} role="status">
-          Найдено: {formatCount(data.total, ORDER_FORMS)}
+          {t('orders.found', { orders: t('common.orderCount', { count: data.total }) })}
         </p>
         <ul
           role="list"
@@ -207,7 +199,7 @@ export default function OrdersPage() {
           page={Math.min(page, pages)}
           pageCount={pages}
           onPageChange={(p) => updateParams({ page: p })}
-          label="Страницы заказов"
+          label={t('orders.pages')}
         />
       </>
     );
@@ -216,15 +208,19 @@ export default function OrdersPage() {
   return (
     <div className="container page">
       <PageHeader
-        title="Мои заказы"
-        breadcrumbs={BREADCRUMBS}
-        description="История ваших демо-заказов. Оплата не принимается, статусы меняет администратор демо-проекта."
+        title={t('common.myOrders')}
+        breadcrumbs={[
+          { label: t('common.home'), to: '/' },
+          { label: t('common.myProfile'), to: '/account' },
+          { label: t('common.myOrders') },
+        ]}
+        description={t('orders.description')}
       />
       <AccountNav />
       <div className={styles.filters}>
-        <SegmentedControl
-          label="Фильтр по статусу"
-          options={FILTER_OPTIONS}
+        <SegmentedControl<StatusFilter>
+          label={t('orders.statusFilter')}
+          options={[{ value: 'all', label: t('orders.all') }, ...orderStatusOptions(lang)]}
           value={status}
           onChange={(value) => updateParams({ status: value })}
           scrollable

@@ -1,0 +1,178 @@
+.notice {
+  margin-bottom: var(--space-4);
+}
+
+.inlineButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.inlineButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+.count {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Horizontal scroll on narrow screens; the first column stays in place. */
+.scroller {
+  /* Containing block of the hidden labels in the cells: otherwise they are not clipped here and
+     make the whole page scroll sideways on phones (the same as in ui/Table). */
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.scroller:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: var(--text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.table tfoot th,
+.table tfoot td {
+  border-bottom: 0;
+}
+
+.table tbody tr:hover td,
+.table tbody tr:hover th {
+  background: var(--color-surface-hover);
+}
+
+.corner,
+.rowHead {
+  position: sticky;
+  left: 0;
+  /* Above the "remove" buttons of the product columns that scroll under it. */
+  z-index: 2;
+  width: 9rem;
+  background: var(--color-surface-2);
+  border-right: 1px solid var(--color-border);
+}
+
+.rowHead {
+  /* Not the muted color: on surface-2 it has less than 4.5:1 contrast in the light theme. */
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+@media (min-width: 768px) {
+  .corner,
+  .rowHead {
+    width: 12rem;
+  }
+}
+
+.productHead {
+  font-weight: var(--weight-semibold);
+}
+
+.productCell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.remove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  z-index: 1;
+  display: flex;
+}
+
+.image {
+  display: block;
+  max-width: 160px;
+}
+
+.productLink {
+  color: var(--color-text);
+  line-height: var(--leading-snug);
+  text-decoration: none;
+}
+
+.productLink:hover {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+}
+
+.rating {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.ratingValue {
+  font-weight: var(--weight-semibold);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.skeleton {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--space-4);
+}
+
+.skeletonColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.demoNote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.demoNote svg {
+  flex: none;
+  margin-top: 1px;
+}

@@ -8,7 +8,8 @@ from app import initial_data
 from app.core.config import DEFAULT_SECRET_KEY, EXAMPLE_DB_PASSWORD, Settings
 from app.core.security import verify_password
 from app.models import Category, Product, PromoCode, User
-from tests.conftest import API, login
+from app.schemas.product import ProductCreate
+from tests.conftest import API, demo_login, login
 
 STRONG_KEY = "k" * 40
 
@@ -47,6 +48,21 @@ def test_creates_admin_with_normalized_email(db, client, configure):
     # The seeded admin can log in through the API and use admin endpoints.
     headers = login(client, "ADMIN@example.com", ADMIN_PASSWORD)
     assert client.get(f"{API}/users", headers=headers).status_code == 200
+
+
+def test_the_demo_admin_does_not_stand_in_for_a_real_one(db, client, configure, demo_login_enabled):
+    """A visitor used the demo login before FIRST_ADMIN_* were set: the shop still needs an
+    administrator who can change something."""
+    demo_login(client, "admin")
+    configure()
+
+    initial_data.init_data(db)
+
+    admins = db.scalars(select(User).where(User.is_admin.is_(True)).order_by(User.id)).all()
+    assert [(admin.email, admin.is_demo) for admin in admins] == [
+        ("demo-admin@example.com", True),
+        ("admin@example.com", False),
+    ]
 
 
 def test_promotes_existing_user_whose_password_matches(db, client, configure, create_user):
@@ -335,3 +351,57 @@ def test_demo_promo_codes_work_at_checkout(db, client, configure, create_user):
     assert check("demo10").json()["total"] == "4041.00"
     assert check("WELCOME500").json()["total"] == "3990.00"
     assert check("summer2025").json()["detail"] == "Promo code has expired"
+
+
+# ---------- demo specifications ----------
+
+
+def test_demo_products_get_specifications(db, client, configure):
+    configure(FIRST_ADMIN_EMAIL=None, SEED_DEMO_DATA=True)
+
+    initial_data.init_data(db)
+
+    by_category: dict[str, set[tuple[str, ...]]] = {}
+    for item in client.get(f"{API}/products", params={"size": 100}).json()["items"]:
+        assert 4 <= len(item["specs"]) <= 7, item["slug"]
+        assert item["specs"] == initial_data.demo_specs(item["slug"])
+        names = tuple(spec["name"] for spec in item["specs"])
+        by_category.setdefault(item["category"]["slug"], set()).add(names)
+    # The same specification names within a category, so the comparison table lines up.
+    assert all(len(names) == 1 for names in by_category.values()), by_category
+
+
+def test_demo_specifications_are_valid_product_input():
+    for demo in initial_data.DEMO_PRODUCTS:
+        product = ProductCreate(
+            name=demo.name, slug=demo.slug, price="1", specs=initial_data.demo_specs(demo.slug)
+        )
+        assert len(product.specs) == len(demo.specs) >= 4
+
+
+def test_specifications_backfilled_without_overwriting_edits(db, configure, create_product):
+    """A catalog seeded by an older version (no specifications) gets them on the next start."""
+    old_demo = create_product(slug="vega-14")
+    edited = create_product(slug="boom-mini")
+    edited.specs = [{"name": "Цвет", "value": "Красный"}]
+    not_demo = create_product(slug="my-own-product")
+    db.commit()
+    configure(FIRST_ADMIN_EMAIL=None, SEED_DEMO_DATA=True)
+
+    initial_data.init_data(db)
+    initial_data.init_data(db)  # idempotent
+
+    db.expire_all()
+    assert db.get(Product, old_demo.id).specs == initial_data.demo_specs("vega-14")
+    assert db.get(Product, edited.id).specs == [{"name": "Цвет", "value": "Красный"}]
+    assert db.get(Product, not_demo.id).specs == []
+
+
+def test_no_specifications_backfill_without_seed_flag(db, configure, create_product):
+    product = create_product(slug="vega-14")
+    configure(FIRST_ADMIN_EMAIL=None, SEED_DEMO_DATA=False)
+
+    initial_data.init_data(db)
+
+    db.expire_all()
+    assert db.get(Product, product.id).specs == []

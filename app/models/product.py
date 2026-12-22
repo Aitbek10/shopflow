@@ -1,7 +1,17 @@
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -36,6 +46,12 @@ class Product(TimestampMixin, UpdatedAtMixin, Base):
     rating_avg: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
     reviews_count: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False
+    )
+    # Specifications for the comparison table: [{"name": ..., "value": ...}, ...] in display
+    # order (validated by app.schemas.product.ProductSpec). Always replaced as a whole, never
+    # mutated in place (plain JSON does not track in-place changes).
+    specs: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON, default=list, server_default=text("'[]'"), nullable=False
     )
 
     category: Mapped["Category | None"] = relationship(back_populates="products", lazy="joined")

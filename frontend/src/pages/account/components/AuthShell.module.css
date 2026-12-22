@@ -15,6 +15,10 @@
   color: var(--color-text-muted);
 }
 
+.aside {
+  margin-top: var(--space-6);
+}
+
 .demo {
   display: flex;
   align-items: flex-start;
@@ -28,4 +32,27 @@
 .demo > svg {
   flex: none;
   margin-top: 1px;
+}
+
+/* The form stays in the middle; the extra block goes beside it, so it is visible without scrolling. */
+@media (min-width: 1200px) {
+  .column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28rem minmax(0, 1fr);
+    column-gap: var(--space-8);
+    align-items: start;
+    max-width: none;
+  }
+
+  .main,
+  .demo {
+    grid-column: 2;
+  }
+
+  .aside {
+    grid-column: 3;
+    grid-row: 1;
+    max-width: 22rem;
+    margin-top: 0;
+  }
 }

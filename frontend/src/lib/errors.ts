@@ -1,134 +1,109 @@
 /**
- * English backend error details -> Russian UI messages.
- * Strings collected from app/api and app/services of the backend (and the nginx rate limiter).
+ * English backend error details -> UI messages in both languages (texts: the "errors" namespace of
+ * src/i18n). Strings collected from app/api and app/services of the backend (and the nginx rate
+ * limiter). The functions return translatable messages; the string versions use the current language.
  */
-import { orderStatusLabel } from './orderStatus';
+import { messageText, msg, type Message, type PlainKey } from '../i18n';
+import { orderStatusText } from './orderStatus';
 import type { ValidationErrorItem } from '../api/types';
 
-export const GENERIC_ERROR_MESSAGE = 'Что-то пошло не так. Попробуйте ещё раз.';
-export const NETWORK_ERROR_MESSAGE =
-  'Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте снова.';
-export const VALIDATION_ERROR_MESSAGE = 'Проверьте правильность заполнения полей.';
-export const SESSION_EXPIRED_MESSAGE = 'Сессия истекла, войдите снова';
-
-const EXACT: Record<string, string> = {
+const EXACT: Record<string, PlainKey> = {
   // auth / users
-  'Incorrect email or password': 'Неверный email или пароль.',
-  'Email already registered': 'Пользователь с таким email уже зарегистрирован.',
-  'Inactive user': 'Учётная запись заблокирована. Обратитесь к администратору демо-проекта.',
-  'Could not validate credentials': 'Сессия истекла или недействительна. Войдите снова.',
-  'Not authenticated': 'Требуется вход в аккаунт.',
-  'Admin privileges required': 'Недостаточно прав: нужен доступ администратора.',
-  'Admins cannot deactivate themselves or revoke their own admin rights':
-    'Нельзя заблокировать себя или снять с себя права администратора.',
-  'Current password is missing or incorrect': 'Текущий пароль не указан или указан неверно.',
-  'User not found': 'Пользователь не найден.',
-  'Too many failed attempts, please try again later':
-    'Слишком много неудачных попыток входа. Попробуйте позже.',
-  'Too many requests, please try again later': 'Слишком много запросов. Попробуйте чуть позже.',
+  'Incorrect email or password': 'errors.wrongCredentials',
+  'Email already registered': 'errors.emailTaken',
+  'Inactive user': 'errors.inactiveUser',
+  'Could not validate credentials': 'errors.invalidSession',
+  'Not authenticated': 'errors.notAuthenticated',
+  'Admin privileges required': 'errors.adminRequired',
+  'Admins cannot deactivate themselves or revoke their own admin rights': 'errors.adminSelfChange',
+  'Current password is missing or incorrect': 'errors.wrongCurrentPassword',
+  'User not found': 'errors.userNotFound',
+  'Too many failed attempts, please try again later': 'errors.tooManyAttempts',
+  'Too many requests, please try again later': 'errors.tooManyRequests',
+  // demo accounts
+  'Demo login is disabled': 'errors.demoLoginDisabled',
+  'Demo admin is read-only': 'errors.demoAdminReadOnly',
+  'Demo accounts cannot be changed': 'errors.demoAccountLocked',
+  'Demo accounts cannot write reviews': 'errors.demoNoReviews',
   // catalog
-  'Category not found': 'Категория не найдена.',
-  'Product not found': 'Товар не найден.',
-  'Category with this name already exists': 'Категория с таким названием уже существует.',
-  'Category with this slug already exists': 'Категория с таким slug уже существует.',
-  'Category with this name or slug already exists':
-    'Категория с таким названием или slug уже существует.',
-  'Product with this slug already exists': 'Товар с таким slug уже существует.',
-  'Product conflicts with existing data (duplicate slug or missing category)':
-    'Конфликт данных: такой slug уже занят или выбранная категория не существует.',
-  'min_price must not be greater than max_price':
-    'Минимальная цена не может быть больше максимальной.',
+  'Category not found': 'errors.categoryNotFound',
+  'Product not found': 'errors.productNotFound',
+  'Category with this name already exists': 'errors.categoryNameTaken',
+  'Category with this slug already exists': 'errors.categorySlugTaken',
+  'Category with this name or slug already exists': 'errors.categoryTaken',
+  'Product with this slug already exists': 'errors.productSlugTaken',
+  'Product conflicts with existing data (duplicate slug or missing category)': 'errors.productConflict',
+  'min_price must not be greater than max_price': 'errors.priceRange',
   // cart
-  'Not enough stock': 'Недостаточно товара на складе.',
-  'Item not in cart': 'Этого товара уже нет в корзине.',
-  'Cart is empty': 'Корзина пуста.',
-  'Cart was modified concurrently, please retry':
-    'Корзина изменилась в другой вкладке. Повторите действие.',
+  'Not enough stock': 'errors.notEnoughStock',
+  'Item not in cart': 'errors.notInCart',
+  'Cart is empty': 'errors.cartEmpty',
+  'Cart was modified concurrently, please retry': 'errors.cartConflict',
   // orders
-  'Order not found': 'Заказ не найден.',
-  'Order total is too large: split the cart into several orders':
-    'Сумма заказа слишком велика: разделите корзину на несколько заказов.',
-  'Order status was changed concurrently, please retry':
-    'Статус заказа уже изменился. Обновите страницу и повторите.',
+  'Order not found': 'errors.orderNotFound',
+  'Order total is too large: split the cart into several orders': 'errors.orderTooLarge',
+  'Order status was changed concurrently, please retry': 'errors.orderStatusConflict',
   // product images (admin upload)
-  'Image is empty': 'Файл изображения пустой.',
-  'Image is too large (max 2 MB)': 'Изображение слишком большое: не более 2 МБ.',
-  'Unsupported image type: use PNG, JPEG or WebP':
-    'Неподдерживаемый формат изображения: используйте PNG, JPEG или WebP.',
-  'Image content does not match its declared type':
-    'Содержимое файла не соответствует его формату. Выберите другое изображение.',
-  'Product image was changed concurrently, please retry':
-    'Изображение товара только что изменилось. Повторите действие.',
-  'Product image not found': 'Изображение товара не найдено.',
+  'Image is empty': 'errors.imageEmpty',
+  'Image is too large (max 2 MB)': 'errors.imageTooLarge',
+  'Unsupported image type: use PNG, JPEG or WebP': 'errors.imageType',
+  'Image content does not match its declared type': 'errors.imageMismatch',
+  'Product image was changed concurrently, please retry': 'errors.imageConflict',
+  'Product image not found': 'errors.imageNotFound',
   // favorites
-  'Favorites limit reached: remove some products first':
-    'В избранном уже максимум товаров (200). Удалите часть, чтобы добавить новые.',
+  'Favorites limit reached: remove some products first': 'errors.favoritesLimit',
   // reviews
-  'You have already reviewed this product': 'Вы уже оставили отзыв об этом товаре.',
-  'You can only change your own reviews': 'Изменять можно только свои отзывы.',
-  'Review not found': 'Отзыв не найден.',
+  'You have already reviewed this product': 'errors.reviewExists',
+  'You can only change your own reviews': 'errors.reviewNotOwn',
+  'Review not found': 'errors.reviewNotFound',
   // promo codes
-  'Promo code not found': 'Промокод не найден.',
-  'Promo code is not active yet': 'Промокод ещё не действует.',
-  'Promo code has expired': 'Срок действия промокода истёк.',
-  'Promo code usage limit reached': 'Лимит использований промокода исчерпан.',
-  'You have already used this promo code': 'Вы уже использовали этот промокод.',
-  'Order total is below the minimum for this promo code':
-    'Сумма заказа меньше минимальной для этого промокода.',
-  'Promo code already exists': 'Промокод с таким кодом уже существует.',
-  'Promo code has already been used: deactivate it instead of deleting':
-    'Промокод уже использовали в заказах: удалить его нельзя, но можно выключить.',
-  'Percent discount must be between 1 and 90': 'Скидка в процентах должна быть от 1 до 90.',
-  'valid_from must be earlier than valid_until':
-    'Дата начала действия должна быть раньше даты окончания.',
+  'Promo code not found': 'errors.promoNotFound',
+  'Promo code is not active yet': 'errors.promoNotActive',
+  'Promo code has expired': 'errors.promoExpired',
+  'Promo code usage limit reached': 'errors.promoLimit',
+  'You have already used this promo code': 'errors.promoAlreadyUsed',
+  'Order total is below the minimum for this promo code': 'errors.promoBelowMinimum',
+  'Promo code already exists': 'errors.promoTaken',
+  'Promo code has already been used: deactivate it instead of deleting': 'errors.promoInUse',
+  'Percent discount must be between 1 and 90': 'errors.promoPercentRange',
+  'valid_from must be earlier than valid_until': 'errors.promoDates',
   // password reset
-  'Invalid or expired password reset token':
-    'Ссылка для сброса пароля недействительна или устарела. Запросите новую.',
+  'Invalid or expired password reset token': 'errors.resetTokenInvalid',
   // misc
-  'Database unavailable': 'Сервис временно недоступен. Попробуйте позже.',
-  'Invalid value: out of range or contains unsupported characters':
-    'Недопустимое значение: вне допустимого диапазона или содержит неподдерживаемые символы.',
-  'Not Found': 'Не найдено.',
-  'Method Not Allowed': 'Действие недоступно.',
-  'Internal Server Error': 'Внутренняя ошибка сервера. Попробуйте позже.',
+  'Database unavailable': 'errors.unavailable',
+  'Invalid value: out of range or contains unsupported characters': 'errors.badValue',
+  'Not Found': 'errors.notFound',
+  'Method Not Allowed': 'errors.notAllowed',
+  'Internal Server Error': 'errors.internal',
 };
 
-type Rule = [RegExp, (...groups: string[]) => string];
+type Rule = [RegExp, (...groups: string[]) => Message];
 
 const PATTERNS: Rule[] = [
-  [/^Field\(s\) cannot be null: (.+)$/, (fields) => `Эти поля не могут быть пустыми: ${fields}.`],
-  [
-    /^Quantity per item cannot exceed (\d+)$/,
-    (max) => `Количество одного товара в корзине не может превышать ${max} шт.`,
-  ],
-  [/^Product '(.+)' is no longer available$/s, (name) => `Товар «${name}» больше недоступен.`],
-  [
-    /^Not enough stock for product '(.+)'$/s,
-    (name) => `Товара «${name}» недостаточно на складе. Уменьшите количество в корзине.`,
-  ],
+  [/^Field\(s\) cannot be null: (.+)$/, (fields) => msg('errors.nullFields', { fields })],
+  [/^Quantity per item cannot exceed (\d+)$/, (max) => msg('errors.maxPerItem', { max })],
+  [/^Product '(.+)' is no longer available$/s, (name) => msg('errors.productUnavailable', { name })],
+  [/^Not enough stock for product '(.+)'$/s, (name) => msg('errors.productNotEnough', { name })],
   [
     /^You already have (\d+) unpaid order\(s\): pay or cancel them before ordering again$/,
-    (n) =>
-      `Достигнут лимит неоплаченных заказов (${n}). Отмените один из них, чтобы оформить новый.`,
+    (limit) => msg('errors.unpaidLimit', { limit }),
   ],
   [
     /^Only pending orders can be cancelled \(current status: ([\w.]+)\)$/,
-    (status) =>
-      `Отменить можно только заказ в статусе «Ожидает оплаты». Текущий статус: «${orderStatusLabel(status)}».`,
+    (status) => msg('errors.cancelOnlyPending', { status: orderStatusText(status) }),
   ],
   [
     /^Cannot change status from ([\w.]+) to ([\w.]+)$/,
-    (from, to) =>
-      `Нельзя сменить статус заказа с «${orderStatusLabel(from)}» на «${orderStatusLabel(to)}».`,
+    (from, to) => msg('errors.statusChange', { from: orderStatusText(from), to: orderStatusText(to) }),
   ],
-  [/^days must be one of (.+)$/, (list) => `Период может быть только ${list} дней.`],
-  [/^(\w+) not found$/, () => 'Не найдено.'],
+  [/^days must be one of (.+)$/, (list) => msg('errors.daysOneOf', { list })],
+  [/^(\w+) not found$/, () => msg('errors.notFound')],
 ];
 
-/** Translates a backend `detail` string. Returns null when it is not known. */
-export function translateDetail(detail: string): string | null {
+/** Message for a backend `detail` string. Returns null when it is not known. */
+export function detailMessage(detail: string): Message | null {
   const text = detail.trim();
-  if (Object.hasOwn(EXACT, text)) return EXACT[text];
+  if (Object.hasOwn(EXACT, text)) return msg(EXACT[text]);
   for (const [re, build] of PATTERNS) {
     const match = re.exec(text);
     if (match) return build(...match.slice(1));
@@ -136,20 +111,28 @@ export function translateDetail(detail: string): string | null {
   return null;
 }
 
-/** Fallback Russian message for an HTTP status when the detail is unknown. */
-export function messageForStatus(status: number): string {
-  if (status === 0) return NETWORK_ERROR_MESSAGE;
-  if (status === 400) return 'Не удалось выполнить запрос. Проверьте данные и попробуйте снова.';
-  if (status === 401) return 'Требуется вход в аккаунт.';
-  if (status === 403) return 'Недостаточно прав для этого действия.';
-  if (status === 404) return 'Не найдено.';
-  if (status === 409) return 'Конфликт данных. Обновите страницу и попробуйте снова.';
-  if (status === 413) return 'Слишком большой запрос.';
-  if (status === 415) return 'Неподдерживаемый формат файла.';
-  if (status === 422) return VALIDATION_ERROR_MESSAGE;
-  if (status === 429) return 'Слишком много запросов. Попробуйте чуть позже.';
-  if (status >= 500) return 'Сервер временно недоступен. Попробуйте позже.';
-  return GENERIC_ERROR_MESSAGE;
+/** Translates a backend `detail` string into the current language; null when it is not known. */
+export function translateDetail(detail: string): string | null {
+  const message = detailMessage(detail);
+  return message ? messageText(message) : null;
+}
+
+const STATUS_KEYS: Readonly<Record<number, PlainKey>> = {
+  0: 'errors.network',
+  400: 'errors.status400',
+  401: 'errors.notAuthenticated',
+  403: 'errors.status403',
+  404: 'errors.notFound',
+  409: 'errors.status409',
+  413: 'errors.status413',
+  415: 'errors.status415',
+  422: 'errors.validation',
+  429: 'errors.tooManyRequests',
+};
+
+/** Fallback message for an HTTP status when the detail is unknown. */
+export function statusMessage(status: number): Message {
+  return msg(STATUS_KEYS[status] ?? (status >= 500 ? 'errors.status5xx' : 'errors.generic'));
 }
 
 function num(ctx: Record<string, unknown> | undefined, key: string): string {
@@ -157,76 +140,81 @@ function num(ctx: Record<string, unknown> | undefined, key: string): string {
   return value === undefined || value === null ? '' : String(value);
 }
 
-/** Russian text for one FastAPI/Pydantic validation error. */
-export function translateValidationError(item: ValidationErrorItem): string {
+/** Message for one FastAPI/Pydantic validation error. */
+export function validationMessage(item: ValidationErrorItem): Message {
   const field = String(item.loc[item.loc.length - 1] ?? '');
   const ctx = item.ctx;
-  const msg = item.msg ?? '';
+  const text = item.msg ?? '';
   switch (item.type) {
     case 'missing':
-      return 'Обязательное поле.';
+      return msg('errors.fieldRequired');
     case 'string_too_short': {
       const min = num(ctx, 'min_length');
-      return min === '1' ? 'Поле не может быть пустым.' : `Минимум ${min} симв.`;
+      return min === '1' ? msg('errors.fieldEmpty') : msg('errors.fieldTooShort', { min });
     }
     case 'string_too_long':
-      return `Максимум ${num(ctx, 'max_length')} симв.`;
+      return msg('errors.fieldTooLong', { max: num(ctx, 'max_length') });
     case 'string_pattern_mismatch':
-      if (field === 'slug') return 'Только строчные латинские буквы, цифры и дефисы (например, my-product-1).';
-      if (field === 'code') return 'От 3 до 32 символов: латинские буквы, цифры, «_» и «-».';
-      return 'Недопустимый формат.';
+      if (field === 'slug') return msg('errors.fieldSlug');
+      if (field === 'code') return msg('errors.fieldCode');
+      return msg('errors.fieldFormat');
     case 'greater_than_equal':
-      return `Значение должно быть не меньше ${num(ctx, 'ge')}.`;
+      return msg('errors.fieldMin', { limit: num(ctx, 'ge') });
     case 'greater_than':
-      return `Значение должно быть больше ${num(ctx, 'gt')}.`;
+      return msg('errors.fieldGreater', { limit: num(ctx, 'gt') });
     case 'less_than_equal':
-      return `Значение должно быть не больше ${num(ctx, 'le')}.`;
+      return msg('errors.fieldMax', { limit: num(ctx, 'le') });
     case 'less_than':
-      return `Значение должно быть меньше ${num(ctx, 'lt')}.`;
+      return msg('errors.fieldLess', { limit: num(ctx, 'lt') });
     case 'decimal_max_places':
-      return `Не более ${num(ctx, 'decimal_places')} знаков после запятой.`;
+      return msg('errors.fieldDecimals', { places: num(ctx, 'decimal_places') });
     case 'decimal_max_digits':
-      return 'Слишком большое число.';
+      return msg('errors.fieldTooBig');
     case 'int_parsing':
     case 'int_type':
     case 'int_from_float':
-      return 'Введите целое число.';
+      return msg('errors.fieldInteger');
     case 'float_parsing':
     case 'float_type':
     case 'decimal_parsing':
     case 'decimal_type':
-      return 'Введите число.';
+      return msg('errors.fieldNumber');
     case 'bool_parsing':
     case 'bool_type':
-      return 'Недопустимое значение.';
+      return msg('errors.fieldInvalid');
     case 'enum':
     case 'literal_error':
-      return 'Выберите значение из списка.';
+      return msg('errors.fieldChoice');
     case 'timezone_aware':
     case 'datetime_parsing':
     case 'datetime_from_date_parsing':
     case 'datetime_type':
-      return 'Укажите корректные дату и время.';
+      return msg('errors.fieldDate');
     case 'extra_forbidden':
-      return 'Лишнее поле.';
+      return msg('errors.fieldExtra');
     case 'string_type':
-      return 'Ожидается строка.';
+      return msg('errors.fieldString');
     case 'value_error':
-      if (/email/i.test(field) || /email address/i.test(msg)) return 'Введите корректный email.';
-      if (/Password must be at most (\d+) bytes/.test(msg)) {
-        return 'Пароль слишком длинный: не более 72 байт (кириллица занимает 2 байта на символ).';
+      if (/email/i.test(field) || /email address/i.test(text)) return msg('errors.fieldEmail');
+      if (/Password must be at most (\d+) bytes/.test(text)) {
+        return msg('validation.passwordTooLong');
       }
-      if (/NUL/.test(msg)) return 'Текст содержит недопустимые символы.';
-      if (field === 'image_url' || /image_url/.test(msg)) {
-        return 'Укажите ссылку https://… или путь на этом сайте, начинающийся с «/».';
+      if (/NUL/.test(text)) return msg('errors.fieldNul');
+      if (field === 'image_url' || /image_url/.test(text)) {
+        return msg('errors.fieldImageUrl');
       }
-      if (/Percent discount must be between/.test(msg)) return 'Скидка в процентах должна быть от 1 до 90.';
-      if (/valid_from must be earlier than valid_until/.test(msg)) {
-        return 'Дата начала действия должна быть раньше даты окончания.';
+      if (/Percent discount must be between/.test(text)) return msg('errors.promoPercentRange');
+      if (/valid_from must be earlier than valid_until/.test(text)) {
+        return msg('errors.promoDates');
       }
-      if (/days must be one of/.test(msg)) return 'Выберите период: 7, 30 или 90 дней.';
-      return 'Недопустимое значение.';
+      if (/days must be one of/.test(text)) return msg('errors.fieldDays');
+      return msg('errors.fieldInvalid');
     default:
-      return 'Недопустимое значение.';
+      return msg('errors.fieldInvalid');
   }
+}
+
+/** Text for one FastAPI/Pydantic validation error in the current language. */
+export function translateValidationError(item: ValidationErrorItem): string {
+  return messageText(validationMessage(item));
 }

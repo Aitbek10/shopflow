@@ -4,11 +4,13 @@ import { Link, useSearchParams } from 'react-router';
 import { ApiError, errorMessage, reviewsApi } from '../../../api';
 import type { ProductRead, ProductReviews as ProductReviewsData, ReviewRead } from '../../../api/types';
 import { useAuth } from '../../../auth/AuthContext';
+import { useI18n } from '../../../i18n';
 import { productUrl } from '../../../lib/catalogUrl';
-import { formatCount, formatDate, formatRating, REVIEW_FORMS } from '../../../lib/format';
+import { formatDate, formatRating } from '../../../lib/format';
 import { loginPath } from '../../../lib/navigation';
 import { pageCount, pageToOffset, parsePage } from '../../../lib/pagination';
 import { queryKeys } from '../../../lib/queryKeys';
+import { systemText } from '../../../lib/systemText';
 import {
   Badge,
   Button,
@@ -31,6 +33,7 @@ export const REVIEWS_ANCHOR = 'reviews';
 const STARS_DESC = [5, 4, 3, 2, 1];
 
 function RatingSummaryBlock({ data }: { data: ProductReviewsData }) {
+  const { t } = useI18n();
   const { average, count, distribution } = data.summary;
   return (
     <div className={styles.summary}>
@@ -39,13 +42,13 @@ function RatingSummaryBlock({ data }: { data: ProductReviewsData }) {
           <span className={styles.averageValue}>{formatRating(average)}</span>
           <div className={styles.averageMeta}>
             <RatingStars value={average} size={20} />
-            <span className="muted text-sm">{formatCount(count, REVIEW_FORMS)}</span>
+            <span className="muted text-sm">{t('common.reviewCount', { count })}</span>
           </div>
         </div>
       ) : (
-        <p className={styles.noRating}>Оценок пока нет</p>
+        <p className={styles.noRating}>{t('reviews.noRatings')}</p>
       )}
-      <ul role="list" className={styles.bars} aria-label="Распределение оценок">
+      <ul role="list" className={styles.bars} aria-label={t('reviews.distribution')}>
         {STARS_DESC.map((star) => {
           const n = distribution[String(star)] ?? 0;
           const percent = count > 0 ? Math.round((n / count) * 100) : 0;
@@ -62,7 +65,7 @@ function RatingSummaryBlock({ data }: { data: ProductReviewsData }) {
                 {n}
               </span>
               <span className="visually-hidden">
-                {star} из 5: {formatCount(n, REVIEW_FORMS)}
+                {t('reviews.distributionRow', { star, reviews: t('common.reviewCount', { count: n }) })}
               </span>
             </li>
           );
@@ -73,20 +76,21 @@ function RatingSummaryBlock({ data }: { data: ProductReviewsData }) {
 }
 
 function ReviewItem({ review }: { review: ReviewRead }) {
+  const { t } = useI18n();
   const edited = review.updated_at !== review.created_at;
   return (
     <li className={styles.review}>
       <div className={styles.reviewHead}>
-        <span className={styles.author}>{review.author_name}</span>
+        <span className={styles.author}>{systemText(review.author_name)}</span>
         {review.is_own ? (
           <Badge tone="accent" size="sm">
-            Ваш отзыв
+            {t('reviews.own')}
           </Badge>
         ) : null}
         {review.verified_purchase ? (
           <Badge tone="success" size="sm">
             <Icon name="checkCircle" size={12} />
-            Покупал(а) этот товар
+            {t('reviews.verified')}
           </Badge>
         ) : null}
       </div>
@@ -95,7 +99,7 @@ function ReviewItem({ review }: { review: ReviewRead }) {
         <time dateTime={review.created_at} className="muted text-sm">
           {formatDate(review.created_at)}
         </time>
-        {edited ? <span className="muted text-sm">· изменён</span> : null}
+        {edited ? <span className="muted text-sm">{t('reviews.edited')}</span> : null}
       </div>
       {review.text ? <p className={styles.reviewText}>{review.text}</p> : null}
     </li>
@@ -108,8 +112,9 @@ export interface ProductReviewsProps {
 
 /** Reviews of a product: rating summary, paginated list and the current user's review form. */
 export function ProductReviews({ product }: ProductReviewsProps) {
+  const { t, rich } = useI18n();
   const headingId = useId();
-  const { isAuthenticated, status } = useAuth();
+  const { isAuthenticated, isDemo, status } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -140,7 +145,7 @@ export function ProductReviews({ product }: ProductReviewsProps) {
     onSuccess: (_review, { reviewId }) => {
       afterChange();
       setEditing(false);
-      toast.success(reviewId === null ? 'Спасибо! Отзыв опубликован' : 'Отзыв обновлён');
+      toast.success(t(reviewId === null ? 'reviews.published' : 'reviews.updated'));
     },
     onError: (e) => {
       // 409 duplicate (written in another tab) or 404/403: show the fresh state.
@@ -155,7 +160,7 @@ export function ProductReviews({ product }: ProductReviewsProps) {
       setConfirmDelete(false);
       setEditing(false);
       save.reset();
-      toast.success('Отзыв удалён');
+      toast.success(t('reviews.deleted'));
     },
     onError: (e) => {
       setConfirmDelete(false);
@@ -187,9 +192,15 @@ export function ProductReviews({ product }: ProductReviewsProps) {
     mine = (
       <p className={styles.loginHint}>
         <Icon name="login" size={18} />
-        <span>
-          <Link to={loginPath(next)}>Войдите</Link>, чтобы оценить товар и оставить отзыв.
-        </span>
+        <span>{rich('reviews.loginHint', { link: <Link to={loginPath(next)}>{t('reviews.loginLink')}</Link> })}</span>
+      </p>
+    );
+  } else if (isDemo) {
+    // The backend refuses reviews of one-click demo accounts.
+    mine = (
+      <p className={styles.loginHint}>
+        <Icon name="info" size={18} />
+        <span>{rich('reviews.demoHint', { link: <Link to="/register">{t('reviews.demoLink')}</Link> })}</span>
       </p>
     );
   } else if (!data) {
@@ -197,7 +208,7 @@ export function ProductReviews({ product }: ProductReviewsProps) {
   } else if (myReview && !editing) {
     mine = (
       <div className={styles.mine}>
-        <h3 className={styles.mineTitle}>Ваш отзыв</h3>
+        <h3 className={styles.mineTitle}>{t('reviews.own')}</h3>
         <div className={styles.reviewMeta}>
           <RatingStars value={myReview.rating} size={16} />
           <time dateTime={myReview.updated_at} className="muted text-sm">
@@ -215,10 +226,10 @@ export function ProductReviews({ product }: ProductReviewsProps) {
               setEditing(true);
             }}
           >
-            Изменить
+            {t('common.edit')}
           </Button>
           <Button variant="ghost" size="sm" iconLeft={<Icon name="trash" size={16} />} onClick={() => setConfirmDelete(true)}>
-            Удалить
+            {t('common.delete')}
           </Button>
         </div>
       </div>
@@ -226,7 +237,7 @@ export function ProductReviews({ product }: ProductReviewsProps) {
   } else if (myReview || product.is_active) {
     mine = (
       <div className={styles.mine}>
-        <h3 className={styles.mineTitle}>{myReview ? 'Изменить отзыв' : 'Ваша оценка'}</h3>
+        <h3 className={styles.mineTitle}>{t(myReview ? 'reviews.editTitle' : 'reviews.yourRating')}</h3>
         <ReviewForm
           key={myReview?.id ?? 'new'}
           initial={myReview}
@@ -244,7 +255,7 @@ export function ProductReviews({ product }: ProductReviewsProps) {
     list = (
       <div>
         <p role="status" className="visually-hidden">
-          Загружаем отзывы…
+          {t('reviews.loading')}
         </p>
         <div aria-hidden="true" className={styles.skeleton}>
           <Skeleton lines={3} />
@@ -257,14 +268,18 @@ export function ProductReviews({ product }: ProductReviewsProps) {
       <ErrorState
         compact
         headingAs="h3"
-        title="Не удалось загрузить отзывы"
+        title={t('reviews.loadError')}
         error={error}
         onRetry={() => void refetch()}
         retrying={isFetching}
       />
     );
   } else if (data.total === 0) {
-    list = <p className="muted">Отзывов пока нет. {product.is_active ? 'Будьте первым!' : ''}</p>;
+    list = (
+      <p className="muted">
+        {t('reviews.empty')} {product.is_active ? t('reviews.beFirst') : ''}
+      </p>
+    );
   } else {
     list = (
       <>
@@ -277,7 +292,7 @@ export function ProductReviews({ product }: ProductReviewsProps) {
           page={page}
           pageCount={pageCount(data.total, REVIEWS_PAGE_SIZE)}
           onPageChange={goToPage}
-          label="Страницы отзывов"
+          label={t('reviews.pages')}
         />
       </>
     );
@@ -287,11 +302,12 @@ export function ProductReviews({ product }: ProductReviewsProps) {
     <section id={REVIEWS_ANCHOR} className={styles.section} aria-labelledby={headingId}>
       <div className={styles.header}>
         <h2 id={headingId} className={styles.title}>
-          Отзывы{data && data.summary.count > 0 ? <span className={styles.titleCount}> {data.summary.count}</span> : null}
+          {t('reviews.title')}
+          {data && data.summary.count > 0 ? <span className={styles.titleCount}> {data.summary.count}</span> : null}
         </h2>
         <p className={styles.note}>
           <Icon name="info" size={16} />
-          <span>Отзывы пишут посетители демо-проекта — товары вымышленные, проверять их на практике не нужно.</span>
+          <span>{t('reviews.note')}</span>
         </p>
       </div>
       <div className={styles.layout}>
@@ -299,15 +315,15 @@ export function ProductReviews({ product }: ProductReviewsProps) {
           {data ? <RatingSummaryBlock data={data} /> : isPending ? <Skeleton height={160} /> : null}
           {mine}
         </aside>
-        <div ref={listRef} tabIndex={-1} className={styles.main} aria-label="Список отзывов">
+        <div ref={listRef} tabIndex={-1} className={styles.main} aria-label={t('reviews.listLabel')}>
           {list}
         </div>
       </div>
       <ConfirmDialog
         open={confirmDelete}
-        title="Удалить отзыв?"
-        message="Отзыв и оценка будут удалены. Это действие нельзя отменить."
-        confirmLabel="Удалить"
+        title={t('reviews.deleteTitle')}
+        message={t('reviews.deleteText')}
+        confirmLabel={t('common.delete')}
         tone="danger"
         loading={remove.isPending}
         onConfirm={() => myReview && remove.mutate(myReview.id)}

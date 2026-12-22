@@ -1,11 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { catalogApi } from '../../api';
-import type { ProductSort } from '../../api/types';
+import { SUGGEST_QUERY_MAX, type ProductSort } from '../../api/types';
+import { useI18n } from '../../i18n';
+import { SUGGEST_LIMIT } from '../../layout/searchOptions';
 import { useCategories } from '../../layout/useCategories';
 import { cn } from '../../lib/cn';
-import { formatCount, plural } from '../../lib/format';
 import { pageCount } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -44,6 +45,7 @@ interface FilterChip {
 }
 
 export default function CatalogPage() {
+  const { t, tm, rich } = useI18n();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const filters = useMemo(() => parseCatalogParams(searchParams), [searchParams]);
@@ -61,6 +63,21 @@ export default function CatalogPage() {
   });
   const { data, isError, error, refetch, isFetching, isPlaceholderData } = productsQuery;
 
+  // Nothing found for a text query: ask the suggestions endpoint for a corrected spelling
+  // (keyboard layout / typo) and offer it as "Did you mean: …".
+  const suggestText = filters.q.trim().slice(0, SUGGEST_QUERY_MAX);
+  const nothingFound = suggestText !== '' && data !== undefined && !isPlaceholderData && data.total === 0;
+  const suggestQuery = useQuery({
+    queryKey: queryKeys.products.suggest(suggestText.toLowerCase(), SUGGEST_LIMIT),
+    queryFn: ({ signal }) => catalogApi.suggestProducts(suggestText, SUGGEST_LIMIT, signal),
+    enabled: nothingFound,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const correction = suggestQuery.data?.did_you_mean?.trim() ?? '';
+  const didYouMean =
+    nothingFound && correction && correction.toLowerCase() !== suggestText.toLowerCase() ? correction : null;
+
   const [filtersOpen, setFiltersOpen] = useState(false);
   const resultsHeadingId = useId();
   const sortId = useId();
@@ -77,45 +94,45 @@ export default function CatalogPage() {
 
   // ---------- Titles ----------
   const q = filters.q;
-  const docTitle = q ? `Поиск: «${q}»` : (category?.name ?? 'Каталог');
+  const docTitle = q ? t('catalog.searchTitle', { query: q }) : (category?.name ?? t('common.catalog'));
   useDocumentTitle(docTitle);
 
-  let title: ReactNode = category?.name ?? 'Каталог';
-  let description: ReactNode =
-    category?.description ??
-    'Вымышленные товары демо-витрины: фильтруйте, сортируйте и складывайте в корзину — по-настоящему здесь ничего не продаётся.';
+  let title: ReactNode = category?.name ?? t('common.catalog');
+  let description: ReactNode = category?.description ?? t('catalog.description');
   if (q) {
-    title = (
-      <>
-        Результаты по запросу <span className={styles.query}>«{q}»</span>
-      </>
-    );
-    description = category ? `В категории «${category.name}»` : null;
+    title = rich('catalog.resultsFor', {
+      query: <span className={styles.query}>{t('common.quoted', { text: q })}</span>,
+    });
+    description = category ? t('catalog.inCategory', { category: category.name }) : null;
   }
 
-  const breadcrumbs: BreadcrumbItem[] = [{ label: 'Главная', to: '/' }];
+  const breadcrumbs: BreadcrumbItem[] = [{ label: t('common.home'), to: '/' }];
   if (q || category) {
-    breadcrumbs.push({ label: 'Каталог', to: '/catalog' });
+    breadcrumbs.push({ label: t('common.catalog'), to: '/catalog' });
     if (category && q) breadcrumbs.push({ label: category.name, to: catalogFiltersUrl({ ...filters, q: '', page: 1 }) });
-    breadcrumbs.push({ label: q ? 'Поиск' : (category?.name ?? 'Каталог') });
+    breadcrumbs.push({ label: q ? t('catalog.search') : (category?.name ?? t('common.catalog')) });
   } else {
-    breadcrumbs.push({ label: 'Каталог' });
+    breadcrumbs.push({ label: t('common.catalog') });
   }
 
   // ---------- Chips ----------
   const chips: FilterChip[] = [];
-  if (q) chips.push({ key: 'q', label: `Запрос: «${q}»`, patch: { q: '' } });
+  if (q) chips.push({ key: 'q', label: t('catalog.chipQuery', { query: q }), patch: { q: '' } });
   if (filters.category) {
-    chips.push({ key: 'category', label: `Категория: ${category?.name ?? filters.category}`, patch: { category: null } });
+    chips.push({
+      key: 'category',
+      label: t('catalog.chipCategory', { category: category?.name ?? filters.category }),
+      patch: { category: null },
+    });
   }
   if (filters.minPrice || filters.maxPrice) {
     chips.push({
       key: 'price',
-      label: `Цена: ${formatPriceRange(filters.minPrice, filters.maxPrice)}`,
+      label: t('catalog.chipPrice', { range: formatPriceRange(filters.minPrice, filters.maxPrice) }),
       patch: { minPrice: '', maxPrice: '' },
     });
   }
-  if (filters.inStock) chips.push({ key: 'stock', label: 'Только в наличии', patch: { inStock: false } });
+  if (filters.inStock) chips.push({ key: 'stock', label: t('common.onlyInStock'), patch: { inStock: false } });
 
   // ---------- Results ----------
   const total = data?.total ?? 0;
@@ -123,21 +140,21 @@ export default function CatalogPage() {
   const filterCount = activeFilterCount(filters);
 
   let status: string;
-  if (rangeError) status = 'Исправьте диапазон цен';
-  else if (!data && isError) status = 'Не удалось загрузить товары';
-  else if (!data) status = 'Ищем товары…';
-  else status = `${plural(total, ['Найден', 'Найдено', 'Найдено'])} ${formatCount(total)}`;
+  if (rangeError) status = t('catalog.fixPriceRange');
+  else if (!data && isError) status = t('catalog.loadError');
+  else if (!data) status = t('catalog.searching');
+  else status = t('catalog.found', { count: total });
 
   let content: ReactNode;
   if (rangeError) {
     content = (
       <EmptyState
         icon="filter"
-        title="Проверьте диапазон цен"
-        description={rangeError}
+        title={t('catalog.checkPriceRange')}
+        description={tm(rangeError)}
         action={
           <Button variant="secondary" onClick={() => change({ minPrice: '', maxPrice: '' })}>
-            Сбросить цену
+            {t('catalog.resetPrice')}
           </Button>
         }
       />
@@ -145,13 +162,13 @@ export default function CatalogPage() {
   } else if (isError && !isFetching) {
     content = (
       <ErrorState
-        title="Не удалось загрузить товары"
+        title={t('catalog.loadError')}
         error={error}
         onRetry={() => void refetch()}
         action={
           hasAnyFilter(filters) ? (
             <Button variant="ghost" onClick={reset}>
-              Сбросить фильтры
+              {t('catalog.resetFilters')}
             </Button>
           ) : undefined
         }
@@ -163,25 +180,36 @@ export default function CatalogPage() {
     content = (
       <EmptyState
         icon="grid"
-        title="На этой странице товаров нет"
-        description={`Всего ${formatCount(total)} — они на предыдущих страницах.`}
-        action={<Button onClick={() => onPageChange(1)}>К первой странице</Button>}
+        title={t('catalog.emptyPage')}
+        description={t('catalog.emptyPageText', { items: t('common.productCount', { count: total }) })}
+        action={<Button onClick={() => onPageChange(1)}>{t('common.toFirstPage')}</Button>}
       />
     );
   } else if (data.items.length === 0) {
     content = (
       <EmptyState
         icon="search"
-        title="Ничего не найдено"
+        title={t('catalog.nothingFound')}
         description={
-          hasAnyFilter(filters)
-            ? 'Попробуйте изменить запрос или ослабить фильтры.'
-            : 'В каталоге пока нет товаров.'
+          <>
+            {didYouMean ? (
+              <span className={styles.didYouMean}>
+                {rich('catalog.didYouMean', {
+                  link: (
+                    <Link to={catalogFiltersUrl(updateFilters(filters, { q: didYouMean }))}>
+                      {t('common.quoted', { text: didYouMean })}
+                    </Link>
+                  ),
+                })}
+              </span>
+            ) : null}
+            {t(hasAnyFilter(filters) ? 'catalog.tryOther' : 'catalog.noProducts')}
+          </>
         }
         action={
           hasAnyFilter(filters) ? (
             <Button onClick={reset} iconLeft={<Icon name="refresh" size={16} />}>
-              Сбросить фильтры
+              {t('catalog.resetFilters')}
             </Button>
           ) : undefined
         }
@@ -194,7 +222,7 @@ export default function CatalogPage() {
           products={data.items}
           highlight={q}
           stale={isPlaceholderData}
-          label="Товары"
+          label={t('common.products')}
           eagerCount={3}
         />
         <Pagination
@@ -202,7 +230,7 @@ export default function CatalogPage() {
           page={filters.page}
           pageCount={pages}
           onPageChange={onPageChange}
-          label="Страницы каталога"
+          label={t('catalog.pages')}
         />
       </>
     );
@@ -223,13 +251,13 @@ export default function CatalogPage() {
       <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} />
 
       <div className={styles.layout}>
-        <aside className={styles.sidebar} aria-label="Фильтры каталога">
+        <aside className={styles.sidebar} aria-label={t('catalog.filtersLabel')}>
           <CatalogFiltersPanel {...panelProps} />
         </aside>
 
         <section className={styles.results} aria-labelledby={resultsHeadingId}>
           <h2 id={resultsHeadingId} ref={resultsHeadingRef} tabIndex={-1} className="visually-hidden">
-            Товары
+            {t('common.products')}
           </h2>
 
           <div className={styles.toolbar}>
@@ -243,9 +271,11 @@ export default function CatalogPage() {
                   iconLeft={<Icon name="filter" size={18} />}
                   onClick={() => setFiltersOpen(true)}
                   aria-haspopup="dialog"
-                  aria-label={filterCount > 0 ? `Фильтры (выбрано: ${filterCount})` : 'Фильтры'}
+                  aria-label={
+                    filterCount > 0 ? t('catalog.filtersSelected', { number: filterCount }) : t('catalog.filters')
+                  }
                 >
-                  Фильтры
+                  {t('catalog.filters')}
                   {filterCount > 0 ? (
                     <span className={styles.filterCount} aria-hidden="true">
                       {filterCount}
@@ -255,13 +285,13 @@ export default function CatalogPage() {
               </div>
               <div className={styles.sort}>
                 <label htmlFor={sortId} className={styles.sortLabel}>
-                  Сортировка
+                  {t('catalog.sort')}
                 </label>
                 <Select
                   id={sortId}
                   className={styles.sortSelect}
                   value={filters.sort}
-                  options={SORT_OPTIONS}
+                  options={SORT_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
                   onChange={(e) => change({ sort: e.target.value as ProductSort })}
                 />
               </div>
@@ -269,14 +299,14 @@ export default function CatalogPage() {
           </div>
 
           {chips.length > 0 ? (
-            <ul role="list" className={styles.chips} aria-label="Выбранные фильтры">
+            <ul role="list" className={styles.chips} aria-label={t('catalog.selectedFilters')}>
               {chips.map((chip) => (
                 <li key={chip.key}>
                   <button
                     type="button"
                     className={styles.chip}
                     onClick={() => change(chip.patch)}
-                    aria-label={`Убрать фильтр: ${chip.label}`}
+                    aria-label={t('catalog.removeFilter', { filter: chip.label })}
                   >
                     <span className={styles.chipText}>{chip.label}</span>
                     <Icon name="close" size={14} />
@@ -286,7 +316,7 @@ export default function CatalogPage() {
               {chips.length > 1 ? (
                 <li>
                   <button type="button" className={cn(styles.chip, styles.chipClear)} onClick={reset}>
-                    Сбросить всё
+                    {t('catalog.resetAll')}
                   </button>
                 </li>
               ) : null}
@@ -300,16 +330,18 @@ export default function CatalogPage() {
       <Modal
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
-        title="Фильтры"
+        title={t('catalog.filters')}
         footer={
           <>
             {filterCount > 0 ? (
               <Button variant="ghost" onClick={reset}>
-                Сбросить
+                {t('common.reset')}
               </Button>
             ) : null}
             <Button onClick={() => setFiltersOpen(false)}>
-              {data && !rangeError ? `Показать ${formatCount(total)}` : 'Готово'}
+              {data && !rangeError
+                ? t('catalog.showProducts', { items: t('common.productCount', { count: total }) })
+                : t('catalog.done')}
             </Button>
           </>
         }

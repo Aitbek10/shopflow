@@ -1,4 +1,7 @@
 .wrap {
+  /* Containing block of the absolutely positioned controls and hidden labels inside the cells:
+     otherwise they are not clipped here and make the whole page scroll sideways on phones. */
+  position: relative;
   width: 100%;
   overflow-x: auto;
   /* Size container: lets wide rows (e.g. expanded details) size themselves to the visible

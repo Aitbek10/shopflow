@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.security import hash_password, verify_password
 from app.models.user import User
 from app.schemas.user import UserAdminUpdate, UserCreate, UserUpdate
+from app.services.demo_rules import DEMO_ACCOUNT_READ_ONLY, ensure_not_demo, is_reserved_demo_email
 from app.services.login_throttle import login_throttle
 
 
@@ -51,7 +52,8 @@ def get_user_by_email(db: Session, email: str) -> User | None:
 
 def create_user(db: Session, data: UserCreate, *, is_admin: bool = False) -> User:
     email = normalize_email(data.email)
-    if get_user_by_email(db, email) is not None:
+    # The addresses of the demo login are reserved (answered like any taken address).
+    if is_reserved_demo_email(email) or get_user_by_email(db, email) is not None:
         raise _email_taken()
 
     user = User(
@@ -74,7 +76,8 @@ def create_user(db: Session, data: UserCreate, *, is_admin: bool = False) -> Use
 def authenticate(db: Session, email: str, password: str, *, client: str = "") -> User | None:
     """Return the user if the credentials are valid (regardless of is_active), else None.
 
-    Repeated failures for the same email from the same ``client`` are throttled (429).
+    Repeated failures for the same email from the same ``client`` are throttled (429). Demo
+    accounts never log in with a password: they get exactly the answer of a wrong password.
     """
     key = (normalize_email(email), client)
     login_throttle.check(key)
@@ -82,8 +85,8 @@ def authenticate(db: Session, email: str, password: str, *, client: str = "") ->
     # A NUL character cannot be stored in PostgreSQL text, so no account can match it; checking
     # here avoids a database error (500) and still spends the usual bcrypt time.
     user = None if "\x00" in email else get_user_by_email(db, email)
-    if user is None or not verify_password(password, user.hashed_password):
-        if user is None:
+    if user is None or user.is_demo or not verify_password(password, user.hashed_password):
+        if user is None or user.is_demo:
             verify_password(password, _dummy_password_hash())
         login_throttle.failure(key)
         return None
@@ -95,8 +98,10 @@ def update_user(db: Session, user: User, data: UserUpdate, *, client: str = "") 
     """Apply a user's changes to their own profile.
 
     A new password requires the current one (so a stolen token alone cannot take the account
-    over) and revokes every access token issued before the change.
+    over) and revokes every access token issued before the change. Demo accounts cannot be
+    changed (403).
     """
+    ensure_not_demo(user, DEMO_ACCOUNT_READ_ONLY)
     changes = data.model_dump(exclude_unset=True)
     password = changes.pop("password", None)
     current_password = changes.pop("current_password", None)

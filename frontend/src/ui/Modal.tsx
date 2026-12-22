@@ -1,5 +1,6 @@
 import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import { Button, IconButton } from './Button';
 import { Icon } from './Icon';
@@ -41,6 +42,7 @@ export function Modal({
   role = 'dialog',
   className,
 }: ModalProps) {
+  const { t } = useI18n();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -77,7 +79,7 @@ export function Modal({
             ) : null}
           </div>
           {hideCloseButton ? null : (
-            <IconButton label="Закрыть" icon={<Icon name="close" />} size="sm" onClick={onClose} />
+            <IconButton label={t('ui.close')} icon={<Icon name="close" />} size="sm" onClick={onClose} />
           )}
         </div>
         {children ? <div className={styles.body}>{children}</div> : null}
@@ -107,13 +109,14 @@ export function ConfirmDialog({
   open,
   title,
   message,
-  confirmLabel = 'Подтвердить',
-  cancelLabel = 'Отмена',
+  confirmLabel,
+  cancelLabel,
   tone = 'primary',
   loading = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const { t } = useI18n();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   return (
@@ -129,7 +132,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={loading}>
-            {cancelLabel}
+            {cancelLabel ?? t('common.cancel')}
           </Button>
           <Button
             ref={confirmRef}
@@ -137,7 +140,7 @@ export function ConfirmDialog({
             onClick={onConfirm}
             loading={loading}
           >
-            {confirmLabel}
+            {confirmLabel ?? t('ui.confirm')}
           </Button>
         </>
       }

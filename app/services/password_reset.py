@@ -1,7 +1,8 @@
 """'Forgot password': one-time reset links.
 
-* A request always gets the same answer, whether or not the email is registered (or blocked), so
-  the endpoint cannot be used to find out who has an account. Requests are rate-limited per email
+* A request always gets the same answer, whether or not the email is registered (or blocked, or
+  a demo account, which never gets a link), so the endpoint cannot be used to find out who has an
+  account. Requests are rate-limited per email
   and per client address (also for unknown emails, for the same reason).
 * Only the SHA-256 of a token is stored: a database leak does not leak usable links. A new
   request replaces the user's previous tokens; a token works once and only until it expires.
@@ -51,8 +52,8 @@ def request_reset(db: Session, email: str, *, client: str = "") -> None:
     reset_requests_per_email.hit(f"email:{normalized}")
 
     user = get_user_by_email(db, normalized)
-    if user is None or not user.is_active:
-        return  # same answer as for an existing account
+    if user is None or not user.is_active or user.is_demo:
+        return  # same answer as for an existing account (demo accounts have no password)
 
     token = secrets.token_urlsafe(32)
     now = datetime.now(UTC)
@@ -94,7 +95,7 @@ def confirm_reset(db: Session, token: str, new_password: str) -> None:
     if record is None:
         raise invalid
     user = db.get(User, record.user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.is_demo:
         raise invalid
 
     try:

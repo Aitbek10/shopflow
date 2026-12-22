@@ -1,59 +1,27 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { useCart } from '../cart/CartContext';
+import { COMPARE_PATH, useCompare } from '../compare/useCompare';
 import { useFavorites } from '../favorites/FavoritesContext';
+import { useI18n } from '../i18n';
 import { cn } from '../lib/cn';
 import { catalogUrl } from '../lib/catalogUrl';
-import { DEMO_NOTICE } from '../lib/demo';
-import { formatCount } from '../lib/format';
+import { systemText } from '../lib/systemText';
 import { IconButton, LinkButton } from '../ui/Button';
+import { Badge } from '../ui/Badge';
 import { Icon, type IconName } from '../ui/Icon';
-import { Input } from '../ui/Input';
 import { Menu, type MenuItem } from '../ui/Menu';
 import { useToast } from '../ui/toastContext';
 import { useBodyScrollLock, useFocusTrap } from '../ui/useFocusTrap';
 import styles from './Header.module.css';
+import { LanguageSwitch } from './LanguageSwitch';
+import { SearchCombobox } from './SearchCombobox';
 import { useCategories } from './useCategories';
 
-function SearchForm({ id, onSubmitted }: { id: string; onSubmitted?: () => void }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [params] = useSearchParams();
-  const currentQ = location.pathname === '/catalog' ? (params.get('q') ?? '') : '';
-
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const q = String(new FormData(e.currentTarget).get('q') ?? '').trim();
-    navigate(catalogUrl({ q }));
-    onSubmitted?.();
-  };
-
-  return (
-    <form role="search" className={styles.searchForm} onSubmit={onSubmit}>
-      <label htmlFor={id} className="visually-hidden">
-        Поиск по каталогу
-      </label>
-      <Input
-        key={currentQ}
-        id={id}
-        className={styles.searchInput}
-        name="q"
-        type="search"
-        defaultValue={currentQ}
-        placeholder="Поиск товаров…"
-        autoComplete="off"
-        maxLength={200}
-        enterKeyHint="search"
-        iconLeft={<Icon name="search" size={18} />}
-      />
-      <IconButton type="submit" variant="secondary" label="Найти" icon={<Icon name="search" size={18} />} />
-    </form>
-  );
-}
-
 function CategoryNav() {
+  const { t } = useI18n();
   const { data } = useCategories();
   const location = useLocation();
   const [params] = useSearchParams();
@@ -61,7 +29,7 @@ function CategoryNav() {
   const active = onCatalog ? params.get('category') : null;
 
   return (
-    <nav className={styles.catNav} aria-label="Категории">
+    <nav className={styles.catNav} aria-label={t('common.categories')}>
       <div className="container">
         <ul className={styles.catList}>
           <li>
@@ -71,7 +39,7 @@ function CategoryNav() {
               aria-current={onCatalog && !active ? 'page' : undefined}
             >
               <Icon name="grid" size={16} />
-              Все товары
+              {t('common.allProducts')}
             </Link>
           </li>
           {data?.map((c) => (
@@ -92,9 +60,12 @@ function CategoryNav() {
 }
 
 function CartButton() {
+  const { t } = useI18n();
   const { totalQuantity } = useCart();
   const label =
-    totalQuantity > 0 ? `Корзина: ${formatCount(totalQuantity)}` : 'Корзина пуста';
+    totalQuantity > 0
+      ? t('layout.cartWithItems', { items: t('common.productCount', { count: totalQuantity }) })
+      : t('common.cartEmpty');
   return (
     <NavLink to="/cart" className={styles.cartLink} aria-label={label} title={label}>
       <span className={styles.cartIcon}>
@@ -106,15 +77,17 @@ function CartButton() {
         ) : null}
       </span>
       <span className={styles.cartText} aria-hidden="true">
-        Корзина
+        {t('common.cart')}
       </span>
     </NavLink>
   );
 }
 
 function FavoritesButton() {
+  const { t } = useI18n();
   const { count } = useFavorites();
-  const label = count > 0 ? `Избранное: ${formatCount(count)}` : 'Избранное';
+  const label =
+    count > 0 ? t('layout.favoritesWithItems', { items: t('common.productCount', { count }) }) : t('common.favorites');
   return (
     <NavLink to="/account/favorites" className={styles.cartLink} aria-label={label} title={label}>
       <span className={styles.cartIcon}>
@@ -129,19 +102,50 @@ function FavoritesButton() {
   );
 }
 
+function CompareButton() {
+  const { t } = useI18n();
+  const { count } = useCompare();
+  const label =
+    count > 0 ? t('layout.compareWithItems', { items: t('common.productCount', { count }) }) : t('common.compare');
+  return (
+    <NavLink to={COMPARE_PATH} className={cn(styles.cartLink, styles.compareLink)} aria-label={label} title={label}>
+      <span className={styles.cartIcon}>
+        <Icon name="compare" size={22} />
+        {count > 0 ? (
+          <span className={cn(styles.cartBadge, styles.compareBadge)} aria-hidden="true">
+            {count}
+          </span>
+        ) : null}
+      </span>
+    </NavLink>
+  );
+}
+
+/** "Демо" marker of one-click demo accounts. */
+function DemoAccountBadge() {
+  const { t } = useI18n();
+  return (
+    <Badge tone="amber" className={styles.demoBadge}>
+      {t('common.demo')}
+    </Badge>
+  );
+}
+
 function useLogout() {
+  const { t } = useI18n();
   const { logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   return () => {
     logout();
-    toast.info('Вы вышли из аккаунта');
+    toast.info(t('common.loggedOut'));
     navigate('/');
   };
 }
 
 function AccountMenu() {
-  const { user, isAdmin, status } = useAuth();
+  const { t } = useI18n();
+  const { user, isAdmin, isDemo, status } = useAuth();
   const doLogout = useLogout();
 
   if (status === 'loading') {
@@ -152,40 +156,50 @@ function AccountMenu() {
     return (
       <div className={styles.desktopOnly}>
         <LinkButton to="/login" variant="ghost" iconLeft={<Icon name="login" size={18} />}>
-          Войти
+          {t('common.logIn')}
         </LinkButton>
         <LinkButton to="/register" variant="secondary">
-          Регистрация
+          {t('common.signUp')}
         </LinkButton>
       </div>
     );
   }
 
-  const displayName = user.full_name?.trim() || user.email;
+  const fullName = systemText(user.full_name?.trim() ?? '');
+  const displayName = fullName || user.email;
   const items: MenuItem[] = [
-    { label: 'Мой профиль', icon: 'user', to: '/account' },
-    { label: 'Мои заказы', icon: 'package', to: '/account/orders' },
-    { label: 'Избранное', icon: 'heart', to: '/account/favorites' },
+    { label: t('common.myProfile'), icon: 'user', to: '/account' },
+    { label: t('common.myOrders'), icon: 'package', to: '/account/orders' },
+    { label: t('common.favorites'), icon: 'heart', to: '/account/favorites' },
   ];
-  if (isAdmin) items.push({ label: 'Админ-панель', icon: 'shield', to: '/admin' });
-  items.push({ type: 'separator' }, { label: 'Выйти', icon: 'logout', onSelect: doLogout, tone: 'danger' });
+  if (isAdmin) items.push({ label: t('common.adminPanel'), icon: 'shield', to: '/admin' });
+  items.push({ type: 'separator' }, { label: t('common.logOut'), icon: 'logout', onSelect: doLogout, tone: 'danger' });
 
   return (
     <div className={styles.desktopOnly}>
       <Menu
         triggerClassName={styles.accountTrigger}
-        triggerLabel={`Меню аккаунта: ${displayName}`}
+        triggerLabel={t(isDemo ? 'layout.accountMenuDemo' : 'layout.accountMenu', { name: displayName })}
         trigger={
           <>
             <Icon name="user" size={20} />
-            <span className={styles.accountName}>{user.full_name?.trim() || 'Аккаунт'}</span>
+            <span className={styles.accountName}>{fullName || t('common.account')}</span>
+            {isDemo ? <DemoAccountBadge /> : null}
             <Icon name="chevronDown" size={16} />
           </>
         }
         header={
           <>
-            <div className={styles.menuHeaderName}>{user.full_name?.trim() || 'Без имени'}</div>
+            <div className={styles.menuHeaderName}>
+              {fullName || t('layout.noName')}
+              {isDemo ? <DemoAccountBadge /> : null}
+            </div>
             <div className={styles.menuHeaderEmail}>{user.email}</div>
+            {isDemo ? (
+              <div className={styles.menuHeaderNote}>
+                {t(isAdmin ? 'layout.demoAdminNote' : 'layout.demoShopperNote')}
+              </div>
+            ) : null}
           </>
         }
         items={items}
@@ -211,8 +225,10 @@ function DrawerLink({ to, icon, label, onNavigate }: DrawerLinkProps) {
 }
 
 function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isDemo } = useAuth();
+  const { count: compareCount } = useCompare();
   const { data: categories } = useCategories();
   const doLogout = useLogout();
   const location = useLocation();
@@ -227,7 +243,7 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
   return createPortal(
     <>
       <div className={styles.overlay} onClick={onClose} aria-hidden="true" />
-      <div ref={ref} className={styles.drawer} role="dialog" aria-modal="true" aria-label="Меню" tabIndex={-1}>
+      <div ref={ref} className={styles.drawer} role="dialog" aria-modal="true" aria-label={t('layout.menu')} tabIndex={-1}>
         <div className={styles.drawerHeader}>
           <Link to="/" className={styles.logo} onClick={onClose}>
             <span className={styles.logoMark}>
@@ -235,13 +251,14 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
             </span>
             ShopFlow
           </Link>
-          <IconButton label="Закрыть меню" icon={<Icon name="close" />} onClick={onClose} />
+          <IconButton label={t('layout.closeMenu')} icon={<Icon name="close" />} onClick={onClose} />
         </div>
         <div className={styles.drawerBody}>
-          <SearchForm id="drawer-search" onSubmitted={onClose} />
+          <SearchCombobox id="drawer-search" onSubmitted={onClose} />
+          <LanguageSwitch showLabel />
 
-          <nav className={styles.drawerSection} aria-label="Каталог">
-            <p className={styles.drawerTitle}>Каталог</p>
+          <nav className={styles.drawerSection} aria-label={t('common.catalog')}>
+            <p className={styles.drawerTitle}>{t('common.catalog')}</p>
             <Link
               to="/catalog"
               className={styles.drawerLink}
@@ -249,7 +266,7 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
               onClick={onClose}
             >
               <Icon name="grid" size={20} />
-              Все товары
+              {t('common.allProducts')}
             </Link>
             {categories?.map((c) => (
               <Link
@@ -265,15 +282,24 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
             ))}
           </nav>
 
-          <nav className={styles.drawerSection} aria-label="Аккаунт">
-            <p className={styles.drawerTitle}>{user ? (user.full_name?.trim() || user.email) : 'Аккаунт'}</p>
-            <DrawerLink to="/cart" icon="cart" label="Корзина" onNavigate={onClose} />
-            <DrawerLink to="/account/favorites" icon="heart" label="Избранное" onNavigate={onClose} />
+          <nav className={styles.drawerSection} aria-label={t('common.account')}>
+            <p className={styles.drawerTitle}>
+              {user ? systemText(user.full_name?.trim() ?? '') || user.email : t('common.account')}
+              {isDemo ? <DemoAccountBadge /> : null}
+            </p>
+            <DrawerLink to="/cart" icon="cart" label={t('common.cart')} onNavigate={onClose} />
+            <DrawerLink to="/account/favorites" icon="heart" label={t('common.favorites')} onNavigate={onClose} />
+            <DrawerLink
+              to={COMPARE_PATH}
+              icon="compare"
+              label={compareCount > 0 ? t('layout.compareWithNumber', { number: compareCount }) : t('common.compare')}
+              onNavigate={onClose}
+            />
             {user ? (
               <>
-                <DrawerLink to="/account" icon="user" label="Мой профиль" onNavigate={onClose} />
-                <DrawerLink to="/account/orders" icon="package" label="Мои заказы" onNavigate={onClose} />
-                {isAdmin ? <DrawerLink to="/admin" icon="shield" label="Админ-панель" onNavigate={onClose} /> : null}
+                <DrawerLink to="/account" icon="user" label={t('common.myProfile')} onNavigate={onClose} />
+                <DrawerLink to="/account/orders" icon="package" label={t('common.myOrders')} onNavigate={onClose} />
+                {isAdmin ? <DrawerLink to="/admin" icon="shield" label={t('common.adminPanel')} onNavigate={onClose} /> : null}
                 <button
                   type="button"
                   className={styles.drawerLink}
@@ -283,18 +309,18 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
                   }}
                 >
                   <Icon name="logout" size={20} />
-                  Выйти
+                  {t('common.logOut')}
                 </button>
               </>
             ) : (
               <>
-                <DrawerLink to="/login" icon="login" label="Войти" onNavigate={onClose} />
-                <DrawerLink to="/register" icon="user" label="Регистрация" onNavigate={onClose} />
+                <DrawerLink to="/login" icon="login" label={t('common.logIn')} onNavigate={onClose} />
+                <DrawerLink to="/register" icon="user" label={t('common.signUp')} onNavigate={onClose} />
               </>
             )}
           </nav>
 
-          <p className={styles.drawerNote}>{DEMO_NOTICE}</p>
+          <p className={styles.drawerNote}>{t('demo.notice')}</p>
         </div>
       </div>
     </>,
@@ -303,6 +329,7 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
 }
 
 export function Header() {
+  const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const { user } = useAuth();
 
@@ -311,14 +338,14 @@ export function Header() {
       <div className={cn('container', styles.bar)}>
         <span className={styles.burger}>
           <IconButton
-            label="Открыть меню"
+            label={t('layout.openMenu')}
             icon={<Icon name="menu" size={22} />}
             aria-expanded={menuOpen}
             aria-haspopup="dialog"
             onClick={() => setMenuOpen(true)}
           />
         </span>
-        <Link to="/" className={styles.logo} aria-label="ShopFlow — на главную">
+        <Link to="/" className={styles.logo} aria-label={t('layout.logoLabel')}>
           <span className={styles.logoMark} aria-hidden="true">
             <Icon name="cart" size={18} />
           </span>
@@ -326,30 +353,34 @@ export function Header() {
             Shop<span className={styles.logoAccent}>Flow</span>
           </span>
           <span className={styles.demoTag} aria-hidden="true">
-            демо
+            {t('layout.demoTag')}
           </span>
         </Link>
 
         <div className={styles.search}>
-          <SearchForm id="header-search" />
+          <SearchCombobox id="header-search" />
         </div>
 
         <div className={styles.actions}>
+          <span className={styles.language}>
+            <LanguageSwitch />
+          </span>
           <AccountMenu />
           <Link
             to={user ? '/account' : '/login'}
             className={cn(styles.cartLink, styles.mobileLogin)}
-            aria-label={user ? 'Мой профиль' : 'Войти'}
-            title={user ? 'Мой профиль' : 'Войти'}
+            aria-label={t(user ? 'common.myProfile' : 'common.logIn')}
+            title={t(user ? 'common.myProfile' : 'common.logIn')}
           >
             <Icon name="user" size={22} />
           </Link>
+          <CompareButton />
           <FavoritesButton />
           <CartButton />
         </div>
       </div>
       <div className={cn('container', styles.searchMobile)}>
-        <SearchForm id="mobile-search" />
+        <SearchCombobox id="mobile-search" />
       </div>
       <CategoryNav />
       <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />

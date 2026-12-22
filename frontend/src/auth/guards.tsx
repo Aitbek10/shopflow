@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
+import { useI18n } from '../i18n';
 import { loginPath } from '../lib/navigation';
 import { EmptyState, ErrorState } from '../ui/States';
 import { LinkButton } from '../ui/Button';
@@ -12,17 +13,19 @@ interface GuardProps {
 }
 
 function GuardLoading() {
+  const { t } = useI18n();
   return (
     <div className="container page">
-      <Spinner centered size="lg" label="Проверяем вход…" />
+      <Spinner centered size="lg" label={t('common.checkingSession')} />
     </div>
   );
 }
 
 function GuardError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="container page">
-      <ErrorState title="Не удалось проверить вход" error={error} onRetry={onRetry} />
+      <ErrorState title={t('layout.guardErrorTitle')} error={error} onRetry={onRetry} />
     </div>
   );
 }
@@ -42,6 +45,7 @@ export function RequireAuth({ children }: GuardProps) {
 
 /** Requires an admin; anonymous users go to login, customers see a "no access" state. */
 export function RequireAdmin({ children }: GuardProps) {
+  const { t } = useI18n();
   const { status, isAdmin, error, refreshUser } = useAuth();
   const location = useLocation();
 
@@ -55,9 +59,9 @@ export function RequireAdmin({ children }: GuardProps) {
       <div className="container page">
         <EmptyState
           icon="shield"
-          title="Доступ только для администраторов"
-          description="Эта часть демо-проекта доступна только учётной записи администратора."
-          action={<LinkButton to="/">На главную</LinkButton>}
+          title={t('layout.adminsOnlyTitle')}
+          description={t('layout.adminsOnlyText')}
+          action={<LinkButton to="/">{t('common.toHome')}</LinkButton>}
         />
       </div>
     );
