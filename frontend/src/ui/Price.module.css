@@ -1,6 +1,5 @@
 .price {
   font-weight: var(--weight-bold);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--color-text);
   letter-spacing: -0.01em;

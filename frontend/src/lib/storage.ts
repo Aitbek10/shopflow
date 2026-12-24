@@ -62,6 +62,8 @@ export const STORAGE_KEYS = {
   compare: 'shopflow.compare.v1',
   /** Chosen UI language: "ru" | "en" (absent = follow the browser language). */
   lang: 'shopflow.lang',
+  /** Chosen theme: "light" | "dark" (absent = follow the system). Also read by public/theme.js. */
+  theme: 'shopflow.theme',
 } as const;
 
 // ---------- Lists of product ids ----------

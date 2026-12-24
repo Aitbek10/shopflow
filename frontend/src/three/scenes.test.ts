@@ -1,0 +1,213 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ModelSlug } from '../lib/productModels';
+import type * as Models from './models';
+import type { ProductModel } from './models';
+import { ProductScene } from './ProductScene';
+import { ShowcaseScene } from './ShowcaseScene';
+import type * as Studio from './studio';
+
+/** The logic of both scenes without a graphics card: a renderer that only counts, small stand-in models. */
+const fake = vi.hoisted(() => ({
+  models: [] as { slug: string; power: number }[],
+  render: vi.fn(),
+  dispose: vi.fn(),
+}));
+
+vi.mock('./studio', async (original) => {
+  const { Mesh, MeshBasicMaterial, PlaneGeometry, Group } = await import('three');
+  return {
+    ...(await original<typeof Studio>()),
+    createRenderer: () => ({
+      setPixelRatio: () => undefined,
+      setSize: () => undefined,
+      compileAsync: () => Promise.resolve(),
+      forceContextLoss: () => undefined,
+      render: fake.render,
+      dispose: fake.dispose,
+    }),
+    studioEnvironment: () => ({ dispose: () => undefined }),
+    studioLights: () => new Group(),
+    contactShadow: () => new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ transparent: true })),
+  };
+});
+vi.mock('./models', async (original) => {
+  const { Group } = await import('three');
+  return {
+    ...(await original<typeof Models>()),
+    createProductModel: (slug: string) => {
+      const made = { slug, power: Number.NaN };
+      fake.models.push(made);
+      const model: Partial<ProductModel> = {
+        root: new Group(),
+        pose: { yaw: 0, pitch: 0, roll: 0 } as ProductModel['pose'],
+        action: 'open',
+        floor: -1,
+        footprint: [1, 1],
+        setPower: (value) => {
+          made.power = value;
+        },
+      };
+      return model;
+    },
+  };
+});
+
+const SLUGS: ModelSlug[] = ['vega-pro-16', 'bassline-700', 'nova-x-128gb', 'lumi-e27', 'wave-tws'];
+let frames: FrameRequestCallback[];
+let now: number;
+
+beforeEach(() => {
+  fake.models = [];
+  vi.clearAllMocks();
+  frames = [];
+  now = 0;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  vi.stubGlobal('cancelAnimationFrame', () => {
+    frames = [];
+  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        queueMicrotask(() => callback([{ isIntersecting: true }]));
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+/** Draws until the scene rests, at most `limit` frames; returns how many it took. */
+function play(limit: number): number {
+  for (let i = 0; i < limit; i += 1) {
+    const due = frames;
+    if (due.length === 0) return i;
+    frames = [];
+    now += 1000 / 60;
+    due.forEach((callback) => callback(now));
+  }
+  return limit;
+}
+
+function sized<T extends HTMLElement>(element: T): T {
+  Object.defineProperty(element, 'clientWidth', { value: 800 });
+  Object.defineProperty(element, 'clientHeight', { value: 400 });
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 800, 400);
+  return element;
+}
+
+describe('ShowcaseScene', () => {
+  function create(still = false) {
+    const events = { onReady: vi.fn(), onLost: vi.fn(), onSelect: vi.fn() };
+    const scene = new ShowcaseScene({
+      canvas: sized(document.createElement('canvas')),
+      anchor: sized(document.createElement('div')),
+      slugs: SLUGS,
+      initial: 0,
+      still,
+      backdrop: '#ffffff',
+      ...events,
+    });
+    return { scene, ...events };
+  }
+  const ready = async (events: { onReady: () => void }) =>
+    vi.waitFor(() => {
+      play(1);
+      expect(events.onReady).toHaveBeenCalled();
+    });
+
+  it('survives a swipe before the models are built', async () => {
+    const view = create();
+    expect(fake.models).toHaveLength(0);
+    view.scene.drag(-400);
+    view.scene.release(-900);
+    expect(view.onSelect).toHaveBeenCalledTimes(1);
+    const picked = view.onSelect.mock.calls[0][0] as number;
+    expect(SLUGS[picked]).toBeDefined();
+    expect(picked).not.toBe(0);
+
+    // The first frame is already that product: it is switched on, the others are not.
+    await ready(view);
+    expect(fake.models.filter(({ power }) => power === 1).map(({ slug }) => slug)).toEqual([SLUGS[picked]]);
+    view.scene.dispose();
+    expect(fake.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('rests when it is stopped, but only after a new backdrop colour has arrived', async () => {
+    const view = create();
+    await ready(view);
+    expect(play(600)).toBe(600); // alive: products float
+    view.scene.setCalm(true);
+    expect(play(600)).toBeLessThan(600);
+
+    view.scene.setBackdrop('#000000');
+    const fading = play(600);
+    expect(fading).toBeGreaterThan(30);
+    expect(fading).toBeLessThan(600);
+    view.scene.setBackdrop('#ffffff', true);
+    expect(play(600)).toBeLessThan(5);
+
+    view.scene.setCalm(false);
+    expect(play(100)).toBe(100);
+    view.scene.dispose();
+  });
+
+  it('jumps instead of turning for visitors who prefer less movement', async () => {
+    const view = create(true);
+    await ready(view);
+    view.scene.select(3);
+    expect(play(100)).toBeLessThan(5);
+    expect(fake.models[3].power).toBe(1);
+    view.scene.dispose();
+  });
+});
+
+describe('ProductScene', () => {
+  async function create(still: boolean) {
+    const onReady = vi.fn();
+    const scene = new ProductScene({
+      canvas: sized(document.createElement('canvas')),
+      slug: 'vega-14',
+      still,
+      onReady,
+      onLost: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      play(1);
+      expect(onReady).toHaveBeenCalled();
+    });
+    play(2000);
+    return scene;
+  }
+
+  it.each([false, true])('opens and closes (less movement: %s)', async (still) => {
+    const scene = await create(still);
+    expect(fake.models[0].power).toBe(1);
+    scene.setPower(false);
+    expect(play(2000)).toBeLessThan(still ? 5 : 2000);
+    expect(fake.models[0].power).toBeCloseTo(0, 3);
+    scene.setPower(true);
+    play(2000);
+    expect(fake.models[0].power).toBeCloseTo(1, 3);
+    scene.dispose();
+  });
+
+  it('keeps turning after a flick, and stays where it was held', async () => {
+    const scene = await create(false);
+    scene.drag(40, 0, 0.016);
+    scene.release(false);
+    const flicked = play(2000);
+    scene.drag(40, 0, 0.016);
+    scene.release(true);
+    expect(play(2000)).toBeLessThan(flicked);
+    scene.dispose();
+  });
+});

@@ -1,0 +1,180 @@
+import { Scene, type Mesh, type PerspectiveCamera, type WebGLRenderer } from 'three';
+import type { ModelSlug } from '../lib/productModels';
+import { FrameLoop } from './FrameLoop';
+import { createProductModel, disposeObject, type ProductModel } from './models';
+import { Spring } from '../lib/motion';
+import {
+  applyPose,
+  contactShadow,
+  createRenderer,
+  HOVER,
+  productCamera,
+  studioEnvironment,
+  studioLights,
+} from './studio';
+
+const MAX_TILT = 0.55;
+/** Radians per CSS pixel of dragging. */
+const DRAG = 0.0095;
+/** How quickly a flick runs out. */
+const FRICTION = 2.6;
+
+export interface ProductSceneOptions {
+  canvas: HTMLCanvasElement;
+  slug: ModelSlug;
+  /** No movement of its own: only what the visitor drags or presses. */
+  still: boolean;
+  /** The first frame is on the canvas: the poster can fade out. */
+  onReady: () => void;
+  onLost: () => void;
+}
+
+/** The product page viewer: one model that turns under the pointer and keeps its momentum. */
+export class ProductScene {
+  private readonly options: ProductSceneOptions;
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera: PerspectiveCamera = productCamera();
+  private readonly model: ProductModel;
+  private readonly shadow: Mesh;
+  private readonly loop: FrameLoop;
+  private readonly yaw = new Spring(0, 9);
+  private readonly pitch = new Spring(0, 7);
+  private readonly power = new Spring(1, 4.2);
+  private readonly lean = { x: new Spring(0, 5), y: new Spring(0, 5) };
+  private spin = 0;
+  private dragging = false;
+  private clock = 0;
+  private ready = false;
+  private disposed = false;
+
+  constructor(options: ProductSceneOptions) {
+    this.options = options;
+    const { canvas, slug } = options;
+    this.renderer = createRenderer(canvas);
+    canvas.addEventListener('webglcontextlost', this.lost);
+    this.scene.environment = studioEnvironment(this.renderer);
+    this.scene.add(studioLights());
+    this.model = createProductModel(slug);
+    this.shadow = contactShadow(this.model);
+    this.shadow.position.y = this.model.floor - HOVER;
+    applyPose(this.model);
+    this.scene.add(this.model.root, this.shadow);
+    this.loop = new FrameLoop({
+      canvas,
+      renderer: this.renderer,
+      resize: (width, height) => {
+        this.camera.aspect = width / height;
+        this.camera.updateProjectionMatrix();
+      },
+      frame: this.frame,
+    });
+    void this.start();
+  }
+
+  get action() {
+    return this.model.action;
+  }
+
+  /** Follows the pointer: `dx`, `dy` in CSS pixels since the last call. */
+  drag(dx: number, dy: number, dt: number): void {
+    this.dragging = true;
+    this.yaw.target += dx * DRAG;
+    this.pitch.target = Math.min(MAX_TILT, Math.max(-MAX_TILT, this.pitch.target + dy * DRAG * 0.6));
+    if (dt > 0) this.spin = this.spin * 0.6 + ((dx * DRAG) / dt) * 0.4;
+    this.loop.wake();
+  }
+
+  /** The pointer let go: the model keeps turning for a moment (unless it was `held` in place) and levels out. */
+  release(held: boolean): void {
+    this.dragging = false;
+    this.pitch.target = 0;
+    if (held || this.options.still) this.spin = 0;
+    this.spin = Math.max(-9, Math.min(9, this.spin));
+    this.loop.wake();
+  }
+
+  /** Turns by a step (the arrow buttons and keys). */
+  turn(angle: number): void {
+    this.spin = 0;
+    this.yaw.target += angle;
+    if (this.options.still) this.yaw.snap();
+    this.loop.wake();
+  }
+
+  /** The model leans a little towards the pointer; x and y are -1..1 from the centre. */
+  look(x: number, y: number): void {
+    if (this.options.still) return;
+    this.lean.x.target = y * 0.1;
+    this.lean.y.target = x * 0.16;
+    this.loop.wake();
+  }
+
+  setPower(on: boolean): void {
+    this.power.target = on ? 1 : 0;
+    if (this.options.still) {
+      this.power.snap();
+      this.model.setPower(this.power.value);
+    }
+    this.loop.wake();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.options.canvas.removeEventListener('webglcontextlost', this.lost);
+    this.loop.dispose();
+    this.scene.environment?.dispose();
+    disposeObject(this.scene);
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+
+  private async start(): Promise<void> {
+    // Compiling in the background keeps the page responsive while the poster is still on screen.
+    await this.renderer.compileAsync(this.scene, this.camera);
+    if (this.disposed) return;
+    this.ready = true;
+    this.loop.wake();
+  }
+
+  private readonly lost = (event: Event): void => {
+    event.preventDefault();
+    if (!this.disposed) this.options.onLost();
+  };
+
+  private shown = false;
+
+  private readonly frame = (dt: number): boolean => {
+    if (!this.ready) return false;
+    const { model, options } = this;
+    if (!this.dragging && Math.abs(this.spin) > 0.01) {
+      this.yaw.target += this.spin * dt;
+      this.spin *= Math.exp(-FRICTION * dt);
+    } else if (!this.dragging) {
+      this.spin = 0;
+    }
+    const wasMoving = !this.power.settled;
+    this.power.step(dt);
+    if (wasMoving || !this.shown) model.setPower(this.power.value);
+    const alive = Boolean(model.tick) && !options.still && this.power.value > 0.5;
+    if (alive) {
+      this.clock += dt;
+      model.setPower(this.power.value);
+      model.tick?.(this.clock);
+    }
+    applyPose(model, this.yaw.step(dt) + this.lean.y.step(dt), this.pitch.step(dt) + this.lean.x.step(dt));
+    this.renderer.render(this.scene, this.camera);
+    if (!this.shown) {
+      this.shown = true;
+      options.onReady();
+      // A short hello, so it is clear that the product can be turned.
+      if (!options.still) this.spin = 2.1;
+    }
+    return (
+      alive ||
+      this.dragging ||
+      this.spin !== 0 ||
+      [this.yaw, this.pitch, this.power, this.lean.x, this.lean.y].some((spring) => !spring.settled)
+    );
+  };
+}

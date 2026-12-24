@@ -1,3 +1,18 @@
+/* Leans towards the mouse (lib/useTilt sets the custom properties). */
+.tilt {
+  display: flex;
+  min-width: 0;
+  transform: perspective(1000px) rotateX(calc(var(--tilt-y, 0) * -4deg)) rotateY(calc(var(--tilt-x, 0) * 5deg));
+}
+
+.tilt[data-tilting] {
+  will-change: transform;
+}
+
+.card {
+  flex: 1 1 auto;
+}
+
 /* The Card itself is a shared component: layout lives on .inner (wrap, don't override). */
 .inner {
   position: relative;
@@ -22,19 +37,10 @@
   border-radius: var(--radius-sm);
 }
 
-/* Gentle zoom of the picture when the card is hovered. */
+/* The product stands in front of its backdrop: it shifts against the lean and comes closer. */
 .media img {
-  transition: transform var(--transition-slow);
-}
-
-.inner:hover .media img {
-  transform: scale(1.04);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .inner:hover .media img {
-    transform: none;
-  }
+  transform: translate(calc(var(--tilt-x, 0) * 9px), calc(var(--tilt-y, 0) * 7px))
+    scale(calc(1 + var(--lift, 0) * 0.08));
 }
 
 /* Above the stretched link so the heart and the compare toggle stay clickable. */

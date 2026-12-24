@@ -1,0 +1,296 @@
+/*
+ * A photo studio: a coloured wall, a lighter floor and one lit product. --stage-to is the colour
+ * of the chosen product; --stage follows it smoothly (registered with @property in global.css).
+ */
+.hero {
+  --stage: var(--stage-to);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse 62% 40% at 72% 88%,
+      color-mix(in srgb, var(--stage) 45%, var(--stage-light)) 0%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--stage) 88%, var(--stage-light)) 0%,
+      var(--stage) 62%,
+      color-mix(in srgb, var(--stage) 68%, var(--stage-light)) 100%
+    );
+  transition: --stage 1100ms var(--ease-standard);
+}
+
+.smartphones {
+  --stage-to: var(--stage-smartphones);
+  --thumb: var(--gradient-smartphones);
+}
+
+.laptops {
+  --stage-to: var(--stage-laptops);
+  --thumb: var(--gradient-laptops);
+}
+
+.audio {
+  --stage-to: var(--stage-audio);
+  --thumb: var(--gradient-audio);
+}
+
+.smartHome {
+  --stage-to: var(--stage-smart-home);
+  --thumb: var(--gradient-smart-home);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  opacity: 0;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+.live .canvas {
+  opacity: 1;
+}
+
+.grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: var(--space-8) var(--space-10);
+  /* Dragging works through the gaps between the texts. */
+  pointer-events: none;
+}
+
+.headline,
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.title {
+  max-width: 13ch;
+  font-size: var(--text-display);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.accent {
+  color: var(--color-accent-text);
+}
+
+.lead {
+  max-width: 46ch;
+  color: color-mix(in srgb, var(--color-text) 82%, transparent);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.actions > * {
+  pointer-events: auto;
+}
+
+.about {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-lg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.about:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+/* ---------- The showcase ---------- */
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  margin-bottom: var(--space-6);
+}
+
+.focus {
+  width: min(100%, 340px);
+  aspect-ratio: 1;
+}
+
+.picture {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: picture-in 700ms var(--ease-out) backwards;
+}
+
+/* The live model has taken its place. */
+.live .picture {
+  visibility: hidden;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.caption {
+  display: flex;
+  justify-content: center;
+  min-height: 3.25rem;
+}
+
+.captionLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-text);
+  text-align: center;
+  text-decoration: none;
+  animation: caption-in 600ms var(--ease-out) backwards;
+}
+
+.captionLink:hover {
+  color: var(--color-text);
+}
+
+.captionLink:hover .captionName {
+  text-decoration: underline;
+}
+
+.captionName {
+  font-weight: var(--weight-semibold);
+}
+
+.captionPrice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.captionPrice svg {
+  transition: transform var(--transition-normal);
+}
+
+.captionLink:hover .captionPrice svg {
+  transform: translateX(4px);
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.thumb {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--thumb) padding-box;
+  opacity: 0.78;
+  transition:
+    opacity var(--transition-normal),
+    transform var(--transition-normal),
+    border-color var(--transition-normal);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+}
+
+.thumb:hover {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+
+.thumb[aria-pressed='true'] {
+  border-color: var(--color-text);
+  opacity: 1;
+}
+
+.thumb:focus-visible {
+  border-radius: var(--radius-md);
+}
+
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: var(--space-8);
+    min-height: min(720px, calc(100svh - var(--header-height) - 90px));
+    padding-block: var(--space-10);
+  }
+
+  .headline {
+    grid-area: 2 / 1;
+  }
+
+  .intro {
+    grid-area: 3 / 1;
+    margin-top: var(--space-6);
+    gap: var(--space-6);
+  }
+
+  .lead {
+    font-size: var(--text-lg);
+  }
+
+  .stage {
+    grid-area: 1 / 2 / -1 / 3;
+    justify-content: center;
+    margin: 0;
+  }
+
+  .focus {
+    width: min(100%, 500px, 100svh - 330px);
+    min-width: 300px;
+  }
+
+  /* Products on the far side of the ring come out from behind the headline. */
+  .canvas {
+    mask-image: linear-gradient(to right, transparent 47%, black 60%);
+  }
+}
+
+@keyframes picture-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
+}
+
+@keyframes caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

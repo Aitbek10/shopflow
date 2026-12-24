@@ -36,6 +36,7 @@ src/
   ui/         design-system components, exported from src/ui/index.ts
   styles/     tokens.css (design tokens), global.css (reset + utilities)
   test/       renderWithProviders, fixtures, fetchMock, setup
+  three/      3D scenes: models/, studio (camera, light), FrameLoop, ProductScene, ShowcaseScene
   pages/
     storefront/  HomePage, CatalogPage, ProductPage, ComparePage,
                  NotFoundPage
@@ -231,7 +232,7 @@ Success/info toasts are polite live-region announcements, errors/warnings are as
 | `Button` | `variant` primary/secondary/ghost/danger, `size` sm/md/lg, `loading`, `fullWidth`, `iconLeft`, `iconRight`, all `<button>` props (`type` defaults to "button") |
 | `LinkButton` | router `<Link>` styled as Button: `to` + Button style props |
 | `IconButton` | `label` (required, a11y name), `icon`, `variant` (ghost), `size`, `round` |
-| `Icon` | `name` (cart, user, users, search, menu, close, chevronDown/Up/Left/Right, arrowLeft/Right, plus, minus, trash, edit, check, checkCircle, filter, logout, login, package, shield, info, alert, alertCircle, home, grid, tag, externalLink, code, refresh, phone, laptop, headphones, house, box, heart, star, percent, key, chart; pass `fill="currentColor"` for a filled heart/star), `size`, `title` (omit = decorative) |
+| `Icon` | `name` (cart, user, users, search, menu, close, chevronDown/Up/Left/Right, arrowLeft/Right, plus, minus, trash, edit, check, checkCircle, filter, logout, login, package, shield, info, alert, alertCircle, home, grid, tag, externalLink, code, refresh, phone, laptop, headphones, house, box, heart, star, percent, key, chart, compare, clock, sparkles, sun, moon, rotateLeft, rotateRight, play, pause; pass `fill="currentColor"` for a filled heart/star), `size`, `title` (omit = decorative) |
 | `FormField` | `label`, `hint`, `error`, `required`, `optional`, `hideLabel`, `id`; child = one control |
 | `Input` | `size`, `invalid`, `iconLeft`, `endAdornment`, all `<input>` props |
 | `Textarea`, `Select` | `Select`: `options=[{value,label}]` or `<option>` children, `placeholder` (adds an empty option) |
@@ -258,7 +259,7 @@ Success/info toasts are polite live-region announcements, errors/warnings are as
 | `Menu` | dropdown menu button: `trigger`, `triggerLabel`, `items=[{label, icon?, to?, onSelect?, tone?} | {type:'separator'}]`, `header`, `align` |
 | `useToast`, `useFocusTrap`, `useBodyScrollLock` | hooks |
 
-Demo products have SVG art (`/images/products/<slug>.svg`), others may have an uploaded photo or nothing:
+Demo products have SVG art (`/images/products/<slug>.svg`, shown as the render of their 3D model), others may have an uploaded photo or nothing:
 always render `ProductImage` with `src={product.image_url}` and `categorySlug={product.category?.slug}` (fallback icon)
 (cart lines: `line.product.category_slug`).
 
@@ -269,14 +270,27 @@ always render `ProductImage` with `src={product.image_url}` and `categorySlug={p
 * Use tokens only (`src/styles/tokens.css`): colors `--color-text`, `--color-text-muted`, `--color-bg`, `--color-surface`,
   `--color-surface-2`, `--color-surface-hover`, `--color-border(-strong)`, `--color-accent(-hover|-soft|-text|-contrast)`,
   `--color-highlight(-soft|-text)`, `--color-danger(-soft|-text)`, `--color-success(-soft|-text)`, `--color-info(-soft|-text)`;
-  spacing `--space-1…20` (4px scale); radii `--radius-sm/md/lg` (8/12/16) and `--radius-full`; shadows `--shadow-xs/sm/md/lg`;
-  z-index `--z-dropdown/sticky/header/drawer/modal/toast`; motion `--transition-fast/normal/slow`; type `--text-xs…4xl`, `--weight-*`.
-  No hex colors in modules (dark mode comes for free from the tokens).
+  spacing `--space-1…20` (4px scale); radii `--radius-sm/md/lg` (8/12/20) and `--radius-full`; shadows `--shadow-xs/sm/md/lg`;
+  z-index `--z-dropdown/sticky/header/drawer/modal/toast`; motion `--transition-fast/normal/slow`; type `--text-xs…4xl` and `--text-display`, `--weight-*`.
+  No hex colors in modules (dark mode comes for free from the tokens). The theme is `<html data-theme>`, not the media
+  query: a rare exception is written `:global(:root[data-theme='dark']) .x` inside `@media screen` (paper stays light), and scripts use `lib/theme.ts`.
 * Mobile-first: base styles for 360px, then `@media (min-width: 640px | 768px | 1024px | 1280px)`.
 * Don't override a shared component's `display`/layout from outside via `className` (CSS Modules load order is
   not guaranteed between chunks) — wrap it in your own element instead.
 * Keep `:focus-visible` rings, respect `prefers-reduced-motion` (global rule already shortens animations).
 * No `dangerouslySetInnerHTML` (lint error), no external fonts/CDNs/images (CSP is `'self'`).
+
+### Movement and 3D
+
+* Import three.js only from `src/three/`, and `src/three/*Scene.ts` only with a dynamic `import()` after `whenIdle()`:
+  the 3D chunk must never delay the page. The main bundle may use `lib/productModels.ts` and `three/support.ts`.
+* 3D is a bonus: every scene has a picture under it and the page works fully without WebGL (`canUse3D()`, `onLost`).
+* JavaScript movement goes through `Spring` (`lib/motion.ts`), never "add a bit per frame": the speed must not depend
+  on the frame rate. Scenes return `false` from `frame()` when nothing moves, so the loop can rest.
+* `useTilt()` gives a card `--tilt-x`, `--tilt-y`, `--lift` (mouse only); the global class `rise` lifts a block while it
+  is scrolled into view. Entrances use `--ease-out`.
+* Nothing starts to move by itself under `prefers-reduced-motion`; anything that keeps moving has a stop button.
+* A changed model needs a new picture (`npm run render:products -- <slug>`): the first 3D frame must match it exactly.
 
 ## 9. Copy tone (Russian)
 

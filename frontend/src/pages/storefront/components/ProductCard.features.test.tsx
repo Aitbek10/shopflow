@@ -10,7 +10,7 @@ describe('ProductCard: images, rating and favorites', () => {
     renderWithProviders(<ProductCard product={product} />);
     const img = screen.getByRole('img', { name: 'Ноутбук Vega 14' });
     expect(img.tagName).toBe('IMG');
-    expect(img).toHaveAttribute('src', '/images/products/vega-14.svg');
+    expect(img).toHaveAttribute('src', '/images/products/3d/vega-14.webp');
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img).toHaveAttribute('width', '400');
   });

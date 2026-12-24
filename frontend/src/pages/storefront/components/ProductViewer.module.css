@@ -1,0 +1,63 @@
+.viewer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  opacity: 0;
+  cursor: grab;
+  /* Up and down still scrolls the page on touch screens; sideways turns the product. */
+  touch-action: pan-y pinch-zoom;
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+/* The first frame matches the picture, so the switch itself is instant and invisible. */
+.ready .canvas {
+  opacity: 1;
+}
+
+.controls {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  pointer-events: none;
+  animation: controls-in 500ms var(--ease-out) backwards;
+}
+
+.hint {
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  opacity: 0.72;
+  transition: opacity var(--transition-slow);
+}
+
+.hintGone {
+  opacity: 0;
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+  pointer-events: auto;
+}
+
+@keyframes controls-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

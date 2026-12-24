@@ -22,6 +22,17 @@ export const product = {
   description: 'Описание',
   noDescription: 'Описание пока не добавлено.',
   specs: 'Характеристики',
+  // 3D viewer
+  view3d: '3D-модель: {name}',
+  view3dHint: 'Потяните, чтобы повернуть',
+  rotateLeft: 'Повернуть влево',
+  rotateRight: 'Повернуть вправо',
+  modelOpen: 'Открыть',
+  modelClose: 'Закрыть',
+  modelOn: 'Включить',
+  modelOff: 'Выключить',
+  modelUnfold: 'Разложить',
+  modelFold: 'Сложить',
   // similar products
   similar: 'Похожие товары',
   allInCategory: 'Все в категории',

@@ -30,12 +30,22 @@
 }
 
 .gallery {
+  position: relative;
   min-width: 0;
   max-width: 560px;
   width: 100%;
   justify-self: center;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+}
+
+/* The live model has taken the place of the picture. */
+.gallery:has([data-3d='ready']) img {
+  opacity: 0;
+}
+
+/* The picture of the clicked card grows into this one (lib/productTransition). */
+:global(:root[data-morph='in']) .gallery {
+  view-transition-name: product-picture;
 }
 
 @media (min-width: 768px) {

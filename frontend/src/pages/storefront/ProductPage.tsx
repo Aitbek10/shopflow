@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { catalogApi, isApiError } from '../../api';
 import type { Page, ProductRead } from '../../api/types';
@@ -9,9 +9,12 @@ import { FavoriteButton } from '../../favorites/FavoriteButton';
 import { useI18n } from '../../i18n';
 import { catalogUrl } from '../../lib/catalogUrl';
 import { formatRating } from '../../lib/format';
+import { modelSlugFor } from '../../lib/productModels';
+import { productPageShown } from '../../lib/productTransition';
 import { queryKeys } from '../../lib/queryKeys';
 import { recordRecentlyViewed } from '../../lib/recentlyViewed';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { canUse3D } from '../../three/support';
 import {
   Alert,
   Breadcrumbs,
@@ -26,6 +29,7 @@ import {
   type BreadcrumbItem,
 } from '../../ui';
 import { NotFoundState } from './components/NotFoundState';
+import { ProductViewer } from './components/ProductViewer';
 import { ProductReviews, REVIEWS_ANCHOR } from './components/ProductReviews';
 import { ProductGrid, ProductGridSkeleton } from './components/ProductGrid';
 import { RecentlyViewedSection } from './components/RecentlyViewedSection';
@@ -111,6 +115,10 @@ function ProductDetails({ product }: { product: ProductRead }) {
   const canAdd = purchasable && remaining > 0;
   const pending = busy || cart.isPending(product.id);
   const category = product.category;
+  const model = modelSlugFor(product.image_url);
+
+  // The clicked card may be waiting to grow into this page's picture.
+  useLayoutEffect(() => productPageShown(), []);
 
   // Remember the product for "Recently viewed" (hidden products are visible to admins only).
   useEffect(() => {
@@ -154,6 +162,7 @@ function ProductDetails({ product }: { product: ProductRead }) {
             size="lg"
             priority
           />
+          {model && canUse3D() ? <ProductViewer slug={model} name={product.name} /> : null}
         </div>
 
         <div className={styles.info}>

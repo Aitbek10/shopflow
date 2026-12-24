@@ -54,8 +54,18 @@
   transition: transform var(--transition-slow);
 }
 
-@media (prefers-color-scheme: dark) {
-  .art {
+/* Transparent render of the 3D model on the category backdrop. */
+.backdrop {
+  background: var(--ph-gradient);
+}
+
+.render {
+  padding: 0;
+  background: transparent;
+}
+
+@media screen {
+  :global(:root[data-theme='dark']) .art {
     filter: brightness(0.8) saturate(1.05);
   }
 }
@@ -80,8 +90,8 @@
   z-index: -1;
 }
 
-@media (prefers-color-scheme: dark) {
-  .placeholder::before {
+@media screen {
+  :global(:root[data-theme='dark']) .placeholder::before {
     background: radial-gradient(circle, rgb(255 255 255 / 0.08) 0%, rgb(255 255 255 / 0) 70%);
   }
 }

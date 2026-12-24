@@ -31,6 +31,7 @@
 }
 
 .kpi {
+  container-type: inline-size;
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
@@ -76,9 +77,9 @@
 }
 
 .kpiValue {
-  font-size: var(--text-2xl);
+  /* Smaller in a narrow card: an amount with kopecks stays on one line. */
+  font-size: clamp(var(--text-md), 10.5cqi, var(--text-2xl));
   font-weight: var(--weight-bold);
-  font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
   overflow-wrap: anywhere;
 }

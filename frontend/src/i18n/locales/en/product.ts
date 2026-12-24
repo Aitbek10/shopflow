@@ -23,6 +23,17 @@ export const product: TranslationOf<typeof ru> = {
   description: 'Description',
   noDescription: 'No description yet.',
   specs: 'Specifications',
+  // 3D viewer
+  view3d: '3D model: {name}',
+  view3dHint: 'Drag to rotate',
+  rotateLeft: 'Rotate left',
+  rotateRight: 'Rotate right',
+  modelOpen: 'Open',
+  modelClose: 'Close',
+  modelOn: 'Turn on',
+  modelOff: 'Turn off',
+  modelUnfold: 'Unfold',
+  modelFold: 'Fold',
   // similar products
   similar: 'Similar products',
   allInCategory: 'All in this category',

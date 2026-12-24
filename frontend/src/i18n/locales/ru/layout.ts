@@ -6,6 +6,9 @@ export const layout = {
   skipToContent: 'Перейти к содержимому',
   loadingPage: 'Загружаем страницу…',
   language: 'Язык интерфейса',
+  darkTheme: 'Тёмная тема',
+  themeToDark: 'Включить тёмную тему',
+  themeToLight: 'Включить светлую тему',
   // demo banner
   bannerLabel: 'Демо-проект',
   bannerCollapsed: 'Демо-проект: покупки невозможны',

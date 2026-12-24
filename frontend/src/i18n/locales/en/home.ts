@@ -8,6 +8,16 @@ export const home: TranslationOf<typeof ru> = {
   heroLead:
     'Smartphones, laptops, audio and smart home in ShopFlow, a learning online store. The products are fictional: the catalog, cart and checkout really work, but nothing is sold or delivered.',
   heroAbout: 'What is inside the project',
+  // 3D showcase
+  showcase: 'Products on display',
+  showcaseShow: 'Show: {name}',
+  showcasePause: 'Stop the movement',
+  showcasePlay: 'Start the movement',
+  showcaseLaptop: 'Laptop',
+  showcaseHeadphones: 'Headphones',
+  showcasePhone: 'Smartphone',
+  showcaseBulb: 'Smart bulb',
+  showcaseEarbuds: 'Wireless earbuds',
   loadingCategories: 'Loading categories…',
   categoriesError: 'Could not load the categories',
   noCategories: 'No categories yet',

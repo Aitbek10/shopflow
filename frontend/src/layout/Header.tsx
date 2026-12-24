@@ -18,6 +18,7 @@ import { useBodyScrollLock, useFocusTrap } from '../ui/useFocusTrap';
 import styles from './Header.module.css';
 import { LanguageSwitch } from './LanguageSwitch';
 import { SearchCombobox } from './SearchCombobox';
+import { ThemeSwitch } from './ThemeSwitch';
 import { useCategories } from './useCategories';
 
 function CategoryNav() {
@@ -155,7 +156,7 @@ function AccountMenu() {
   if (!user) {
     return (
       <div className={styles.desktopOnly}>
-        <LinkButton to="/login" variant="ghost" iconLeft={<Icon name="login" size={18} />}>
+        <LinkButton to="/login" variant="ghost" iconLeft={<Icon name="login" size={18} className={styles.loginIcon} />}>
           {t('common.logIn')}
         </LinkButton>
         <LinkButton to="/register" variant="secondary">
@@ -255,7 +256,10 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
         </div>
         <div className={styles.drawerBody}>
           <SearchCombobox id="drawer-search" onSubmitted={onClose} />
-          <LanguageSwitch showLabel />
+          <div className={styles.drawerSettings}>
+            <LanguageSwitch showLabel />
+            <ThemeSwitch showLabel />
+          </div>
 
           <nav className={styles.drawerSection} aria-label={t('common.catalog')}>
             <p className={styles.drawerTitle}>{t('common.catalog')}</p>
@@ -362,9 +366,10 @@ export function Header() {
         </div>
 
         <div className={styles.actions}>
-          <span className={styles.language}>
+          <div className={styles.settings}>
             <LanguageSwitch />
-          </span>
+            <ThemeSwitch />
+          </div>
           <AccountMenu />
           <Link
             to={user ? '/account' : '/login'}

@@ -25,6 +25,8 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: false,
       target: 'es2022',
+      // three.js (about 600 kB, 160 kB compressed) is a chunk of its own, loaded only for the 3D scenes.
+      chunkSizeWarningLimit: 700,
     },
     test: {
       environment: 'jsdom',
@@ -32,7 +34,8 @@ export default defineConfig(({ mode }) => {
       include: ['src/**/*.test.{ts,tsx}'],
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
-      css: { modules: { classNameStrategy: 'non-scoped' } },
+      // Styles are empty in tests, except the design tokens: lib/theme.test.ts compares the themes.
+      css: { include: [/tokens\.css/], modules: { classNameStrategy: 'non-scoped' } },
       restoreMocks: true,
       env: { VITE_CURRENCY: 'RUB' },
     },

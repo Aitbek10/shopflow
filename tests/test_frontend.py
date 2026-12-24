@@ -95,6 +95,30 @@ def test_demo_product_images_are_served(spa_client: TestClient, dist_dir: Path) 
 
 
 @pytest.mark.parametrize(
+    ("path", "media_type"),
+    [
+        ("images/products/3d/vega-14.webp", "image/webp"),
+        ("assets/onest-AbC123.woff2", "font/woff2"),
+    ],
+)
+def test_pictures_and_fonts_have_their_type(
+    spa_client: TestClient,
+    dist_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    media_type: str,
+) -> None:
+    # Python 3.12 in a slim container knows neither type; other systems may know them.
+    monkeypatch.setattr("starlette.responses.guess_type", lambda *_args, **_kwargs: (None, None))
+    file = dist_dir / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(b"binary")
+    response = spa_client.get(f"/{path}")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == media_type
+
+
+@pytest.mark.parametrize(
     "path", ["/../secret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"]
 )
 def test_files_outside_the_build_are_never_served(spa_client: TestClient, path: str) -> None:

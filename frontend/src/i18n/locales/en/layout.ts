@@ -6,6 +6,9 @@ export const layout: TranslationOf<typeof ru> = {
   skipToContent: 'Skip to content',
   loadingPage: 'Loading the page…',
   language: 'Interface language',
+  darkTheme: 'Dark theme',
+  themeToDark: 'Switch to the dark theme',
+  themeToLight: 'Switch to the light theme',
   // demo banner
   bannerLabel: 'Demo project',
   bannerCollapsed: 'Demo project: nothing can be bought',

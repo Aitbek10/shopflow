@@ -1,3 +1,4 @@
+@import './fonts.css';
 @import './tokens.css';
 
 /* ---------- Reset ---------- */
@@ -210,6 +211,78 @@ table {
 /* Page section rhythm */
 .page {
   padding-block: var(--space-6) var(--space-16);
+}
+
+/* ---------- Movement ---------- */
+
+/* Colours of the home page backdrop change smoothly only when the browser knows it is a colour. */
+@property --stage {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* A new page floats in. Not when a product picture grows into it (lib/productTransition). */
+  :root:not([data-morph]) .page {
+    animation: page-in 520ms var(--ease-out) backwards;
+  }
+
+  /* Blocks rise into place while they are scrolled into view. The browser drives it from the
+     scroll position itself, without JavaScript; others simply show the block. */
+  @supports (animation-timeline: view()) {
+    .rise {
+      /* Stands up from its lower edge: leaning back never makes it wider than its column. */
+      transform-origin: 50% 100%;
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0.2;
+    transform: perspective(1200px) translateY(56px) rotateX(12deg);
+  }
+}
+
+::view-transition-group(product-picture) {
+  animation-duration: 460ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+}
+
+/*
+ * The other theme spreads as a circle (lib/themeTransition): the new page lies over the old one and
+ * only its circular cut-out is animated. Colours must not fade on their own meanwhile, and nothing
+ * may be lifted out of the page; only the switch itself still moves.
+ */
+:root[data-theme-change]::view-transition-old(root),
+:root[data-theme-change]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-theme-change]::view-transition {
+  pointer-events: none;
+}
+
+:root[data-theme-change] :not([data-theme-switch] *) {
+  view-transition-name: none !important;
+  transition: none !important;
 }
 
 @media (min-width: 768px) {

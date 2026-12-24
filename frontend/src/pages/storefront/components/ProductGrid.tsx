@@ -37,7 +37,7 @@ export function ProductGrid({
       className={cn(styles.grid, styles[variant], stale && styles.stale, className)}
     >
       {products.map((product, index) => (
-        <li key={product.id} className={styles.item}>
+        <li key={product.id} className={cn('rise', styles.item)}>
           <ProductCard
             product={product}
             highlight={highlight}

@@ -1,9 +1,9 @@
 /*
- * ShopFlow design tokens. Light theme by default, dark theme via prefers-color-scheme.
+ * ShopFlow design tokens. Light theme by default, dark theme with <html data-theme="dark"> (lib/theme.ts).
  * Components must use these variables instead of hard-coded values.
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* ---- Palette (light) ---- */
   --color-text: #0f172a;
@@ -54,7 +54,7 @@
 
   /* ---- Typography ---- */
   --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
+    'Onest Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
     'Liberation Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
@@ -66,6 +66,7 @@
   --text-2xl: 1.5rem;
   --text-3xl: 1.875rem;
   --text-4xl: 2.25rem;
+  --text-display: clamp(2.375rem, 1.1rem + 4.3vw, 4.5rem);
 
   --weight-regular: 400;
   --weight-medium: 500;
@@ -93,7 +94,7 @@
   /* ---- Radii ---- */
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-lg: 20px;
   --radius-full: 9999px;
 
   /* ---- Shadows ---- */
@@ -126,16 +127,27 @@
   --duration-normal: 200ms;
   --duration-slow: 320ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --transition-fast: var(--duration-fast) var(--ease-standard);
   --transition-normal: var(--duration-normal) var(--ease-standard);
   --transition-slow: var(--duration-slow) var(--ease-standard);
 
-  /* ---- Product placeholder gradients (per category slug) ---- */
-  --gradient-smartphones: linear-gradient(135deg, #e0e7ff 0%, #ede9fe 55%, #ddd6fe 100%);
-  --gradient-laptops: linear-gradient(135deg, #e2e8f0 0%, #e0f2fe 60%, #bae6fd 100%);
-  --gradient-audio: linear-gradient(135deg, #ffe4e6 0%, #ffedd5 60%, #fed7aa 100%);
-  --gradient-smart-home: linear-gradient(135deg, #d1fae5 0%, #ccfbf1 60%, #99f6e4 100%);
-  --gradient-default: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+  /*
+   * ---- Backdrops per category ----
+   * --stage-*: the wall behind a 3D product (also the colour distant products fade into).
+   * --gradient-*: the same wall lit from the upper left, behind product pictures.
+   */
+  --stage-smartphones: #cfcbfb;
+  --stage-laptops: #bfdcf1;
+  --stage-audio: #ffcdb8;
+  --stage-smart-home: #b5e6d2;
+  --stage-default: #dbe3ec;
+  --stage-light: #ffffff;
+  --gradient-smartphones: linear-gradient(155deg, #ebe9ff 0%, var(--stage-smartphones) 100%);
+  --gradient-laptops: linear-gradient(155deg, #e4f1fa 0%, var(--stage-laptops) 100%);
+  --gradient-audio: linear-gradient(155deg, #ffece3 0%, var(--stage-audio) 100%);
+  --gradient-smart-home: linear-gradient(155deg, #e0f6ee 0%, var(--stage-smart-home) 100%);
+  --gradient-default: linear-gradient(155deg, #f1f5f9 0%, var(--stage-default) 100%);
   --icon-smartphones: #4f46e5;
   --icon-laptops: #0369a1;
   --icon-audio: #e11d48;
@@ -150,8 +162,11 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* On the screen only: paper stays white with dark text. */
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+
     --color-text: #e2e8f0;
     --color-text-muted: #94a3b8;
     --color-text-inverse: #0f172a;
@@ -203,11 +218,17 @@
     --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
     --shadow-focus: 0 0 0 3px rgb(94 234 212 / 0.4);
 
-    --gradient-smartphones: linear-gradient(135deg, #1e1b4b 0%, #2e1065 100%);
-    --gradient-laptops: linear-gradient(135deg, #1e293b 0%, #0c4a6e 100%);
-    --gradient-audio: linear-gradient(135deg, #4c0519 0%, #7c2d12 100%);
-    --gradient-smart-home: linear-gradient(135deg, #064e3b 0%, #134e4a 100%);
-    --gradient-default: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    --stage-smartphones: #1f1c4d;
+    --stage-laptops: #10304a;
+    --stage-audio: #45202a;
+    --stage-smart-home: #0d3b33;
+    --stage-default: #1e2a3f;
+    --stage-light: #6b7da3;
+    --gradient-smartphones: linear-gradient(155deg, #37338a 0%, var(--stage-smartphones) 100%);
+    --gradient-laptops: linear-gradient(155deg, #1f537a 0%, var(--stage-laptops) 100%);
+    --gradient-audio: linear-gradient(155deg, #7a3a45 0%, var(--stage-audio) 100%);
+    --gradient-smart-home: linear-gradient(155deg, #1a6355 0%, var(--stage-smart-home) 100%);
+    --gradient-default: linear-gradient(155deg, #34445f 0%, var(--stage-default) 100%);
     --icon-smartphones: #a5b4fc;
     --icon-laptops: #7dd3fc;
     --icon-audio: #fda4af;

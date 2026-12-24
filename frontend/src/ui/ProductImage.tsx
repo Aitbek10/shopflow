@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { cn } from '../lib/cn';
 import { isDemoArt } from '../lib/productImages';
+import { modelRenderUrl, modelSlugFor } from '../lib/productModels';
 import { productVisualKind, type ProductVisualKind } from '../lib/productVisual';
 import styles from './ProductImage.module.css';
 
@@ -91,9 +92,10 @@ export interface ProductImageProps {
 }
 
 /**
- * Product picture: the real image (lazy, object-fit: contain; demo art /images/products/*.svg
- * fills the frame) when `src` is set, otherwise - or when loading fails - a category gradient
- * with a large line icon. The frame has a fixed aspect ratio, so nothing shifts while loading.
+ * Product picture when `src` is set, otherwise - or when loading fails - a category gradient with
+ * a large line icon. Photos are fitted on a plain surface. Demo art (/images/products/*.svg) is
+ * shown as the transparent render of its 3D model on the category backdrop, or as the drawing
+ * itself if there is no render. The frame has a fixed aspect ratio, so nothing shifts while loading.
  */
 export function ProductImage({
   src,
@@ -105,11 +107,11 @@ export function ProductImage({
   priority = false,
   className,
 }: ProductImageProps) {
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const showImage = Boolean(src) && failedSrc !== src;
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const model = modelSlugFor(src);
+  const render = model ? modelRenderUrl(model) : null;
+  const shown = [render, src].find((url) => url && !failed.includes(url));
   const kind = productVisualKind(categorySlug);
-  // Demo art is drawn edge to edge on its own gradient; photos are fitted on a plain surface.
-  const art = isDemoArt(src);
 
   return (
     <span
@@ -120,20 +122,22 @@ export function ProductImage({
         rounded === 'sm' && styles.roundedSm,
         rounded === 'lg' && styles.roundedLg,
         size === 'sm' && styles.sm,
+        shown === render && cn(styles.backdrop, KIND_CLASS[kind]),
         className,
       )}
     >
-      {showImage && src ? (
+      {shown ? (
         <img
-          className={cn(styles.image, art && styles.art)}
-          src={src}
+          key={shown}
+          className={cn(styles.image, shown === render ? styles.render : isDemoArt(shown) && styles.art)}
+          src={shown}
           alt={alt}
           width={400}
           height={400}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : undefined}
-          onError={() => setFailedSrc(src)}
+          onError={() => setFailed((urls) => [...urls, shown])}
         />
       ) : (
         <span className={cn(styles.placeholder, KIND_CLASS[kind])} role="img" aria-label={alt}>

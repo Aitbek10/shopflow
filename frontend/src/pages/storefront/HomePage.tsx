@@ -12,56 +12,14 @@ import { cn } from '../../lib/cn';
 import { PROJECT_FEATURES, PROJECT_STACK } from '../../lib/demo';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
-import { Badge, EmptyState, ErrorState, Icon, LinkButton } from '../../ui';
+import { Badge, EmptyState, ErrorState, Icon } from '../../ui';
 import { CategoryTile, CategoryTileSkeleton } from './components/CategoryTile';
-import { CATEGORY_ICONS } from './components/categoryVisual';
+import { Hero } from './components/Hero';
 import { ProductGrid, ProductGridSkeleton } from './components/ProductGrid';
 import { RecentlyViewedSection } from './components/RecentlyViewedSection';
 import styles from './HomePage.module.css';
 
 const NEW_PRODUCTS_PARAMS: ProductListParams = { sort: 'newest', limit: 8 };
-
-/** Decorative demo art in the hero (the category icon stays underneath as a fallback). */
-const HERO_ART = [
-  { src: '/images/products/nova-x-128gb.svg', icon: CATEGORY_ICONS.smartphones, className: styles.artSmartphones },
-  { src: '/images/products/vega-14.svg', icon: CATEGORY_ICONS.laptops, className: styles.artLaptops },
-  { src: '/images/products/bassline-700.svg', icon: CATEGORY_ICONS.audio, className: styles.artAudio },
-  { src: '/images/products/lumi-e27.svg', icon: CATEGORY_ICONS['smart-home'], className: styles.artSmartHome },
-];
-
-function Hero() {
-  const { t, rich } = useI18n();
-  return (
-    <section className={styles.hero} aria-labelledby="home-title">
-      <div className={styles.heroText}>
-        <Badge tone="amber" size="md" dot>
-          {t('home.heroBadge')}
-        </Badge>
-        <h1 id="home-title" className={styles.heroTitle}>
-          {rich('home.heroTitle', { accent: <span className={styles.heroAccent}>{t('home.heroAccent')}</span> })}
-        </h1>
-        <p className={styles.heroLead}>{t('home.heroLead')}</p>
-        <div className={styles.heroActions}>
-          <LinkButton to="/catalog" size="lg" iconRight={<Icon name="arrowRight" size={18} />}>
-            {t('common.goToCatalog')}
-          </LinkButton>
-          <a href="#about" className={styles.heroLink}>
-            {t('home.heroAbout')}
-            <Icon name="chevronDown" size={16} />
-          </a>
-        </div>
-      </div>
-      <div className={styles.heroArt} aria-hidden="true">
-        {HERO_ART.map((art) => (
-          <span key={art.src} className={cn(styles.artTile, art.className)}>
-            <Icon name={art.icon} size={46} strokeWidth={1.4} />
-            <img className={styles.artImage} src={art.src} alt="" width={400} height={400} decoding="async" />
-          </span>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 function SectionHeader({ id, title, link }: { id: string; title: string; link?: { to: string; label: string } }) {
   return (
@@ -117,7 +75,7 @@ function Categories() {
     content = (
       <ul role="list" className={styles.categoryGrid}>
         {data.map((category) => (
-          <li key={category.id}>
+          <li key={category.id} className="rise">
             <CategoryTile category={category} />
           </li>
         ))}
@@ -127,7 +85,11 @@ function Categories() {
 
   return (
     <section className={styles.section} aria-labelledby={headingId}>
-      <SectionHeader id={headingId} title={t('common.categories')} link={{ to: '/catalog', label: t('common.allProducts') }} />
+      <SectionHeader
+        id={headingId}
+        title={t('common.categories')}
+        link={{ to: '/catalog', label: t('common.allProducts') }}
+      />
       {content}
     </section>
   );
@@ -185,56 +147,59 @@ function AboutProject() {
   const { t } = useI18n();
   const { status } = useAuth();
   return (
-    <section id="about" className={styles.about} aria-labelledby="about-title">
-      <div className={styles.aboutIntro}>
-        <h2 id="about-title" className={styles.sectionTitle}>
-          {t('common.aboutProject')}
-        </h2>
-        <p className={styles.aboutLead}>{t('home.aboutLead', { note: t('demo.petProject') })}</p>
-      </div>
+    // The link in the hero leads here: the target itself must not be shifted by the animation.
+    <section id="about" className={styles.aboutSection} aria-labelledby="about-title">
+      <div className={cn('rise', styles.about)}>
+        <div className={styles.aboutIntro}>
+          <h2 id="about-title" className={styles.sectionTitle}>
+            {t('common.aboutProject')}
+          </h2>
+          <p className={styles.aboutLead}>{t('home.aboutLead', { note: t('demo.petProject') })}</p>
+        </div>
 
-      {/* One-click demo access for visitors who are not logged in yet. */}
-      {status === 'anonymous' ? (
-        <DemoLoginActions
-          variant="plain"
-          headingAs="h3"
-          title={t('demo.homeLoginTitle')}
-          description={t('demo.homeLoginText')}
-          className={styles.demoLogin}
-        />
-      ) : null}
+        {/* One-click demo access for visitors who are not logged in yet. */}
+        {status === 'anonymous' ? (
+          <DemoLoginActions
+            variant="plain"
+            headingAs="h3"
+            title={t('demo.homeLoginTitle')}
+            description={t('demo.homeLoginText')}
+            className={styles.demoLogin}
+          />
+        ) : null}
 
-      <ul role="list" className={styles.features}>
-        {PROJECT_FEATURES.map((feature) => (
-          <li key={feature.title} className={styles.feature}>
-            <span className={styles.featureIcon} aria-hidden="true">
-              <Icon name={feature.icon} size={22} />
-            </span>
-            <h3 className={styles.featureTitle}>{t(feature.title)}</h3>
-            <p className={styles.featureText}>{t(feature.text)}</p>
-          </li>
-        ))}
-      </ul>
-
-      <div className={styles.stack}>
-        <span className={styles.stackLabel}>
-          <Icon name="code" size={18} />
-          {t('home.stack')}
-        </span>
-        <ul role="list" className={styles.stackList} aria-label={t('home.stackLabel')}>
-          {PROJECT_STACK.map((tech) => (
-            <li key={tech}>
-              <Badge tone="teal" size="md">
-                {tech}
-              </Badge>
+        <ul role="list" className={styles.features}>
+          {PROJECT_FEATURES.map((feature) => (
+            <li key={feature.title} className={styles.feature}>
+              <span className={styles.featureIcon} aria-hidden="true">
+                <Icon name={feature.icon} size={22} />
+              </span>
+              <h3 className={styles.featureTitle}>{t(feature.title)}</h3>
+              <p className={styles.featureText}>{t(feature.text)}</p>
             </li>
           ))}
         </ul>
-        <a className={styles.docsLink} href="/docs" target="_blank" rel="noreferrer">
-          {t('common.apiDocs')}
-          <Icon name="externalLink" size={16} />
-          <span className="visually-hidden"> {t('common.opensInNewTab')}</span>
-        </a>
+
+        <div className={styles.stack}>
+          <span className={styles.stackLabel}>
+            <Icon name="code" size={18} />
+            {t('home.stack')}
+          </span>
+          <ul role="list" className={styles.stackList} aria-label={t('home.stackLabel')}>
+            {PROJECT_STACK.map((tech) => (
+              <li key={tech}>
+                <Badge tone="teal" size="md">
+                  {tech}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+          <a className={styles.docsLink} href="/docs" target="_blank" rel="noreferrer">
+            {t('common.apiDocs')}
+            <Icon name="externalLink" size={16} />
+            <span className="visually-hidden"> {t('common.opensInNewTab')}</span>
+          </a>
+        </div>
       </div>
     </section>
   );
@@ -243,12 +208,14 @@ function AboutProject() {
 export default function HomePage() {
   useDocumentTitle(null);
   return (
-    <div className={cn('container page', styles.page)}>
+    <>
       <Hero />
-      <Categories />
-      <NewProducts />
-      <RecentlyViewedSection className={styles.section} titleClassName={styles.sectionTitle} />
-      <AboutProject />
-    </div>
+      <div className={cn('container page', styles.page)}>
+        <Categories />
+        <NewProducts />
+        <RecentlyViewedSection className={styles.section} titleClassName={styles.sectionTitle} />
+        <AboutProject />
+      </div>
+    </>
   );
 }

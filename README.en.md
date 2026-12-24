@@ -20,13 +20,15 @@
 <sub>The demo runs on a free plan that sleeps when idle: the first load may take up to a minute.
 No sign-up needed: on the home page or the login page press "Log in as a shopper" or "Open the admin
 panel (view only)". Try the promo code `DEMO10` in the cart. The interface language is switched with
-RU / EN in the header.</sub>
+RU / EN in the header, the light or dark theme with the switch next to it (both are in the menu on a
+phone).</sub>
 
 **ShopFlow** is a full-stack online store: a REST API on **FastAPI + PostgreSQL** and a storefront
 (SPA) on **React + TypeScript**. A catalog with search and filters, reviews and ratings, favorites,
 a cart with promo codes, checkout with atomic stock updates, JWT authentication with password reset,
-an account area and an admin panel with sales charts. It starts with a single Docker command
-(PostgreSQL + API + nginx) and is deployed to the internet on Render + Neon.
+an account area and an admin panel with sales charts. The products on the home and product pages are
+live 3D models you can turn. It starts with a single Docker command (PostgreSQL + API + nginx) and is
+deployed to the internet on Render + Neon.
 
 ![ShopFlow home page](docs/screenshots/en/home.jpg)
 
@@ -34,7 +36,7 @@ an account area and an admin panel with sales charts. It starts with a single Do
 
 | Product page with reviews | Cart with a promo code |
 |:---:|:---:|
-| ![Product page: illustration, price, rating and reviews](docs/screenshots/en/product.jpg) | ![Cart: items, the DEMO10 promo code discount and the total](docs/screenshots/en/cart-promo.jpg) |
+| ![Product page: a 3D model, price, rating and reviews](docs/screenshots/en/product.jpg) | ![Cart: items, the DEMO10 promo code discount and the total](docs/screenshots/en/cart-promo.jpg) |
 | **Catalog (dark theme)** | **Admin panel: products** |
 | ![Product catalog in the dark theme](docs/screenshots/en/catalog-dark.jpg) | ![Admin panel: product list with photos, prices and stock](docs/screenshots/en/admin-products.jpg) |
 
@@ -73,8 +75,11 @@ demonstration. The demo data itself (product names, reviews) is in Russian.</sub
   a strict Content-Security-Policy, nginx with rate limiting and protection from IP spoofing, and an
   application that refuses to start in production with weak secrets.
 - **Frontend:** React 19 + TypeScript (strict), TanStack Query, react-router, CSS Modules and design
-  tokens, Russian and English interface, light and dark themes, responsive layout, accessibility
+  tokens, Russian and English interface, light and dark themes with a switch, responsive layout, accessibility
   (keyboard, ARIA), charts in hand-written SVG without third-party libraries.
+- **3D:** 12 product models built in code with three.js (no downloaded models or textures); the 3D code
+  is loaded separately and only where it is needed, rests off screen, and gives way to pictures taken
+  from the same models on weak devices ([details](#storefront-frontend)).
 - **Tests and CI:** 750+ backend tests (pytest, SQLite and PostgreSQL) and 400+ frontend tests
   (Vitest + Testing Library); GitHub Actions checks linters, types, migrations, the Docker image
   builds and runs a smoke test of the whole stack through nginx; Playwright checks the main scenarios
@@ -181,7 +186,7 @@ Author: [Aitbek10](https://github.com/Aitbek10)
 | Security              | PyJWT (HS256), bcrypt                                       |
 | Database driver       | psycopg 3                                                   |
 | Integrations (optional) | Telegram Bot API (httpx), Sentry (`sentry-sdk`)           |
-| Frontend              | React 19, TypeScript (strict), Vite, react-router 7, TanStack Query 5, CSS Modules + design tokens |
+| Frontend              | React 19, TypeScript (strict), Vite, react-router 7, TanStack Query 5, three.js, CSS Modules + design tokens |
 | Infrastructure        | Docker, Docker Compose, nginx (stable branch, `nginx:stable-alpine`) with a built-in storefront build, Node.js 24 for building |
 | Dependencies          | `requirements.txt` (ranges) + `requirements.lock` (exact versions for Docker and CI); `frontend/package-lock.json` |
 | Code quality          | pytest, httpx (TestClient), ruff; ESLint, Vitest + Testing Library, Playwright; GitHub Actions |
@@ -221,8 +226,10 @@ shopflow/
 │   │   ├── lib/                 # price and date formatting, catalog URL, helpers
 │   │   ├── pages/               # pages: storefront/, account/, admin/
 │   │   ├── styles/, ui/         # design tokens, global styles, design system components
-│   │   └── test/                # test utilities (renderWithProviders, fetchMock, fixtures)
-│   ├── public/                  # static files (favicon.svg, demo product illustrations)
+│   │   ├── test/                # test utilities (renderWithProviders, fetchMock, fixtures)
+│   │   └── three/               # 3D: product models, light, the home and product page scenes
+│   ├── public/                  # static files (favicon.svg, theme.js, demo product pictures)
+│   ├── scripts/                 # render-products.mjs: product pictures from the 3D models
 │   ├── CONVENTIONS.md           # conventions for developing pages
 │   ├── e2e/                     # Playwright E2E tests (npm run test:e2e)
 │   └── package.json             # scripts dev, lint, typecheck, test, test:e2e, build
@@ -357,9 +364,9 @@ bank card details. Conventions for developing pages are in
 
 | Address | Page |
 |---------|------|
-| `/` | Home: categories, new products, the "About the project" section |
+| `/` | Home: a 3D showcase of five products (they change by themselves; pick, drag or stop them), categories, new products, the "About the project" section |
 | `/catalog` | Catalog: search, category, price, availability, sorting and pages — all kept in the URL (`/catalog?q=…&category=…&min_price=…&in_stock=1&sort=price_asc&page=2`) |
-| `/product/<slug>` | Product page: photo or illustration, specifications, favorites, comparison, similar and recently viewed products, reviews and ratings (review pages — `?reviews_page=2`) |
+| `/product/<slug>` | Product page: a 3D model (turn it with the mouse, a finger or the buttons; the laptop closes, the lamp goes out) or a photo, specifications, favorites, comparison, similar and recently viewed products, reviews and ratings (review pages — `?reviews_page=2`) |
 | `/compare` | Comparison of products by their specifications (up to 4 products, the list is kept in the browser), with an option to show only the differences |
 | `/cart` | Cart: kept in the browser for guests, moved to the server cart after login. The "Promo code" field (after login) with a hint about the demo codes |
 | `/login`, `/register` | Login and sign-up |
@@ -413,7 +420,7 @@ npm run preview      # look at the built version (http://localhost:4173, with th
 ```
 
 **E2E tests (Playwright, `frontend/e2e/`)** walk through the main scenarios in a real browser against
-the running stack: catalog, search, comparison, the cart with a promo code and a demo order, the demo
+the running stack: catalog, 3D showcase, search, comparison, the cart with a promo code and a demo order, the demo
 admin panel, the language switch, the mobile menu. Every run covers two screens, a computer and a phone;
 in CI this is the "E2E (Playwright)" job.
 
@@ -438,10 +445,24 @@ npm run test:e2e                        # report: npx playwright show-report
 `VITE_CURRENCY=…` to the root `.env` — Docker Compose passes it as a build argument of the nginx image —
 and rebuild the image: `docker compose up -d --build nginx`.
 
-**Product pictures.** The illustrations of the 12 demo products are flat SVGs in
-`frontend/public/images/products/<slug>.svg` (1.5–2 KB each, without scripts, styles or external links;
-the device is drawn in the center, so the picture can be cropped to 4:3). The backend puts them into
-`image_url` of the demo products. Photos uploaded by the administrator (`/api/v1/products/<id>/image`)
+**Light and dark theme.** Until the visitor uses the switch, the theme follows the system (and changes
+together with it); the choice is remembered in the browser. The colours of both themes are tokens in
+`src/styles/tokens.css`; the `<html data-theme>` attribute selects one. A small script,
+`public/theme.js`, sets it before the first paint, so the page never flashes in the wrong theme.
+
+**3D models.** All 12 demo products are built from simple shapes in `frontend/src/three/models/`
+(three.js); the screens, the studio light and the shadows are drawn by code, no ready-made models or
+textures are downloaded. three.js is a file of its own (about 160 KB compressed) that loads after the
+page is already on the screen. A scene is drawn only while it is visible and something moves, and on a
+slow graphics card it lowers the resolution to keep the movement smooth. Visitors without WebGL 2 or
+hardware acceleration, or with data saving on, see pictures instead of 3D. With the system setting
+"reduce motion" nothing moves by itself.
+
+**Product pictures.** The backend puts flat SVGs, `frontend/public/images/products/<slug>.svg`, into
+`image_url` of the demo products, and the storefront shows pictures of the 3D models instead,
+`images/products/3d/<slug>.webp` (transparent, 20–90 KB); the SVG remains as a fallback. After changing
+a model, take its picture again: `npm run render:products` (all) or
+`npm run render:products -- lumi-e27` (one); `PW_CHANNEL=chrome` works as in the E2E tests. Photos uploaded by the administrator (`/api/v1/products/<id>/image`)
 are shown in full on a neutral background. If `image_url` is empty or the picture failed to load, a
 category icon is drawn instead. The picture frame has fixed proportions, so the page does not jump
 while loading.

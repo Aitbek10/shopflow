@@ -35,6 +35,10 @@ CONTENT_SECURITY_POLICY = (
 ASSET_CACHE = "public, max-age=31536000, immutable"  # file names under /assets/ carry a hash
 NO_CACHE = "no-cache"  # index.html and other unhashed files: always revalidate
 
+# Types that Python 3.12 does not know by itself. Without them the browser would get text/plain,
+# and with "nosniff" it must not guess that this is a picture or a font.
+MEDIA_TYPES = {".webp": "image/webp", ".woff2": "font/woff2"}
+
 # Directories of the build that only hold files: a missing file there is a 404, never index.html.
 STATIC_FILE_PREFIXES = ("assets/", "images/")
 
@@ -85,7 +89,7 @@ def mount_frontend(app: FastAPI, dist_dir: str) -> None:
 
     def file_response(request: Request, path: Path, cache_control: str) -> Response:
         request.scope[SPA_RESPONSE_SCOPE_KEY] = True
-        response = FileResponse(path)
+        response = FileResponse(path, media_type=MEDIA_TYPES.get(path.suffix.lower()))
         response.headers["Cache-Control"] = cache_control
         if response.media_type and (
             response.media_type.startswith("text/")

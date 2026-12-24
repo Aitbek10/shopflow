@@ -72,8 +72,8 @@
   --btn-fg: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
-  .danger {
+@media screen {
+  :global(:root[data-theme='dark']) .danger {
     --btn-fg: #1f0a0a;
   }
 }

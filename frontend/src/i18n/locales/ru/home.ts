@@ -8,6 +8,16 @@ export const home = {
   heroLead:
     'Смартфоны, ноутбуки, аудио и умный дом в учебном интернет-магазине ShopFlow. Товары вымышленные: каталог, корзина и оформление заказа работают по-настоящему, но ничего не продаётся и не доставляется.',
   heroAbout: 'Что внутри проекта',
+  // 3D showcase
+  showcase: 'Товары на витрине',
+  showcaseShow: 'Показать: {name}',
+  showcasePause: 'Остановить движение',
+  showcasePlay: 'Включить движение',
+  showcaseLaptop: 'Ноутбук',
+  showcaseHeadphones: 'Наушники',
+  showcasePhone: 'Смартфон',
+  showcaseBulb: 'Умная лампа',
+  showcaseEarbuds: 'Беспроводные наушники',
   loadingCategories: 'Загружаем категории…',
   categoriesError: 'Не удалось загрузить категории',
   noCategories: 'Категорий пока нет',

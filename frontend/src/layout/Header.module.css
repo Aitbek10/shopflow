@@ -65,7 +65,8 @@
   text-transform: uppercase;
 }
 
-@media (max-width: 399px) {
+/* Hidden where the bar is full (the demo banner above says the same). */
+@media (max-width: 399px), (min-width: 900px) and (max-width: 1199px) {
   .demoTag {
     display: none;
   }
@@ -231,16 +232,35 @@
   text-overflow: ellipsis;
 }
 
-/* Language switch: in the bar from 560px (narrower phones find it in the menu drawer). */
-.language {
+/* On small laptops the search field needs the room more than the icon of the login button does. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .actions .loginIcon {
+    display: none;
+  }
+
+  .actions .settings {
+    margin-right: 0;
+  }
+}
+
+/* Language and theme: in the bar from 640px (phones find them in the menu drawer). */
+.settings {
   display: none;
 }
 
-@media (min-width: 560px) {
-  .language {
-    display: inline-flex;
+@media (min-width: 640px) {
+  .settings {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     margin-right: var(--space-1);
   }
+}
+
+.drawerSettings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 /* ---------- Category nav ---------- */

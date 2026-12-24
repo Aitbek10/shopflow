@@ -3,6 +3,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { tokenStore } from '../api/tokenStore';
 import { reloadLang } from '../i18n/store';
+import { reloadTheme } from '../lib/theme';
 
 // jsdom gaps
 if (!window.matchMedia) {
@@ -37,4 +38,5 @@ afterEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   reloadLang();
+  reloadTheme();
 });
