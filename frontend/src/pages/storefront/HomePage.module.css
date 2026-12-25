@@ -83,7 +83,8 @@
 
 /* ---------- About ---------- */
 .aboutSection {
-  scroll-margin-top: var(--space-20);
+  /* The sticky header with its second row (search or categories) must not cover the section. */
+  scroll-margin-top: calc(var(--header-height) + 60px + var(--space-4));
 }
 
 .about {

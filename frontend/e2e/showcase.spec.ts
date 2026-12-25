@@ -68,13 +68,22 @@ test('the link in the opening leads exactly to the section about the project', a
   await page.goto('/');
   await expect(page.getByRole('list', { name: 'Новинки' }).getByRole('link').first()).toBeAttached();
   await page.getByRole('link', { name: 'Что внутри проекта' }).click();
-  const heading = page.getByRole('heading', { level: 2, name: 'О проекте' });
-  // Below the sticky header, not behind it. The page scrolls smoothly: wait until it has arrived.
+  await expect(page).toHaveURL(/#about$/);
+  const about = page.getByRole('region', { name: 'О проекте' });
+  // The page scrolls smoothly and passes the right place on its way: look only once it has stopped.
+  let previous = Number.NaN;
   await expect
-    .poll(async () => {
-      const box = await heading.boundingBox();
-      const header = await page.getByRole('banner').boundingBox();
-      return box && header ? box.y >= header.y + header.height && box.y < 400 : false;
-    })
+    .poll(
+      async () => {
+        const top = (await about.boundingBox())?.y ?? Number.NaN;
+        const stopped = top === previous && top < 400;
+        previous = top;
+        return stopped;
+      },
+      { intervals: [250] },
+    )
     .toBe(true);
+  // Below the sticky header, not behind it.
+  const header = await page.getByRole('banner').boundingBox();
+  expect(previous).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
 });
