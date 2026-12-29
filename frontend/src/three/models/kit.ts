@@ -1,7 +1,10 @@
 import {
   CanvasTexture,
   Color,
+  DataTexture,
   ExtrudeGeometry,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -34,14 +37,16 @@ export interface ProductModel {
   root: Group;
   pose: ModelPose;
   action: ModelAction;
-  /** Lowest point of the resting model (where the contact shadow goes). */
+  /** Lowest point of the resting model (where it touches the floor). */
   floor: number;
-  /** Half-size of the contact shadow along x and z. */
-  footprint: readonly [number, number];
+  /** How far it floats above the floor; 0 = it stands. */
+  hover: number;
   /** 0 = at rest (closed, off), 1 = in use (open, lit). */
   setPower(power: number): void;
   /** Small continuous animation of a switched-on product (a light that changes colour...). */
   tick?(seconds: number): void;
+  /** Takes the model apart: 0 = whole, 1 = every part on its own. */
+  explode?(amount: number): void;
 }
 
 /* ---------- numbers ---------- */
@@ -175,14 +180,109 @@ export function holeTexture(ground: string, hole: string, radius = 0.24): Textur
   });
 }
 
+/* ---------- surfaces ---------- */
+
+/** A repeating relief as a normal map: `height` gives a value for every pixel of the square. */
+function relief(size: number, strength: number, height: (x: number, y: number) => number): DataTexture {
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) heights[y * size + x] = height(x, y);
+  const at = (x: number, y: number) => heights[((y + size) % size) * size + ((x + size) % size)];
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = (at(x - 1, y) - at(x + 1, y)) * strength;
+      const dy = (at(x, y - 1) - at(x, y + 1)) * strength;
+      const length = Math.hypot(dx, dy, 1);
+      data.set([(dx / length + 1) * 127.5, (dy / length + 1) * 127.5, (1 / length + 1) * 127.5, 255], (y * size + x) * 4);
+    }
+  }
+  const texture = new DataTexture(data, size, size);
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** The same "random" numbers every time: a picture and the live model must look alike. */
+function dice(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+/** Fine leather: small soft cells with creases between them. */
+export function leatherRelief(repeatX: number, repeatY: number): Texture {
+  const size = 256;
+  const cells = 22;
+  const random = dice(7);
+  const points = Array.from({ length: cells * cells }, () => [random(), random()] as const);
+  const texture = relief(size, 2.2, (px, py) => {
+    const x = (px / size) * cells;
+    const y = (py / size) * cells;
+    let nearest = 9;
+    let second = 9;
+    for (let j = -1; j <= 1; j += 1) {
+      for (let i = -1; i <= 1; i += 1) {
+        const cx = Math.floor(x) + i;
+        const cy = Math.floor(y) + j;
+        const [ox, oy] = points[((cy + cells) % cells) * cells + ((cx + cells) % cells)];
+        const distance = Math.hypot(cx + ox - x, cy + oy - y);
+        if (distance < nearest) [nearest, second] = [distance, nearest];
+        else if (distance < second) second = distance;
+      }
+    }
+    return Math.min(1, (second - nearest) * 2.6);
+  });
+  texture.repeat.set(repeatX, repeatY);
+  return texture;
+}
+
+/** The dull shimmer of bead-blasted metal and soft-touch plastic. */
+export function grainRelief(repeat: number, strength = 0.35): Texture {
+  const size = 128;
+  const random = dice(19);
+  const texture = relief(size, strength, () => random());
+  texture.repeat.set(repeat, repeat);
+  return texture;
+}
+
 /* ---------- materials ---------- */
 
 export function metal(color: ColorRepresentation, roughness = 0.3) {
-  return new MeshStandardMaterial({ color, metalness: 0.92, roughness });
+  return new MeshStandardMaterial({ color, metalness: 1, roughness });
 }
 
 export function plastic(color: ColorRepresentation, roughness = 0.5) {
   return new MeshStandardMaterial({ color, metalness: 0, roughness });
+}
+
+/** Anodised, bead-blasted aluminium. */
+export function aluminium(color: ColorRepresentation, roughness = 0.38, repeat = 9) {
+  const material = metal(color, roughness);
+  material.normalMap = grainRelief(repeat);
+  material.normalScale.set(0.22, 0.22);
+  return material;
+}
+
+/** Soft-touch plastic. */
+export function matt(color: ColorRepresentation, repeat = 6) {
+  const material = plastic(color, 0.62);
+  material.normalMap = grainRelief(repeat);
+  material.normalScale.set(0.16, 0.16);
+  return material;
+}
+
+export function leather(color: ColorRepresentation, repeatX: number, repeatY: number) {
+  const material = plastic(color, 0.58);
+  material.normalMap = leatherRelief(repeatX, repeatY);
+  material.normalScale.set(0.55, 0.55);
+  return material;
 }
 
 /** Lacquered plastic or glass: a sharp reflection above the base colour. */
@@ -222,6 +322,8 @@ export function mesh(
   rotation: readonly [number, number, number] = [0, 0, 0],
 ): Mesh {
   const result = new Mesh(geometry, material);
+  result.castShadow = true;
+  result.receiveShadow = true;
   result.position.set(...position);
   result.rotation.set(...rotation);
   return result;

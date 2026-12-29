@@ -1,0 +1,271 @@
+/* Tall on purpose: scrolling through it is the time line of the scene. */
+.section {
+  --paper: var(--paper-audio);
+  --color-focus: var(--on-paper-audio);
+  height: 520svh;
+  color: var(--on-paper-audio);
+  background: var(--paper);
+}
+
+.view {
+  --spot: 90% 34% at 50% 30%;
+  position: sticky;
+  top: var(--header-full);
+  height: calc(100svh - var(--header-full));
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse var(--spot), color-mix(in srgb, var(--paper) 78%, white), transparent),
+    radial-gradient(ellipse 90% 110% at 55% 45%, transparent 45%, color-mix(in srgb, var(--paper) 72%, black)),
+    var(--paper);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  opacity: 0;
+  transition: opacity 400ms;
+}
+
+.ready {
+  opacity: 1;
+}
+
+.picture {
+  position: absolute;
+  inset: 0 0 32%;
+  display: grid;
+  place-items: center;
+}
+
+.picture img {
+  width: min(100%, 1100px);
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The live model has taken its place. */
+.replaced {
+  visibility: hidden;
+}
+
+.content {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  padding-bottom: var(--space-10);
+}
+
+/* Square the scene is framed in. */
+.anchor {
+  align-self: center;
+  justify-self: center;
+  width: min(86vw, 50svh);
+  aspect-ratio: 1;
+}
+
+/* The heading and the captions take turns in the same place. */
+.heading,
+.parts {
+  grid-area: 2 / 1;
+  align-self: end;
+  max-width: 34rem;
+}
+
+.heading {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  transition:
+    opacity 350ms,
+    visibility 350ms;
+}
+
+.away {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.title {
+  font-size: clamp(2.25rem, 1.4rem + 3.4vw, 4.25rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.note {
+  font-size: var(--text-sm);
+}
+
+.link {
+  color: inherit;
+  font-weight: var(--weight-semibold);
+}
+
+.link:hover {
+  color: inherit;
+  text-decoration-thickness: 2px;
+}
+
+.parts {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  grid-area: 1 / 1;
+  align-self: end;
+  font-size: var(--text-lg);
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 300ms,
+    transform 500ms var(--ease-out);
+}
+
+.current {
+  opacity: 1;
+  transform: none;
+}
+
+.partTitle {
+  margin-bottom: var(--space-2);
+  font-size: clamp(2rem, 1.3rem + 2.8vw, 3.75rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+/* Side by side; also on a phone that lies on its side. */
+@media (min-width: 900px), (min-width: 560px) and (max-height: 520px) {
+  .view {
+    --spot: 48% 56% at 62% 42%;
+  }
+
+  .picture {
+    inset: 0 0 0 30%;
+  }
+
+  /* Close-ups fade into the paper before they reach the captions. */
+  .canvas {
+    mask-image: linear-gradient(to right, transparent 30%, black 42%);
+  }
+
+  .content {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
+    grid-template-rows: minmax(0, 1fr);
+    padding-bottom: 0;
+  }
+
+  .anchor {
+    grid-area: 1 / 2;
+    width: min(100%, 78svh);
+  }
+
+  .heading,
+  .parts {
+    grid-area: 1 / 1;
+    align-self: center;
+    max-width: 24rem;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 520px) {
+  .title,
+  .partTitle {
+    font-size: 1.75rem;
+  }
+
+  .heading {
+    gap: var(--space-2);
+  }
+}
+
+/* ---------- Less movement: the picture and all the captions ---------- */
+.plain {
+  height: auto;
+}
+
+.plain .view {
+  --spot: 80% 26% at 50% 18%;
+  position: static;
+  height: auto;
+}
+
+.plain .picture {
+  position: static;
+}
+
+.plain .picture img {
+  width: min(100%, 1000px);
+  height: auto;
+}
+
+.plain .content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  height: auto;
+  padding-bottom: var(--space-12);
+}
+
+.plain .anchor {
+  display: none;
+}
+
+.plain .heading,
+.plain .parts {
+  align-self: stretch;
+  max-width: none;
+}
+
+.plain .parts {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--space-6);
+}
+
+.plain .part {
+  grid-area: auto;
+  align-self: start;
+  font-size: var(--text-md);
+  opacity: 1;
+  transform: none;
+}
+
+.plain .partTitle {
+  font-size: var(--text-xl);
+  letter-spacing: -0.02em;
+}
+
+/* On paper there is nothing to scroll: the title, the note and all the captions. */
+@media print {
+  .section,
+  .view {
+    position: static;
+    height: auto;
+  }
+
+  .picture,
+  .canvas,
+  .anchor {
+    display: none;
+  }
+
+  .content,
+  .parts {
+    display: block;
+    height: auto;
+  }
+
+  .heading,
+  .part {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -2,11 +2,9 @@ import type { RuNamespace } from '../../types';
 
 /** Home page and the "not found" page. */
 export const home = {
-  heroBadge: 'Демо-витрина · pet-проект',
-  heroTitle: 'Электроника, которую {accent}',
-  heroAccent: 'приятно выбирать',
+  heroTitle: 'Электроника, которую приятно выбирать',
   heroLead:
-    'Смартфоны, ноутбуки, аудио и умный дом в учебном интернет-магазине ShopFlow. Товары вымышленные: каталог, корзина и оформление заказа работают по-настоящему, но ничего не продаётся и не доставляется.',
+    'Учебный магазин с вымышленными товарами. Каталог, корзина и заказы работают по-настоящему, но ничего не продаётся и не доставляется.',
   heroAbout: 'Что внутри проекта',
   // 3D showcase
   showcase: 'Товары на витрине',
@@ -18,10 +16,24 @@ export const home = {
   showcasePhone: 'Смартфон',
   showcaseBulb: 'Умная лампа',
   showcaseEarbuds: 'Беспроводные наушники',
+  // headphones that come apart while scrolling
+  apartTitle: 'Разберём наушники',
+  apartLead: 'Листайте вниз: Bassline 700 распадутся на детали и соберутся обратно.',
+  apartNote: 'Внутренности придуманы для демо, как и сами наушники.',
+  apartCushion: 'Амбушюры',
+  apartCushionText: 'Мягкое кольцо закрывает ухо. Лишний шум оно приглушает само, без электроники.',
+  apartDriver: 'Динамик',
+  apartDriverText: 'Медная катушка толкает мембрану, мембрана толкает воздух. Это и есть звук.',
+  apartBattery: 'Аккумулятор',
+  apartBatteryText: 'Маленький, а хватает его на 50 часов музыки.',
+  apartBoard: 'Плата',
+  apartBoardText: 'Принимает музыку по Bluetooth 5.3. Можно и по кабелю 3,5 мм.',
+  apartShell: 'Чаша',
+  apartShellText: 'Держит всё вместе и складывается внутрь оголовья.',
+  apartLink: 'Открыть Bassline 700',
   loadingCategories: 'Загружаем категории…',
   categoriesError: 'Не удалось загрузить категории',
   noCategories: 'Категорий пока нет',
-  viewCategory: 'Смотреть',
   newProducts: 'Новинки',
   wholeCatalog: 'Весь каталог',
   loadingNew: 'Загружаем новинки…',

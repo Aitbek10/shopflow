@@ -9,9 +9,8 @@ import { productUrl } from '../../../lib/catalogUrl';
 import { cn } from '../../../lib/cn';
 import { formatRating } from '../../../lib/format';
 import { canMorph, morphToProduct } from '../../../lib/productTransition';
-import { useTilt } from '../../../lib/useTilt';
 import { localName } from '../../../lib/localized';
-import { Button, Card, Icon, Price, ProductImage, RatingStars, Skeleton } from '../../../ui';
+import { Button, Icon, Price, ProductImage, RatingStars, Skeleton } from '../../../ui';
 import { useAddToCart } from '../hooks/useAddToCart';
 import { isPurchasable } from '../stock';
 import { Highlight } from './Highlight';
@@ -47,7 +46,6 @@ export function ProductCard({
   const [busy, setBusy] = useState(false);
   const titleId = useId();
   const navigate = useNavigate();
-  const tilt = useTilt<HTMLDivElement>();
   const media = useRef<HTMLDivElement>(null);
 
   const purchasable = isPurchasable(product);
@@ -72,8 +70,8 @@ export function ProductCard({
   };
 
   return (
-    <div ref={tilt} className={cn(styles.tilt, className)}>
-      <Card as="article" padding="none" interactive className={styles.card} aria-labelledby={titleId}>
+    <div className={cn(styles.card, className)}>
+      <article className={styles.article} aria-labelledby={titleId}>
         <div className={styles.inner}>
           <div ref={media} className={styles.media}>
             <ProductImage
@@ -141,7 +139,7 @@ export function ProductCard({
             </div>
           </div>
         </div>
-      </Card>
+      </article>
     </div>
   );
 }
@@ -149,7 +147,7 @@ export function ProductCard({
 /** Loading placeholder with the same shape as ProductCard (decorative, aria-hidden). */
 export function ProductCardSkeleton() {
   return (
-    <Card padding="none" aria-hidden="true">
+    <div className={styles.card} aria-hidden="true">
       <div className={styles.inner}>
         <Skeleton width="100%" height="auto" radius="var(--radius-sm)" style={{ aspectRatio: '1 / 1' }} />
         <div className={styles.body}>
@@ -161,6 +159,6 @@ export function ProductCardSkeleton() {
           </div>
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

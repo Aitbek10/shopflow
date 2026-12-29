@@ -89,7 +89,7 @@ describe('SceneClient', () => {
       name: 'showcase',
       visible: false,
       setup: { initial: 1 },
-      stage: { width: 1000, height: 600, anchor: { x: 750, y: 300, size: 400 } },
+      stage: { width: 1000, height: 600, pixelRatio: 1, anchor: { x: 750, y: 300, size: 400 } },
     });
     expect(worker.transferred).toEqual([surface]);
   });
@@ -102,7 +102,7 @@ describe('SceneClient', () => {
     expect(worker.sent.at(-1)).toEqual({
       type: 'call',
       method: 'setStage',
-      args: [{ width: 1000, height: 600, anchor: { x: 200, y: 100, size: 200 } }],
+      args: [{ width: 1000, height: 600, pixelRatio: 1, anchor: { x: 200, y: 100, size: 200 } }],
     });
 
     const visible = () => worker.sent.at(-1);
@@ -114,6 +114,31 @@ describe('SceneClient', () => {
     hidden = false;
     document.dispatchEvent(new Event('visibilitychange'));
     expect(visible()).toEqual({ type: 'call', method: 'setVisible', args: [true] });
+  });
+
+  it('tells the worker when the window moves to a sharper screen, and only until it is disposed', () => {
+    const screens: { query: string; media: EventTarget }[] = [];
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const media = new EventTarget();
+      screens.push({ query, media });
+      return media as MediaQueryList;
+    });
+    vi.stubGlobal('devicePixelRatio', 1);
+    const { client, worker, start } = setup();
+    start();
+    const moveTo = (ratio: number) => {
+      vi.stubGlobal('devicePixelRatio', ratio);
+      screens.at(-1)?.media.dispatchEvent(new Event('change'));
+    };
+    moveTo(2);
+    expect(worker.sent.at(-1)).toMatchObject({ method: 'setStage', args: [{ width: 1000, pixelRatio: 2 }] });
+    moveTo(1.5);
+    expect(worker.sent.at(-1)).toMatchObject({ method: 'setStage', args: [{ width: 1000, pixelRatio: 1.5 }] });
+    expect(screens.map(({ query }) => query)).toEqual(['(resolution: 1dppx)', '(resolution: 2dppx)', '(resolution: 1.5dppx)']);
+    const sent = worker.sent.length;
+    client.dispose();
+    moveTo(1);
+    expect(worker.sent).toHaveLength(sent);
   });
 
   it('passes calls to the scene and its events to the page', () => {

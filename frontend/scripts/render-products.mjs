@@ -12,6 +12,8 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
 const SIZE = 800;
+/** The headphones taken apart (home page). */
+const APART = 'bassline-700-apart';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = process.env.RENDER_OUT || fileURLToPath(new URL('../public/images/products/3d/', import.meta.url));
 
@@ -32,10 +34,13 @@ try {
   });
   const wanted = process.argv.slice(2);
   await mkdir(out, { recursive: true });
-  for (const slug of wanted.length > 0 ? wanted : known) {
+  for (const slug of wanted.length > 0 ? wanted : [...known, APART]) {
     const url = await page.evaluate(
-      async ([name, size]) => (await import('/src/three/poster.ts')).renderPoster(name, size),
-      [slug, SIZE],
+      async ([name, size, apart]) => {
+        const { renderApart, renderPoster } = await import('/src/three/poster.ts');
+        return name === apart ? renderApart(size * 2, size * 1.4) : renderPoster(name, size);
+      },
+      [slug, SIZE, APART],
     );
     const data = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
     await writeFile(`${out}/${slug}.webp`, data);

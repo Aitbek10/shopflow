@@ -36,7 +36,8 @@ src/
   ui/         design-system components, exported from src/ui/index.ts
   styles/     tokens.css (design tokens), global.css (reset + utilities)
   test/       renderWithProviders, fixtures, fetchMock, setup
-  three/      3D: SceneClient (the page's end), scene.worker (draws), ProductScene, ShowcaseScene, FrameLoop, studio, models/
+  three/      3D: SceneClient (the page's end), scene.worker (draws), ProductScene, ShowcaseScene, AnatomyScene, FrameLoop,
+              studio (light, camera), ground (shadow and reflection), models/
   pages/
     storefront/  HomePage, CatalogPage, ProductPage, ComparePage,
                  NotFoundPage
@@ -291,10 +292,15 @@ always render `ProductImage` with `src={product.image_url}` and `categorySlug={p
 * 3D is a bonus: every scene has a picture under it and the page works fully without WebGL (`canUse3D()`, `onLost`).
 * JavaScript movement goes through `Spring` (`lib/motion.ts`), never "add a bit per frame": the speed must not depend
   on the frame rate. Scenes return `false` from `frame()` when nothing moves, so the loop can rest.
-* `useTilt()` gives a card `--tilt-x`, `--tilt-y`, `--lift` (mouse only); the global class `rise` lifts a block while it
-  is scrolled into view. Entrances use `--ease-out`.
+* The movement of the page belongs to the products: the showcase at the top and the headphones that come apart
+  (`Anatomy.tsx`, time line in `lib/anatomy.ts`). Blocks do not fly in while scrolling, cards do not tilt.
+* The look is a photo studio. `--paper-<category>` is the coloured paper behind one product (opening, category rolls,
+  product page) with `--on-paper-<category>` for text on it; lists use the grey `--gradient-<category>`.
+* The floor (`three/ground.ts`) computes the shadow and the reflection from the model every frame; a model only says
+  how high it hangs (`hover`). Glows are marked with `asEffect()`, otherwise they are mirrored and throw shadows.
 * Nothing starts to move by itself under `prefers-reduced-motion`; anything that keeps moving has a stop button.
-* A changed model needs a new picture (`npm run render:products -- <slug>`): the first 3D frame must match it exactly.
+* A changed model needs a new picture (`npm run render:products -- <slug>`): the first 3D frame must match it exactly. For the headphones also
+  `bassline-700-apart`.
 
 ## 9. Copy tone (Russian)
 

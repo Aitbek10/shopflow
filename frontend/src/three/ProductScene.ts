@@ -1,20 +1,28 @@
-import { Scene, type Mesh, type PerspectiveCamera, type WebGLRenderer } from 'three';
+import { Scene, type PerspectiveCamera, type WebGLRenderer } from 'three';
 import type { ModelSlug } from '../lib/productModels';
 import { FrameLoop } from './FrameLoop';
+import { Ground } from './ground';
 import type { SceneContext, Stage } from './protocol';
 import { createProductModel, type ModelAction, type ProductModel } from './models';
 import { Spring } from '../lib/motion';
 import {
+  AIM,
   applyPose,
-  contactShadow,
   createRenderer,
-  HOVER,
+  EYE,
+  floorUnder,
+  PRODUCT_FLOOR,
   productCamera,
   studioEnvironment,
   studioLights,
 } from './studio';
 
-const MAX_TILT = 0.55;
+/** How far the camera may sink towards the floor and climb above the product, in radians. */
+const LOWEST = -0.2;
+const HIGHEST = 0.75;
+/** The camera of the pictures: its distance and its angle above the horizon. */
+const DISTANCE = EYE.distanceTo(AIM);
+const ELEVATION = Math.asin((EYE.y - AIM.y) / DISTANCE);
 /** Radians per CSS pixel of dragging. */
 const DRAG = 0.0095;
 /** How quickly a flick runs out. */
@@ -34,7 +42,7 @@ export class ProductScene {
   private readonly scene = new Scene();
   private readonly camera: PerspectiveCamera = productCamera();
   private readonly model: ProductModel;
-  private readonly shadow: Mesh;
+  private readonly ground: Ground;
   private readonly loop: FrameLoop;
   private readonly yaw = new Spring(0, 9);
   private readonly pitch = new Spring(0, 7);
@@ -47,19 +55,17 @@ export class ProductScene {
 
   constructor(options: ProductSceneOptions) {
     this.options = options;
-    const { canvas, pixelRatio, slug } = options;
+    const { canvas, slug } = options;
     this.renderer = createRenderer(canvas);
     canvas.addEventListener('webglcontextlost', this.lost);
     this.scene.environment = studioEnvironment(this.renderer);
     this.scene.add(studioLights());
     this.model = createProductModel(slug);
-    this.shadow = contactShadow(this.model);
-    this.shadow.position.y = this.model.floor - HOVER;
+    this.ground = new Ground({ ...PRODUCT_FLOOR, level: floorUnder(this.model) });
     applyPose(this.model);
-    this.scene.add(this.model.root, this.shadow);
+    this.scene.add(this.model.root, this.ground.mesh);
     this.loop = new FrameLoop({
       renderer: this.renderer,
-      pixelRatio,
       resize: (width, height) => {
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
@@ -69,8 +75,8 @@ export class ProductScene {
     void this.start();
   }
 
-  setStage({ width, height }: Stage): void {
-    this.loop.setSize(width, height);
+  setStage(stage: Stage): void {
+    this.loop.setSize(stage);
   }
 
   setVisible(visible: boolean): void {
@@ -81,7 +87,7 @@ export class ProductScene {
   drag(dx: number, dy: number, dt: number): void {
     this.dragging = true;
     this.yaw.target += dx * DRAG;
-    this.pitch.target = Math.min(MAX_TILT, Math.max(-MAX_TILT, this.pitch.target + dy * DRAG * 0.6));
+    this.pitch.target = Math.min(HIGHEST, Math.max(LOWEST, this.pitch.target + dy * DRAG * 0.6));
     if (dt > 0) this.spin = this.spin * 0.6 + ((dx * DRAG) / dt) * 0.4;
     this.loop.wake();
   }
@@ -103,10 +109,10 @@ export class ProductScene {
     this.loop.wake();
   }
 
-  /** The model leans a little towards the pointer; x and y are -1..1 from the centre. */
+  /** The view shifts a little with the pointer; x and y are -1..1 from the centre. */
   look(x: number, y: number): void {
     if (this.options.still) return;
-    this.lean.x.target = y * 0.1;
+    this.lean.x.target = y * -0.07;
     this.lean.y.target = x * 0.16;
     this.loop.wake();
   }
@@ -121,7 +127,7 @@ export class ProductScene {
   }
 
   private async start(): Promise<void> {
-    await this.renderer.compileAsync(this.scene, this.camera);
+    await this.ground.prepare(this.renderer, this.scene, this.camera);
     this.ready = true;
     this.loop.wake();
   }
@@ -148,8 +154,11 @@ export class ProductScene {
       model.setPower(this.power.value);
       model.tick?.(this.clock);
     }
-    applyPose(model, this.yaw.step(dt) + this.lean.y.step(dt), this.pitch.step(dt) + this.lean.x.step(dt));
-    this.renderer.render(this.scene, this.camera);
+    applyPose(model, this.yaw.step(dt) + this.lean.y.step(dt));
+    const height = ELEVATION + this.pitch.step(dt) + this.lean.x.step(dt);
+    this.camera.position.set(AIM.x, AIM.y + Math.sin(height) * DISTANCE, AIM.z + Math.cos(height) * DISTANCE);
+    this.camera.lookAt(AIM);
+    this.ground.render(this.renderer, this.scene, this.camera);
     if (!this.shown) {
       this.shown = true;
       options.onReady(model.action);

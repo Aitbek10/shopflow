@@ -12,6 +12,7 @@ import {
   TorusGeometry,
   Vector2,
 } from 'three';
+import { asEffect } from '../ground';
 import {
   drawTexture,
   extrude,
@@ -119,7 +120,8 @@ export function lumiE27(): ProductModel {
     depthWrite: false,
     toneMapped: false,
   });
-  const glowPlane = mesh(new PlaneGeometry(2.7, 2.7), halo, [0, centre, 0]);
+  const glowPlane = asEffect(mesh(new PlaneGeometry(2.7, 2.7), halo, [0, centre, 0]));
+  glowPlane.castShadow = false;
   glowPlane.renderOrder = -1;
   glowPlane.onBeforeRender = (_renderer, _scene, camera) => {
     glowPlane.quaternion.copy(root.getWorldQuaternion(glowPlane.quaternion).invert().multiply(camera.quaternion));
@@ -135,10 +137,10 @@ export function lumiE27(): ProductModel {
 
   return {
     root,
-    pose: { yaw: 0.3, pitch: 0.04, roll: -0.16 },
+    pose: { yaw: 0.3, pitch: 0, roll: -0.16 },
     action: 'power',
     floor: -1.12,
-    footprint: [0.5, 0.36],
+    hover: 0.1,
     setPower(power) {
       // The glass is milky white when off and takes the colour of the light when on.
       const on = smoothstep(0, 1, power);
@@ -170,13 +172,13 @@ export function domoVoice(): ProductModel {
   }
   for (let i = 1; i <= 10; i += 1) side.push(new Vector2(r, lerp(-h / 2 + 0.07, h / 2 - 0.05, i / 10)));
   side.push(new Vector2(r - 0.02, h / 2));
-  const weave = tiled(holeTexture('#eef2f7', '#aebccd', 0.27), 46, 19);
+  const weave = tiled(holeTexture('#d8d6d2', '#77756f', 0.27), 46, 19);
   const cloth = plastic('#ffffff', 0.9);
   cloth.map = weave;
   cloth.bumpMap = weave;
   cloth.bumpScale = 1.2;
   root.add(mesh(new LatheGeometry(side, 80), cloth));
-  root.add(mesh(new CylinderGeometry(r - 0.06, r - 0.08, 0.05, 56), plastic('#5b6b82', 0.8), [0, -h / 2 + 0.005, 0]));
+  root.add(mesh(new CylinderGeometry(r - 0.06, r - 0.08, 0.05, 56), plastic('#4d4e52', 0.8), [0, -h / 2 + 0.005, 0]));
 
   const lidShell = gloss('#ffffff', 0.32);
   const cap = [
@@ -215,10 +217,10 @@ export function domoVoice(): ProductModel {
 
   return {
     root,
-    pose: { yaw: 0.35, pitch: 0.24, roll: 0 },
+    pose: { yaw: 0.35, pitch: 0, roll: 0 },
     action: 'power',
     floor: -h / 2,
-    footprint: [0.72, 0.6],
+    hover: 0,
     setPower(power) {
       ring.emissiveIntensity = lerp(0.03, 1.15, power);
     },
@@ -273,10 +275,10 @@ export function plugWifi(): ProductModel {
 
   return {
     root,
-    pose: { yaw: -0.5, pitch: 0.08, roll: 0 },
+    pose: { yaw: -0.5, pitch: 0, roll: 0 },
     action: 'power',
     floor: -h / 2,
-    footprint: [0.78, 0.5],
+    hover: 0.1,
     setPower(power) {
       led.emissiveIntensity = lerp(0.03, 1.3, power);
     },

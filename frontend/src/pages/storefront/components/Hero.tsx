@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Link } from 'react-router';
 import { catalogApi } from '../../../api';
 import { useI18n, type PlainKey } from '../../../i18n';
@@ -14,21 +14,23 @@ import { whenIdle } from '../../../lib/whenIdle';
 import { SceneClient } from '../../../three/SceneClient';
 import { canUse3D } from '../../../three/support';
 import { localName } from '../../../lib/localized';
-import { Badge, Icon, IconButton, LinkButton, Price } from '../../../ui';
+import { Icon, IconButton, LinkButton, Price } from '../../../ui';
 import styles from './Hero.module.css';
 
 interface Exhibit {
   slug: ModelSlug;
   kind: Exclude<ProductVisualKind, 'other'>;
   label: PlainKey;
+  /** Written across the wall behind the product. */
+  word: string;
 }
 
 const EXHIBITS: readonly Exhibit[] = [
-  { slug: 'vega-pro-16', kind: 'laptops', label: 'home.showcaseLaptop' },
-  { slug: 'bassline-700', kind: 'audio', label: 'home.showcaseHeadphones' },
-  { slug: 'nova-x-128gb', kind: 'smartphones', label: 'home.showcasePhone' },
-  { slug: 'lumi-e27', kind: 'smart-home', label: 'home.showcaseBulb' },
-  { slug: 'wave-tws', kind: 'audio', label: 'home.showcaseEarbuds' },
+  { slug: 'vega-pro-16', kind: 'laptops', label: 'home.showcaseLaptop', word: 'Vega Pro 16' },
+  { slug: 'bassline-700', kind: 'audio', label: 'home.showcaseHeadphones', word: 'Bassline 700' },
+  { slug: 'nova-x-128gb', kind: 'smartphones', label: 'home.showcasePhone', word: 'Nova X' },
+  { slug: 'lumi-e27', kind: 'smart-home', label: 'home.showcaseBulb', word: 'Lumi E27' },
+  { slug: 'wave-tws', kind: 'audio', label: 'home.showcaseEarbuds', word: 'Wave TWS' },
 ];
 
 const KIND_CLASS: Record<Exhibit['kind'], string> = {
@@ -61,12 +63,12 @@ function useShowcaseProduct(slug: ModelSlug, next: ModelSlug) {
 }
 
 /**
- * Home page opening: the headline and a ring of 3D products. The one in front comes to life (the
- * laptop opens, the bulb lights up) and tints the whole backdrop. Without 3D the same layout shows
- * the rendered pictures.
+ * Home page opening: a photo studio with a ring of 3D products on a polished floor. The one in front
+ * comes to life (the laptop opens, the bulb lights up), stands before its own name and gets its own
+ * roll of coloured paper. Without 3D the same layout shows the rendered pictures.
  */
 export function Hero() {
-  const { t, rich } = useI18n();
+  const { t } = useI18n();
   const still = usePrefersReducedMotion();
   const [index, setIndex] = useState(0);
   /** Off after the pause button: nothing moves by itself. */
@@ -91,7 +93,7 @@ export function Hero() {
   const live = supported && !failed;
 
   const backdrop = useCallback(
-    () => (hero.current ? getComputedStyle(hero.current).getPropertyValue('--stage-to').trim() : ''),
+    () => (hero.current ? getComputedStyle(hero.current).getPropertyValue('--paper-to').trim() : ''),
     [],
   );
 
@@ -220,9 +222,6 @@ export function Hero() {
       // No flick when the pointer had already stopped.
       const flicked = event.type === 'pointerup' && event.timeStamp - from.time < HELD_MS;
       scene.current?.call('release', flicked ? from.speed : 0);
-    } else if (event.type === 'pointerup') {
-      const box = event.currentTarget.getBoundingClientRect();
-      scene.current?.call('pick', event.clientX - box.left, event.clientY - box.top);
     }
   };
 
@@ -233,6 +232,16 @@ export function Hero() {
       aria-labelledby="home-title"
       onPointerMove={onHeroMove}
     >
+      {/* The canvas is transparent: the product covers the letters behind it. */}
+      <div
+        key={active.word}
+        className={styles.word}
+        style={{ '--letters': active.word.length } as CSSProperties}
+        aria-hidden="true"
+      >
+        {active.word}
+      </div>
+
       {live ? (
         <canvas
           // A canvas is handed over to its scene for good: the next one needs a new element.
@@ -248,15 +257,6 @@ export function Hero() {
       ) : null}
 
       <div className={cn('container', styles.grid)}>
-        <div className={styles.headline}>
-          <Badge tone="amber" size="md" dot>
-            {t('home.heroBadge')}
-          </Badge>
-          <h1 id="home-title" className={styles.title}>
-            {rich('home.heroTitle', { accent: <span className={styles.accent}>{t('home.heroAccent')}</span> })}
-          </h1>
-        </div>
-
         <div className={styles.stage}>
           <div ref={anchor} className={styles.focus} aria-hidden="true">
             <img
@@ -292,10 +292,7 @@ export function Hero() {
               {product ? (
                 <Link key={product.id} to={productUrl(product.slug)} className={styles.captionLink}>
                   <span className={styles.captionName}>{localName(product)}</span>
-                  <span className={styles.captionPrice}>
-                    <Price value={product.price} size="md" />
-                    <Icon name="arrowRight" size={16} />
-                  </span>
+                  <Price value={product.price} size="lg" />
                 </Link>
               ) : null}
             </div>
@@ -325,14 +322,16 @@ export function Hero() {
         </div>
 
         <div className={styles.intro}>
+          <h1 id="home-title" className={styles.title}>
+            {t('home.heroTitle')}
+          </h1>
           <p className={styles.lead}>{t('home.heroLead')}</p>
           <div className={styles.actions}>
-            <LinkButton to="/catalog" size="lg" iconRight={<Icon name="arrowRight" size={18} />}>
+            <LinkButton to="/catalog" size="lg">
               {t('common.goToCatalog')}
             </LinkButton>
             <a href="#about" className={styles.about}>
               {t('home.heroAbout')}
-              <Icon name="chevronDown" size={16} />
             </a>
           </div>
         </div>

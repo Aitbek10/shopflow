@@ -30,11 +30,15 @@ an account area and an admin panel with sales charts. The products on the home a
 live 3D models you can turn. It starts with a single Docker command (PostgreSQL + API + nginx) and is
 deployed to the internet on Render + Neon.
 
-![The home page in motion: 3D products turned with the mouse, then the dark theme](docs/screenshots/en/demo-3d.webp)
+![The home page in motion: the 3D showcase, then headphones that come apart while scrolling](docs/screenshots/en/demo-3d.webp)
 
 ## Screenshots
 
 ![ShopFlow home page](docs/screenshots/en/home.jpg)
+
+**The headphones come apart as the page scrolls:** every part is a 3D model of its own
+
+![Bassline 700 headphones taken apart: ear cushions, driver, battery, circuit board and cup](docs/screenshots/en/apart.jpg)
 
 | Product page with reviews | Cart with a promo code |
 |:---:|:---:|
@@ -79,10 +83,10 @@ demonstration. Reviews are in the language they were written in.</sub>
 - **Frontend:** React 19 + TypeScript (strict), TanStack Query, react-router, CSS Modules and design
   tokens, Russian and English (the catalog included), light and dark themes with a switch, responsive layout, accessibility
   (keyboard, ARIA), charts in hand-written SVG without third-party libraries.
-- **3D:** 12 product models built in code with three.js (no downloaded models or textures) and drawn in
-  a separate thread (a Web Worker), off the page's main thread; the scenes rest off
+- **3D:** 12 product models built in code with three.js (no downloaded models or textures), with shadows and
+  floor reflections computed live; everything is drawn in a separate thread (a Web Worker), off the page's main thread; the scenes rest off
   screen and give way to pictures taken from the same models on weak devices ([details](#storefront-frontend)).
-- **Tests and CI:** 750+ backend tests (pytest, SQLite and PostgreSQL) and 400+ frontend tests
+- **Tests and CI:** 750+ backend tests (pytest, SQLite and PostgreSQL) and 500+ frontend tests
   (Vitest + Testing Library); GitHub Actions checks linters, types, migrations, the Docker image
   builds and runs a smoke test of the whole stack through nginx; Playwright checks the main scenarios
   in a browser.
@@ -368,7 +372,7 @@ bank card details. Conventions for developing pages are in
 
 | Address | Page |
 |---------|------|
-| `/` | Home: a 3D showcase of five products (they change by themselves; pick, drag or stop them), categories, new products, the "About the project" section |
+| `/` | Home: a 3D showcase of five products (they change by themselves; pick, drag or stop them), categories, headphones that come apart while scrolling, new products, the "About the project" section |
 | `/catalog` | Catalog: search, category, price, availability, sorting and pages — all kept in the URL (`/catalog?q=…&category=…&min_price=…&in_stock=1&sort=price_asc&page=2`) |
 | `/product/<slug>` | Product page: a 3D model (turn it with the mouse, a finger or the buttons; the laptop closes, the lamp goes out) or a photo, specifications, favorites, comparison, similar and recently viewed products, reviews and ratings (review pages — `?reviews_page=2`) |
 | `/compare` | Comparison of products by their specifications (up to 4 products, the list is kept in the browser), with an option to show only the differences |
@@ -460,14 +464,17 @@ textures are downloaded. All of it runs in a thread of its own: `scene.worker.ts
 over to it (`OffscreenCanvas`), and `SceneClient.ts` on the page only tells it the sizes and what the
 visitor does. Building the models and drawing therefore stay off the main thread, and clicks and
 typing are handled at once. The very first start of the graphics card is still shared by the whole tab
-and may hold up the picture for a moment. The worker with three.js (about 160 KB compressed) is loaded separately from the page. A scene is drawn only while it is visible and something moves, and on a
+and may hold up the picture for a moment. The worker with three.js (about 160 KB compressed) is loaded separately from the page. The floor under the
+products is computed by `ground.ts`: the shadow and the reflection are taken from the model itself in every frame, so they
+follow each of its movements. The headphones that come apart (`AnatomyScene.ts`) are driven by scrolling: the position of the
+page is the time line. A scene is drawn only while it is visible and something moves, and on a
 slow graphics card it lowers the resolution to keep the movement smooth. Visitors without WebGL 2,
 `OffscreenCanvas` or hardware acceleration, or with data saving on, see pictures instead of 3D. With the system setting
-"reduce motion" nothing moves by itself.
+"reduce motion" nothing moves by itself, and the headphones become a plain picture with a list of parts.
 
 **Product pictures.** The backend puts flat SVGs, `frontend/public/images/products/<slug>.svg`, into
 `image_url` of the demo products, and the storefront shows pictures of the 3D models instead,
-`images/products/3d/<slug>.webp` (transparent, 20–90 KB); the SVG remains as a fallback. After changing
+`images/products/3d/<slug>.webp` (transparent, 20–150 KB); the SVG remains as a fallback. After changing
 a model, take its picture again: `npm run render:products` (all) or
 `npm run render:products -- lumi-e27` (one); `PW_CHANNEL=chrome` works as in the E2E tests. Photos uploaded by the administrator (`/api/v1/products/<id>/image`)
 are shown in full on a neutral background. If `image_url` is empty or the picture failed to load, a

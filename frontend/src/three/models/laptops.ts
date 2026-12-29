@@ -1,11 +1,14 @@
 import type { MeshStandardMaterial } from 'three';
-import { Color, CylinderGeometry, Group, InstancedMesh, Matrix4, type BufferGeometry } from 'three';
+import { Color, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, type BufferGeometry } from 'three';
 import {
+  aluminium,
   drawTexture,
   face,
   gloss,
   glow,
+  holeTexture,
   lerp,
+  matt,
   mesh,
   metal,
   plastic,
@@ -13,6 +16,7 @@ import {
   screen,
   slab,
   smoothstep,
+  tiled,
   type ProductModel,
 } from './kit';
 
@@ -26,6 +30,7 @@ interface LaptopDesign {
   roughness: number;
   bezel: string;
   keys: string;
+  legends: string;
   /** Colours of the keyboard backlight, left to right (gaming model only). */
   backlight?: readonly string[];
   picture: (ctx: OffscreenCanvasRenderingContext2D, width: number, height: number) => void;
@@ -165,13 +170,44 @@ function keyboard(width: number, depth: number, material: MeshStandardMaterial):
   return keys;
 }
 
+const LEGENDS = [
+  ['esc', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', '⌫'],
+  ['tab', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'],
+  ['caps', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'", '#', '↵'],
+  ['⇧', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/', '⇧', '↑', 'end'],
+  ['fn', 'ctrl', 'win', 'alt', '', '', '', '', '', 'alt', 'ctrl', '←', '↓', '→'],
+];
+
+/** All the letters in one transparent sheet just above the keys. */
+function legendSheet(width: number, depth: number, color: string) {
+  const map = drawTexture(1400, Math.round((1400 * depth) / width), (ctx, w, h) => {
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    LEGENDS.forEach((row, y) =>
+      row.forEach((text, x) => {
+        ctx.font = `500 ${text.length > 1 ? 19 : 32}px 'Onest Variable', system-ui, sans-serif`;
+        ctx.fillText(text, ((x + 0.5) * w) / KEY_COLUMNS, ((y + 0.5) * h) / KEY_ROWS);
+      }),
+    );
+  });
+  const sheet = mesh(
+    face(width, depth, 0.001),
+    new MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+    [0, 0.0125, 0],
+    [-Math.PI / 2, 0, 0],
+  );
+  sheet.castShadow = false;
+  return sheet;
+}
+
 function buildLaptop(design: LaptopDesign): ProductModel {
   const { width: w, depth: d, base: t, radius: r } = design;
   const lidThickness = t * 0.55;
   const root = new Group();
   const machine = new Group();
   root.add(machine);
-  const body = metal(design.body, design.roughness);
+  const body = aluminium(design.body, design.roughness, 7);
 
   // Base: a slab lying on its back, so its "height" runs along z.
   machine.add(mesh(slab(w, d, t, r, Math.min(0.03, t * 0.3)), body, [0, 0, 0], [-Math.PI / 2, 0, 0]));
@@ -204,13 +240,35 @@ function buildLaptop(design: LaptopDesign): ProductModel {
       ),
     );
   }
-  const keys = keyboard(keyWidth, keyDepth, plastic(design.keys, 0.55));
+  const keys = keyboard(keyWidth, keyDepth, matt(design.keys, 1));
+  keys.castShadow = true;
+  keys.receiveShadow = true;
   keys.position.set(0, top + 0.01, keyZ);
+  keys.add(legendSheet(keyWidth, keyDepth, design.legends));
   machine.add(keys);
+  // Speaker grilles beside the keys, ports on both sides.
+  const grille = metal(design.body, 0.5);
+  grille.map = tiled(holeTexture('#ffffff', '#101114', 0.2), 3, 34);
+  const port = plastic('#08090b', 0.6);
+  for (const side of [-1, 1]) {
+    machine.add(
+      mesh(
+        face(w * 0.032, keyDepth, 0.008),
+        grille,
+        [side * (keyWidth / 2 + w * 0.042), top + 0.0025, keyZ],
+        [-Math.PI / 2, 0, 0],
+      ),
+    );
+    for (const z of [-0.36, -0.24, side === 1 ? -0.1 : -0.12]) {
+      machine.add(
+        mesh(slab(0.085, t * 0.34, 0.004, 0.012, 0), port, [side * (w / 2 + 0.0005), 0, z * d], [0, Math.PI / 2, 0]),
+      );
+    }
+  }
   machine.add(
     mesh(
       face(w * 0.36, d * 0.27, 0.03),
-      metal(new Color(design.body).multiplyScalar(0.86), design.roughness + 0.08),
+      metal(new Color(design.body).multiplyScalar(0.8), design.roughness - 0.06),
       [0, top + 0.003, d * 0.29],
       [-Math.PI / 2, 0, 0],
     ),
@@ -235,10 +293,10 @@ function buildLaptop(design: LaptopDesign): ProductModel {
     mesh(slab(w, d, lidThickness, r, Math.min(0.018, lidThickness * 0.3)), body, [0, 0, 0], [-Math.PI / 2, 0, 0]),
   );
   const inside = -lidThickness / 2 - 0.002;
-  panel.add(mesh(face(w - 0.05, d - 0.05, r * 0.8), gloss(design.bezel, 0.35), [0, inside, 0], [Math.PI / 2, 0, 0]));
+  panel.add(mesh(face(w - 0.05, d - 0.05, r * 0.8), gloss(design.bezel, 0.2), [0, inside, 0], [Math.PI / 2, 0, 0]));
   const screenWidth = w - 0.14;
   const screenHeight = d - 0.17;
-  const display = screen(drawTexture(1024, Math.round((1024 * screenHeight) / screenWidth), design.picture));
+  const display = screen(drawTexture(1536, Math.round((1536 * screenHeight) / screenWidth), design.picture));
   panel.add(mesh(face(screenWidth, screenHeight, 0.025), display, [0, inside - 0.002, -0.02], [Math.PI / 2, 0, 0]));
   // Mark on the lid.
   panel.add(
@@ -253,10 +311,10 @@ function buildLaptop(design: LaptopDesign): ProductModel {
 
   return {
     root,
-    pose: { yaw: design.yaw, pitch: 0.1, roll: 0 },
+    pose: { yaw: design.yaw, pitch: 0, roll: 0 },
     action: 'open',
     floor: machine.position.y - t / 2,
-    footprint: [w * 0.43, d * 0.6],
+    hover: 0,
     setPower(power) {
       lid.rotation.x = -lerp(0, openAngle, smoothstep(0, 1, power));
       const lit = smoothstep(0.45, 0.95, power);
@@ -272,10 +330,11 @@ export const vega14 = () =>
     depth: 1.32,
     base: 0.075,
     radius: 0.09,
-    body: '#c3cddb',
-    roughness: 0.34,
-    bezel: '#10182a',
-    keys: '#eef2f7',
+    body: '#d3d4d6',
+    roughness: 0.36,
+    bezel: '#0c0d0f',
+    keys: '#1c1d20',
+    legends: '#c9ccd1',
     picture: hills,
     yaw: -0.46,
   });
@@ -286,10 +345,11 @@ export const vegaPro16 = () =>
     depth: 1.44,
     base: 0.085,
     radius: 0.09,
-    body: '#5b6b84',
-    roughness: 0.32,
-    bezel: '#0a0f1c',
-    keys: '#161d2c',
+    body: '#6f7378',
+    roughness: 0.36,
+    bezel: '#08090b',
+    keys: '#15161a',
+    legends: '#c9ccd1',
     picture: dashboard,
     yaw: 0.48,
   });
@@ -300,10 +360,11 @@ export const orion15 = () =>
     depth: 1.4,
     base: 0.13,
     radius: 0.05,
-    body: '#262f42',
+    body: '#2d2f34',
     roughness: 0.42,
-    bezel: '#070a13',
-    keys: '#10151f',
+    bezel: '#060708',
+    keys: '#0e0f12',
+    legends: '#ffd7f4',
     backlight: ['#fb7185', '#c026d3', '#6366f1', '#22d3ee'],
     picture: synthwave,
     yaw: -0.5,

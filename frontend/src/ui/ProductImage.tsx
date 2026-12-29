@@ -84,7 +84,7 @@ export interface ProductImageProps {
   aspect?: 'square' | 'landscape' | 'wide' | 'fill';
   /** Corner radius. Default "md" (12px). */
   rounded?: 'none' | 'sm' | 'md' | 'lg';
-  /** Small thumbnails (cart rows) get a relatively larger icon. */
+  /** Small thumbnails (cart rows) get a relatively larger icon; "lg" (product page) stands on coloured paper. */
   size?: 'sm' | 'md' | 'lg';
   /** Eager-load above-the-fold images (product page hero). */
   priority?: boolean;
@@ -122,7 +122,7 @@ export function ProductImage({
         rounded === 'sm' && styles.roundedSm,
         rounded === 'lg' && styles.roundedLg,
         size === 'sm' && styles.sm,
-        shown === render && cn(styles.backdrop, KIND_CLASS[kind]),
+        shown === render && cn(size === 'lg' ? styles.paper : styles.backdrop, KIND_CLASS[kind]),
         className,
       )}
     >

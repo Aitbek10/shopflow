@@ -35,8 +35,8 @@ function setup(moving: () => boolean) {
     log.push('draw');
     return moving();
   });
-  const loop = new FrameLoop({ renderer, pixelRatio: 1, resize: () => log.push('resize'), frame });
-  loop.setSize(800, 400);
+  const loop = new FrameLoop({ renderer, resize: () => log.push('resize'), frame });
+  loop.setSize({ width: 800, height: 400, pixelRatio: 1 });
   return { loop, frame, log };
 }
 
@@ -69,16 +69,21 @@ describe('FrameLoop', () => {
     const { loop, log } = setup(() => false);
     loop.setVisible(true);
     paint();
+    const small = { width: 500, height: 400, pixelRatio: 1 };
     log.length = 0;
-    loop.setSize(500, 400);
+    loop.setSize(small);
     expect(log.slice(-3)).toEqual(['size', 'resize', 'draw']);
     // The product has moved inside a canvas of the same size: nothing to clear, but a new picture.
     log.length = 0;
-    loop.setSize(500, 400);
+    loop.setSize(small);
     expect(log).toEqual(['resize', 'draw']);
     // A hidden canvas has no size.
-    loop.setSize(0, 0);
+    loop.setSize({ width: 0, height: 0, pixelRatio: 1 });
     expect(log).toHaveLength(2);
+    // The same size on a sharper screen; more than two pixels per pixel are never drawn.
+    log.length = 0;
+    loop.setSize({ ...small, pixelRatio: 3 });
+    expect(log).toEqual(['ratio 2.00', 'size', 'resize', 'draw']);
   });
 
   it('never jumps ahead after a pause', () => {
@@ -117,5 +122,8 @@ describe('FrameLoop', () => {
     log.length = 0;
     draw(log, 400, () => 33.4);
     expect(log.filter((entry) => entry.startsWith('ratio'))).toEqual([]);
+    // Until the window moves to another screen.
+    loop.setSize({ width: 800, height: 400, pixelRatio: 2 });
+    expect(draw(log, 400, (at) => 20 * at ** 2)).toBeLessThan(1.3);
   });
 });

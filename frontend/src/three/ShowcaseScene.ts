@@ -1,35 +1,32 @@
-import type { PerspectiveCamera } from 'three';
 import {
   Color,
   Fog,
   Group,
   MathUtils,
   Scene,
-  Vector3,
-  type Mesh,
-  type MeshBasicMaterial,
+  type PerspectiveCamera,
   type WebGLRenderer,
 } from 'three';
 import { nearestAngle, Spring } from '../lib/motion';
 import { FrameLoop } from './FrameLoop';
+import { Ground } from './ground';
 import type { SceneContext, SceneSetup, Stage } from './protocol';
 import { createProductModel, type ProductModel } from './models';
-import { clamp01, lerp, smoothstep } from './models/kit';
-import { contactShadow, createRenderer, HOVER, productCamera, studioEnvironment, studioLights } from './studio';
+import { clamp01, smoothstep } from './models/kit';
+import { AIM, createRenderer, EYE, floorUnder, productCamera, studioEnvironment, studioLights } from './studio';
 
-/** The ring the products stand on: wide, and deep enough for the far side to fade away. */
-const RING_X = 2.2;
-const RING_Z = 2.9;
+/** The ring the products stand on. It is so wide that only one of them is in the picture at a time. */
+const RING_Z = 2.2;
 const DRAG = 0.0052;
-const SHADOW = 0.4;
+/** How far the camera follows the pointer sideways. */
+const LOOK = 0.6;
+/** Height of the floor all products share. */
+const FLOOR = -0.8;
 
 interface Exhibit {
   model: ProductModel;
   holder: Group;
-  shadow: Mesh<Mesh['geometry'], MeshBasicMaterial>;
   power: number;
-  entry: Spring;
-  delay: number;
 }
 
 export type ShowcaseSceneOptions = SceneContext &
@@ -40,17 +37,18 @@ export type ShowcaseSceneOptions = SceneContext &
     onSelect: (index: number) => void;
   };
 
-/** The backdrop is lit from above, so the wall behind the products is a little lighter than its colour. */
-const wallColor = (color: string) => new Color(color).lerp(new Color(0xffffff), 0.06);
-
 /** The home page scene: a ring of products; the one in front comes to life. */
 export class ShowcaseScene {
   private readonly options: ShowcaseSceneOptions;
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera: PerspectiveCamera;
-  private readonly home: Vector3;
-  private readonly aim = new Vector3(0, -0.1, 0);
+  private readonly ground = new Ground({
+    level: FLOOR,
+    area: { x: [-4.2, 4.2], z: [-3.6, 1.9] },
+    gloss: 0.5,
+    darkness: 1.25,
+  });
   private readonly fog: Fog;
   private readonly fogTarget: Color;
   private readonly exhibits: Exhibit[] = [];
@@ -61,8 +59,10 @@ export class ShowcaseScene {
   private readonly scroll = new Spring(0, 11);
   /** 1 = products float and glow, 0 = everything stands still. */
   private readonly life = new Spring(1, 3);
-  private stage: Stage = { width: 0, height: 0, anchor: { x: 0, y: 0, size: 0 } };
+  private stage: Stage = { width: 0, height: 0, pixelRatio: 1, anchor: { x: 0, y: 0, size: 0 } };
   private index: number;
+  /** Half the width of the ring: depends on the shape of the opening. */
+  private reach = 4;
   private dragging = false;
   private clock = 0;
   private ready = false;
@@ -72,23 +72,21 @@ export class ShowcaseScene {
     this.options = options;
     this.index = options.initial;
     this.step = (Math.PI * 2) / options.slugs.length;
-    this.ring = new Spring(this.index * this.step, 3.6);
+    this.ring = new Spring(this.index * this.step, 4.8);
     this.renderer = createRenderer(options.canvas);
     options.canvas.addEventListener('webglcontextlost', this.lost);
 
     // The same camera as the poster, so the picture and the first frame are one and the same.
     this.camera = productCamera();
-    this.home = this.camera.position.clone();
-    const distance = this.home.distanceTo(this.aim);
-    this.fogTarget = wallColor(options.backdrop);
-    this.fog = new Fog(this.fogTarget.clone(), distance + 0.9, distance + RING_Z * 2 + 0.6);
+    const distance = EYE.distanceTo(AIM);
+    this.fogTarget = new Color(options.backdrop);
+    this.fog = new Fog(this.fogTarget.clone(), distance + 0.7, distance + RING_Z * 2 + 0.2);
     this.scene.fog = this.fog;
     this.scene.environment = studioEnvironment(this.renderer);
-    this.scene.add(studioLights());
+    this.scene.add(studioLights(), this.ground.mesh);
 
     this.loop = new FrameLoop({
       renderer: this.renderer,
-      pixelRatio: options.pixelRatio,
       resize: this.resize,
       frame: this.frame,
     });
@@ -98,7 +96,7 @@ export class ShowcaseScene {
   /** The chosen product is centred in `stage.anchor` (the poster fills exactly this box). */
   setStage(stage: Stage): void {
     this.stage = stage;
-    this.loop.setSize(stage.width, stage.height);
+    this.loop.setSize(stage);
   }
 
   setVisible(visible: boolean): void {
@@ -114,7 +112,7 @@ export class ShowcaseScene {
   }
 
   setBackdrop(color: string, atOnce = this.options.still): void {
-    this.fogTarget.copy(wallColor(color));
+    this.fogTarget.set(color);
     if (atOnce) this.fog.color.copy(this.fogTarget);
     this.loop.wake();
   }
@@ -157,25 +155,6 @@ export class ShowcaseScene {
     this.loop.wake();
   }
 
-  /** Picks the product under a click, if any. Coordinates are CSS pixels inside the canvas. */
-  pick(x: number, y: number): void {
-    const { width, height, anchor } = this.stage;
-    const reach = anchor.size * 0.3;
-    let best = -1;
-    let bestDistance = Infinity;
-    this.exhibits.forEach(({ holder }, i) => {
-      const point = holder.position.clone().project(this.camera);
-      const distance = Math.hypot(((point.x + 1) / 2) * width - x, ((1 - point.y) / 2) * height - y);
-      if (distance < reach && distance < bestDistance) {
-        best = i;
-        bestDistance = distance;
-      }
-    });
-    if (best === -1 || best === this.index) return;
-    this.select(best);
-    this.options.onSelect(best);
-  }
-
   private choose(index: number): void {
     if (index === this.index) return;
     this.index = index;
@@ -183,26 +162,17 @@ export class ShowcaseScene {
   }
 
   private async start(): Promise<void> {
-    const { slugs, initial, still } = this.options;
-    for (const [i, slug] of slugs.entries()) {
+    for (const slug of this.options.slugs) {
       const model = createProductModel(slug);
       const holder = new Group();
       holder.add(model.root);
-      const shadow = contactShadow(model, SHADOW);
-      shadow.material.fog = false;
-      this.scene.add(holder, shadow);
-      const order = Math.abs(
-        MathUtils.euclideanModulo(i - initial + slugs.length / 2, slugs.length) - slugs.length / 2,
-      );
-      const entry = new Spring(still || i === initial ? 1 : 0, 2.6);
-      entry.target = 1;
-      this.exhibits.push({ model, holder, shadow, power: -1, entry, delay: order * 0.12 });
+      this.scene.add(holder);
+      this.exhibits.push({ model, holder, power: -1 });
     }
-    this.place(0);
-    await this.renderer.compileAsync(this.scene, this.camera);
+    // All products still stand in the middle: the graphics card gets to know every one of them.
+    await this.ground.prepare(this.renderer, this.scene, this.camera);
     // The first frame replaces the picture: it shows the product chosen while the models were being built.
     if (!this.dragging) this.ring.snap();
-    this.exhibits[this.index].entry.snap();
     this.ready = true;
     this.loop.wake();
   }
@@ -216,31 +186,45 @@ export class ShowcaseScene {
     const poster = Math.tan(MathUtils.degToRad(productCamera().fov / 2));
     this.camera.fov = MathUtils.radToDeg(Math.atan((poster * height) / size)) * 2;
     this.camera.aspect = width / height;
+    const distance = EYE.distanceTo(AIM);
+    /** Half the width of the picture where the product in front stands. */
+    const half = (Math.max(x, width - x) * 2 * poster * distance) / size;
+    // The neighbours wait just outside the picture, also when the camera has followed the pointer.
+    const behind = (1 - Math.cos(this.step)) * RING_Z;
+    const swing = Math.atan(LOOK / EYE.z);
+    this.reach =
+      ((half * (distance + behind)) / distance + 1.45 + behind * Math.sin(swing)) /
+      (Math.cos(swing) - (half / distance) * Math.sin(swing)) /
+      Math.sin(this.step);
+    this.ground.setHalfWidth(half * 1.3 + 0.5);
     this.camera.setViewOffset(width, height, width / 2 - x, height / 2 - y, width, height);
   };
 
-  private place(dt: number): void {
+  /** Moves the products; returns the height of the floor under the one in front. */
+  private place(): number {
     const still = this.options.still;
+    let floors = 0;
+    let weights = 0;
     this.exhibits.forEach((exhibit, i) => {
-      const { model, holder, shadow, entry } = exhibit;
-      if (exhibit.delay > 0) exhibit.delay -= dt;
-      else entry.step(dt);
+      const { model, holder } = exhibit;
       // Angle from the front of the ring, -PI..PI.
       const angle = nearestAngle(i * this.step - this.ring.value, 0);
       const front = (1 + Math.cos(angle)) / 2;
       const focus = smoothstep(0.62, 0.995, front);
-      const x = Math.sin(angle) * RING_X;
+      const x = Math.sin(angle) * this.reach;
+      // The far side of the ring is behind the wall; when the ring rests, only one product is there.
+      holder.visible = front > 0.5 && (front > 0.99 || !this.ring.settled || this.dragging);
       const z = (Math.cos(angle) - 1) * RING_Z;
-      const size = lerp(0.62, 1, smoothstep(0.3, 1, front)) * lerp(0.6, 1, entry.value);
-      const float = still ? 0 : Math.sin(this.clock * 1.15 + angle * 2) * 0.035 * lerp(0.6, 1, focus);
-      const rise = (1 - front) * 0.42;
-
-      holder.position.set(x, rise + float - (1 - entry.value) * 1.7, z);
-      holder.scale.setScalar(size);
+      // Only what hangs in the air may float: the others stand on the floor.
+      const float = still ? 0 : (Math.sin(this.clock * 1.15 + angle * 2) - 1) * 0.3 * model.hover;
+      holder.position.set(x, FLOOR + model.hover + float - model.floor, z);
+      const weight = 1e-6 + front ** 24;
+      floors += floorUnder(model) * weight;
+      weights += weight;
       // Products turn as they travel and face the visitor at the front.
       model.root.rotation.set(
         model.pose.pitch,
-        model.pose.yaw + angle * 1.15 + (1 - entry.value) * 2.2,
+        model.pose.yaw + angle * 1.15,
         model.pose.roll,
       );
       const power = Math.round(focus * 500) / 500;
@@ -252,10 +236,8 @@ export class ShowcaseScene {
         model.setPower(power);
         model.tick(this.clock);
       }
-      shadow.position.set(x, rise + (model.floor - HOVER) * size, z);
-      shadow.scale.set(model.footprint[0] * 1.45 * size, model.footprint[1] * 1.7 * size, 1);
-      shadow.material.opacity = SHADOW * lerp(0, 1, front ** 3.2) * entry.value * (1 - float * 3);
     });
+    return floors / weights;
   }
 
   /** Moves the haze towards the colour of the wall; true when it has arrived. */
@@ -273,17 +255,18 @@ export class ShowcaseScene {
     const still = this.options.still;
     if (!still) this.clock += dt * this.life.step(dt);
     this.ring.step(dt);
-    this.place(dt);
+    // The camera keeps the product in front exactly where its picture was, however tall it is.
+    const lift = FLOOR - this.place();
     const faded = this.fade(dt);
 
     const scroll = this.scroll.step(dt);
     this.camera.position.set(
-      this.home.x + this.look.x.step(dt) * 0.55,
-      this.home.y - this.look.y.step(dt) * 0.32 + scroll * 1.5,
-      this.home.z,
+      EYE.x + this.look.x.step(dt) * LOOK,
+      lift + EYE.y - this.look.y.step(dt) * 0.32 + scroll * 1.8,
+      EYE.z,
     );
-    this.camera.lookAt(this.aim.x, this.aim.y - scroll * 0.55, this.aim.z);
-    this.renderer.render(this.scene, this.camera);
+    this.camera.lookAt(AIM.x, lift + AIM.y - scroll * 0.4, AIM.z);
+    this.ground.render(this.renderer, this.scene, this.camera);
     if (!this.shown) {
       this.shown = true;
       this.options.onReady();
@@ -291,9 +274,14 @@ export class ShowcaseScene {
     // Without its own movement the scene rests until the next choice, pointer move or resize.
     if (this.dragging || !this.ring.settled || !faded) return true;
     if (still) return false;
-    const { life, look, exhibits } = this;
-    return (
-      life.value > 0 || [life, look.x, look.y, this.scroll, ...exhibits.map((e) => e.entry)].some((s) => !s.settled)
-    );
+    const { life, look } = this;
+    return (life.value > 0 && this.alive()) || [life, look.x, look.y, this.scroll].some((s) => !s.settled);
   };
+
+  /** Does the product in front move by itself? One that just stands there needs no new frames. */
+  private alive(): boolean {
+    return this.exhibits.some(
+      ({ model, holder, power }) => holder.visible && (model.hover > 0 || (power > 0.5 && Boolean(model.tick))),
+    );
+  }
 }

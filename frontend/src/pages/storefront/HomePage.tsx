@@ -13,6 +13,7 @@ import { PROJECT_FEATURES, PROJECT_STACK } from '../../lib/demo';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { Badge, EmptyState, ErrorState, Icon } from '../../ui';
+import { Anatomy } from './components/Anatomy';
 import { CategoryTile, CategoryTileSkeleton } from './components/CategoryTile';
 import { Hero } from './components/Hero';
 import { ProductGrid, ProductGridSkeleton } from './components/ProductGrid';
@@ -30,7 +31,6 @@ function SectionHeader({ id, title, link }: { id: string; title: string; link?: 
       {link ? (
         <Link to={link.to} className={styles.sectionLink}>
           {link.label}
-          <Icon name="arrowRight" size={16} />
         </Link>
       ) : null}
     </div>
@@ -75,7 +75,7 @@ function Categories() {
     content = (
       <ul role="list" className={styles.categoryGrid}>
         {data.map((category) => (
-          <li key={category.id} className="rise">
+          <li key={category.id}>
             <CategoryTile category={category} />
           </li>
         ))}
@@ -85,11 +85,13 @@ function Categories() {
 
   return (
     <section className={styles.section} aria-labelledby={headingId}>
-      <SectionHeader
-        id={headingId}
-        title={t('common.categories')}
-        link={{ to: '/catalog', label: t('common.allProducts') }}
-      />
+      <div className="container">
+        <SectionHeader
+          id={headingId}
+          title={t('common.categories')}
+          link={{ to: '/catalog', label: t('common.allProducts') }}
+        />
+      </div>
       {content}
     </section>
   );
@@ -149,7 +151,7 @@ function AboutProject() {
   return (
     // The link in the hero leads here: the target itself must not be shifted by the animation.
     <section id="about" className={styles.aboutSection} aria-labelledby="about-title">
-      <div className={cn('rise', styles.about)}>
+      <div className={styles.about}>
         <div className={styles.aboutIntro}>
           <h2 id="about-title" className={styles.sectionTitle}>
             {t('common.aboutProject')}
@@ -210,8 +212,11 @@ export default function HomePage() {
   return (
     <>
       <Hero />
-      <div className={cn('container page', styles.page)}>
+      <div className={styles.opening}>
         <Categories />
+        <Anatomy />
+      </div>
+      <div className={cn('container page', styles.page)}>
         <NewProducts />
         <RecentlyViewedSection className={styles.section} titleClassName={styles.sectionTitle} />
         <AboutProject />

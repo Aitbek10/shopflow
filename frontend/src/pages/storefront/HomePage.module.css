@@ -4,6 +4,11 @@
   gap: var(--space-12);
 }
 
+/* From edge to edge. */
+.opening > section:first-child {
+  padding-top: var(--space-12);
+}
+
 @media (min-width: 768px) {
   .page {
     gap: var(--space-16);
@@ -39,36 +44,15 @@
 .sectionLink {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  text-decoration: none;
-}
-
-.sectionLink:hover {
-  text-decoration: underline;
 }
 
 .categoryGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-@media (min-width: 640px) {
-  .categoryGrid {
-    gap: var(--space-4);
-  }
-}
-
-@media (min-width: 1024px) {
-  .categoryGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-5);
-  }
 }
 
 .categoryGrid > li {
@@ -81,6 +65,24 @@
   flex: 1 1 auto;
 }
 
+@media (min-width: 1000px) {
+  .categoryGrid {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  /* The roll under the mouse opens a little wider. */
+  .categoryGrid > li {
+    flex: 1 1 22%;
+    transition: flex-grow 600ms var(--ease-out);
+  }
+
+  .categoryGrid > li:hover,
+  .categoryGrid > li:focus-within {
+    flex-grow: 1.35;
+  }
+}
+
 /* ---------- About ---------- */
 .aboutSection {
   /* The sticky header with its second row (search or categories) must not cover the section. */
@@ -88,19 +90,10 @@
 }
 
 .about {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-6) var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-2);
-}
-
-@media (min-width: 768px) {
-  .about {
-    padding: var(--space-10);
-  }
+  display: grid;
+  gap: var(--space-8);
+  padding-top: var(--space-10);
+  border-top: 2px solid var(--color-text);
 }
 
 .aboutIntro {
@@ -110,21 +103,18 @@
 }
 
 .aboutLead {
-  max-width: 72ch;
-  color: var(--color-text-muted);
+  max-width: 62ch;
 }
 
 .demoLogin {
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
+  padding: var(--space-6);
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
 
 .features {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+  gap: var(--space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -133,13 +123,23 @@
 @media (min-width: 640px) {
   .features {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1000px) {
+  .about {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-12) var(--space-16);
+  }
+
+  .features,
+  .stack {
+    grid-column: 1 / -1;
+  }
+
   .features {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-8);
   }
 }
 
@@ -147,31 +147,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
 }
 
 .featureIcon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-bottom: var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-accent-soft);
   color: var(--color-accent-text);
 }
 
 .featureTitle {
-  font-size: var(--text-md);
+  font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
-  letter-spacing: normal;
 }
 
 .featureText {
-  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 

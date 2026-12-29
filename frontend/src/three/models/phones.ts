@@ -1,5 +1,6 @@
 import { CylinderGeometry, Group, SphereGeometry, TorusGeometry, type Texture } from 'three';
 import {
+  aluminium,
   drawTexture,
   face,
   gloss,
@@ -7,6 +8,7 @@ import {
   lerp,
   mesh,
   metal,
+  plastic,
   roundedBox,
   screen,
   slab,
@@ -119,13 +121,13 @@ function aperture(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) 
 function buildPhone(design: PhoneDesign): ProductModel {
   const { width: w, height: h, depth: d, radius: r } = design;
   const root = new Group();
-  const frame = metal(design.frame, 0.26);
+  const frame = aluminium(design.frame, 0.24, 5);
 
   root.add(mesh(slab(w, h, d, r, 0.03), frame));
 
   // Back glass, then the camera island on it (seen from behind, so x is mirrored).
   root.add(
-    mesh(slab(w - 0.05, h - 0.05, 0.02, r - 0.02, 0.008), gloss(design.back, 0.42, 0.25), [0, 0, -d / 2 - 0.002]),
+    mesh(slab(w - 0.05, h - 0.05, 0.02, r - 0.02, 0.008), gloss(design.back, 0.36, 0.3), [0, 0, -d / 2 - 0.002]),
   );
   const { island } = design;
   const islandX = w / 2 - island.width / 2 - 0.075;
@@ -134,10 +136,10 @@ function buildPhone(design: PhoneDesign): ProductModel {
   back.position.set(islandX, islandY, -d / 2 - 0.02);
   back.rotation.y = Math.PI;
   back.add(mesh(slab(island.width, island.height, 0.045, 0.11, 0.014), gloss(island.color, 0.3, 0.35), [0, 0, 0.012]));
-  const ring = metal('#aab6c8', 0.2);
-  const glass = gloss('#0a0f1f', 0.12);
-  const pupil = gloss('#2536a8', 0.15, 0.4);
-  const lens = Math.min(island.width, island.height) * (design.lenses.length > 2 ? 0.215 : 0.36);
+  const ring = metal('#b9b9b8', 0.18);
+  const glass = gloss('#07080b', 0.1);
+  const pupil = gloss('#1b1f45', 0.08, 0.5);
+  const lens = Math.min(island.width, island.height) * (design.lenses.length > 2 ? 0.192 : 0.34);
   for (const [lx, ly] of design.lenses) {
     const x = (lx * island.width) / 2;
     const y = (ly * island.height) / 2;
@@ -165,7 +167,7 @@ function buildPhone(design: PhoneDesign): ProductModel {
   root.add(back);
 
   // Front: a black bezel under the display, so the edge stays thin and even.
-  const picture: Texture = drawTexture(512, Math.round((512 * h) / w), design.wallpaper);
+  const picture: Texture = drawTexture(768, Math.round((768 * h) / w), design.wallpaper);
   const display = screen(picture);
   root.add(mesh(slab(w - 0.035, h - 0.035, 0.016, r - 0.015, 0.006), gloss('#06080f', 0.2), [0, 0, d / 2]));
   root.add(mesh(face(w - 0.1, h - 0.1, r - 0.045), display, [0, 0, d / 2 + 0.009]));
@@ -183,6 +185,11 @@ function buildPhone(design: PhoneDesign): ProductModel {
     root.add(mesh(face(0.24, 0.062, 0.031), cutout, [0, h / 2 - 0.125, d / 2 + 0.011]));
   }
 
+  // Antenna lines in the frame.
+  const line = plastic(design.frame, 0.7);
+  for (const y of [h / 2 - 0.27, -h / 2 + 0.27]) {
+    for (const side of [-1, 1]) root.add(mesh(roundedBox(0.004, 0.014, d * 0.9, 0.001, 1), line, [side * (w / 2), y, 0]));
+  }
   // Side buttons.
   root.add(mesh(roundedBox(0.03, 0.2, 0.045, 0.012, 3), frame, [w / 2 + 0.004, h * 0.12, 0]));
   root.add(mesh(roundedBox(0.03, 0.32, 0.045, 0.012, 3), frame, [-w / 2 - 0.004, h * 0.2, 0]));
@@ -194,7 +201,7 @@ function buildPhone(design: PhoneDesign): ProductModel {
     pose: design.pose,
     action: 'screen',
     floor: -h / 2,
-    footprint: [w * 0.62, 0.26],
+    hover: 0.1,
     setPower(power) {
       display.emissiveIntensity = lerp(0.02, 1, power);
     },
@@ -216,7 +223,7 @@ export const novaX = () =>
       [0, 0.46],
       [0, -0.46],
     ],
-    pose: { yaw: -0.52, pitch: 0.06, roll: -0.1 },
+    pose: { yaw: -0.52, pitch: 0, roll: -0.1 },
   });
 
 export const novaXPro = () =>
@@ -225,17 +232,17 @@ export const novaXPro = () =>
     height: 2.12,
     depth: 0.105,
     radius: 0.17,
-    frame: '#8593a8',
-    back: '#33415a',
+    frame: '#a9a7a2',
+    back: '#3c3d40',
     wallpaper: aperture,
     cutout: 'hole',
-    island: { width: 0.56, height: 0.56, color: '#1b2540' },
+    island: { width: 0.56, height: 0.56, color: '#232427' },
     lenses: [
       [-0.47, 0.47],
       [0.47, 0.47],
       [-0.47, -0.47],
     ],
-    pose: { yaw: Math.PI + 0.55, pitch: 0.06, roll: 0.09 },
+    pose: { yaw: Math.PI + 0.55, pitch: 0, roll: 0.09 },
   });
 
 export const lumenS = () =>
@@ -250,5 +257,5 @@ export const lumenS = () =>
     cutout: 'pill',
     island: { width: 0.26, height: 0.26, color: '#8b5cf6' },
     lenses: [[0, 0]],
-    pose: { yaw: 0.5, pitch: 0.06, roll: 0.09 },
+    pose: { yaw: 0.5, pitch: 0, roll: 0.09 },
   });

@@ -59,6 +59,14 @@
   background: var(--ph-gradient);
 }
 
+/* One product alone: the coloured paper of its category under a soft light. */
+.paper {
+  background:
+    radial-gradient(ellipse 70% 58% at 50% 40%, color-mix(in srgb, var(--ph-paper) 80%, white), transparent),
+    radial-gradient(ellipse 110% 110% at 50% 45%, transparent 55%, color-mix(in srgb, var(--ph-paper) 72%, black)),
+    var(--ph-paper);
+}
+
 .render {
   padding: 0;
   background: transparent;
@@ -110,25 +118,30 @@
 
 .smartphones {
   --ph-gradient: var(--gradient-smartphones);
+  --ph-paper: var(--paper-smartphones);
   --ph-icon: var(--icon-smartphones);
 }
 
 .laptops {
   --ph-gradient: var(--gradient-laptops);
+  --ph-paper: var(--paper-laptops);
   --ph-icon: var(--icon-laptops);
 }
 
 .audio {
   --ph-gradient: var(--gradient-audio);
+  --ph-paper: var(--paper-audio);
   --ph-icon: var(--icon-audio);
 }
 
 .smartHome {
   --ph-gradient: var(--gradient-smart-home);
+  --ph-paper: var(--paper-smart-home);
   --ph-icon: var(--icon-smart-home);
 }
 
 .other {
   --ph-gradient: var(--gradient-default);
+  --ph-paper: var(--paper-default);
   --ph-icon: var(--icon-default);
 }

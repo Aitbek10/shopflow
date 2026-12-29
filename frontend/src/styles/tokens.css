@@ -6,15 +6,15 @@
   color-scheme: light;
 
   /* ---- Palette (light) ---- */
-  --color-text: #0f172a;
-  --color-text-muted: #5c6b82;
+  --color-text: #16191d;
+  --color-text-muted: #59616b;
   --color-text-inverse: #ffffff;
-  --color-bg: #f8fafc;
+  --color-bg: #f3f4f5;
   --color-surface: #ffffff;
-  --color-surface-2: #f1f5f9;
-  --color-surface-hover: #f1f5f9;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  --color-surface-2: #eceef0;
+  --color-surface-hover: #e9ebed;
+  --color-border: #dde0e3;
+  --color-border-strong: #c1c6cc;
 
   --color-accent: #0f766e;
   --color-accent-hover: #115e59;
@@ -39,18 +39,18 @@
   --color-info-soft: #dbeafe;
   --color-info-text: #1d4ed8;
 
-  --color-neutral-soft: #f1f5f9;
-  --color-neutral-text: #475569;
+  --color-neutral-soft: #e9ebed;
+  --color-neutral-text: #4a525b;
 
   --color-focus: #0f766e;
-  --color-overlay: rgb(15 23 42 / 0.55);
-  --color-skeleton: #e2e8f0;
-  --color-skeleton-shine: #f1f5f9;
+  --color-overlay: rgb(16 18 21 / 0.55);
+  --color-skeleton: #e1e4e7;
+  --color-skeleton-shine: #eef0f1;
 
   /* Demo banner */
-  --color-demo-bg: #fef3c7;
-  --color-demo-text: #78350f;
-  --color-demo-border: #fcd34d;
+  --color-demo-bg: #1d2125;
+  --color-demo-text: #f3f4f5;
+  --color-demo-border: #1d2125;
 
   /* ---- Typography ---- */
   --font-sans:
@@ -66,7 +66,7 @@
   --text-2xl: 1.5rem;
   --text-3xl: 1.875rem;
   --text-4xl: 2.25rem;
-  --text-display: clamp(2.375rem, 1.1rem + 4.3vw, 4.5rem);
+  --text-display: clamp(2rem, 1.4rem + 1.7vw, 2.875rem);
 
   --weight-regular: 400;
   --weight-medium: 500;
@@ -98,16 +98,18 @@
   --radius-full: 9999px;
 
   /* ---- Shadows ---- */
-  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.06);
-  --shadow-sm: 0 1px 3px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.04);
-  --shadow-md: 0 4px 12px rgb(15 23 42 / 0.08), 0 2px 4px rgb(15 23 42 / 0.04);
-  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.12), 0 4px 8px rgb(15 23 42 / 0.05);
+  --shadow-xs: 0 1px 2px rgb(22 25 29 / 0.06);
+  --shadow-sm: 0 1px 3px rgb(22 25 29 / 0.08), 0 1px 2px rgb(22 25 29 / 0.04);
+  --shadow-md: 0 4px 12px rgb(22 25 29 / 0.08), 0 2px 4px rgb(22 25 29 / 0.04);
+  --shadow-lg: 0 18px 40px rgb(22 25 29 / 0.14), 0 4px 10px rgb(22 25 29 / 0.05);
   --shadow-focus: 0 0 0 3px rgb(15 118 110 / 0.35);
 
   /* ---- Layout ---- */
   --container-max: 1240px;
   --container-pad: var(--space-4);
   --header-height: 64px;
+  /* With its second row: the search field on phones and tablets, the categories on wide screens. */
+  --header-full: calc(var(--header-height) + 53px);
   --control-height-sm: 32px;
   --control-height-md: 40px;
   --control-height-lg: 48px;
@@ -133,26 +135,30 @@
   --transition-slow: var(--duration-slow) var(--ease-standard);
 
   /*
-   * ---- Backdrops per category ----
-   * --stage-*: the wall behind a 3D product (also the colour distant products fade into).
-   * --gradient-*: the same wall lit from the upper left, behind product pictures.
+   * ---- Backdrops ----
+   * --paper-*: the roll of coloured studio paper a category is photographed on; --on-paper-*: text on it.
+   * --gradient-*: the plain grey table behind the pictures in lists, where many products stand together.
    */
-  --stage-smartphones: #cfcbfb;
-  --stage-laptops: #bfdcf1;
-  --stage-audio: #ffcdb8;
-  --stage-smart-home: #b5e6d2;
-  --stage-default: #dbe3ec;
-  --stage-light: #ffffff;
-  --gradient-smartphones: linear-gradient(155deg, #ebe9ff 0%, var(--stage-smartphones) 100%);
-  --gradient-laptops: linear-gradient(155deg, #e4f1fa 0%, var(--stage-laptops) 100%);
-  --gradient-audio: linear-gradient(155deg, #ffece3 0%, var(--stage-audio) 100%);
-  --gradient-smart-home: linear-gradient(155deg, #e0f6ee 0%, var(--stage-smart-home) 100%);
-  --gradient-default: linear-gradient(155deg, #f1f5f9 0%, var(--stage-default) 100%);
-  --icon-smartphones: #4f46e5;
-  --icon-laptops: #0369a1;
-  --icon-audio: #e11d48;
-  --icon-smart-home: #047857;
-  --icon-default: #475569;
+  --paper-smartphones: #efb035;
+  --on-paper-smartphones: #1d1503;
+  --paper-laptops: #29667f;
+  --on-paper-laptops: #ffffff;
+  --paper-audio: #b93f25;
+  --on-paper-audio: #ffffff;
+  --paper-smart-home: #28654d;
+  --on-paper-smart-home: #ffffff;
+  --paper-default: #59636d;
+  --on-paper-default: #ffffff;
+  --gradient-smartphones: linear-gradient(to bottom, #e6e8ea 0%, #dcdfe2 62%, #e9ebec 70%, #eff0f1 100%);
+  --gradient-laptops: linear-gradient(to bottom, #e6e8ea 0%, #dcdfe2 62%, #e9ebec 70%, #eff0f1 100%);
+  --gradient-audio: linear-gradient(to bottom, #e6e8ea 0%, #dcdfe2 62%, #e9ebec 70%, #eff0f1 100%);
+  --gradient-smart-home: linear-gradient(to bottom, #e6e8ea 0%, #dcdfe2 62%, #e9ebec 70%, #eff0f1 100%);
+  --gradient-default: linear-gradient(to bottom, #e6e8ea 0%, #dcdfe2 62%, #e9ebec 70%, #eff0f1 100%);
+  --icon-smartphones: #6d4c00;
+  --icon-laptops: #1f5a73;
+  --icon-audio: #a63a21;
+  --icon-smart-home: #245a45;
+  --icon-default: #4a525b;
 }
 
 @media (min-width: 768px) {
@@ -162,20 +168,26 @@
   }
 }
 
+@media (min-width: 900px) {
+  :root {
+    --header-full: calc(var(--header-height) + 45px);
+  }
+}
+
 /* On the screen only: paper stays white with dark text. */
 @media screen {
   :root[data-theme='dark'] {
     color-scheme: dark;
 
-    --color-text: #e2e8f0;
-    --color-text-muted: #94a3b8;
-    --color-text-inverse: #0f172a;
-    --color-bg: #0b1220;
-    --color-surface: #111a2e;
-    --color-surface-2: #16213a;
-    --color-surface-hover: #1a2742;
-    --color-border: #24324d;
-    --color-border-strong: #334561;
+    --color-text: #e9ebed;
+    --color-text-muted: #a0a8b0;
+    --color-text-inverse: #16191d;
+    --color-bg: #121416;
+    --color-surface: #1a1d20;
+    --color-surface-2: #212529;
+    --color-surface-hover: #292e33;
+    --color-border: #2e3338;
+    --color-border-strong: #454c54;
 
     --color-accent: #14b8a6;
     --color-accent-hover: #2dd4bf;
@@ -200,17 +212,17 @@
     --color-info-soft: #13254a;
     --color-info-text: #93c5fd;
 
-    --color-neutral-soft: #1e293b;
-    --color-neutral-text: #cbd5e1;
+    --color-neutral-soft: #292e33;
+    --color-neutral-text: #c6ccd2;
 
     --color-focus: #5eead4;
-    --color-overlay: rgb(2 6 23 / 0.7);
-    --color-skeleton: #1e293b;
-    --color-skeleton-shine: #26344d;
+    --color-overlay: rgb(5 6 7 / 0.72);
+    --color-skeleton: #262a2f;
+    --color-skeleton-shine: #31363c;
 
-    --color-demo-bg: #3b2a0a;
-    --color-demo-text: #fde68a;
-    --color-demo-border: #78350f;
+    --color-demo-bg: #262b30;
+    --color-demo-text: #e9ebed;
+    --color-demo-border: #262b30;
 
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
@@ -218,21 +230,25 @@
     --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
     --shadow-focus: 0 0 0 3px rgb(94 234 212 / 0.4);
 
-    --stage-smartphones: #1f1c4d;
-    --stage-laptops: #10304a;
-    --stage-audio: #45202a;
-    --stage-smart-home: #0d3b33;
-    --stage-default: #1e2a3f;
-    --stage-light: #6b7da3;
-    --gradient-smartphones: linear-gradient(155deg, #37338a 0%, var(--stage-smartphones) 100%);
-    --gradient-laptops: linear-gradient(155deg, #1f537a 0%, var(--stage-laptops) 100%);
-    --gradient-audio: linear-gradient(155deg, #7a3a45 0%, var(--stage-audio) 100%);
-    --gradient-smart-home: linear-gradient(155deg, #1a6355 0%, var(--stage-smart-home) 100%);
-    --gradient-default: linear-gradient(155deg, #34445f 0%, var(--stage-default) 100%);
-    --icon-smartphones: #a5b4fc;
-    --icon-laptops: #7dd3fc;
-    --icon-audio: #fda4af;
-    --icon-smart-home: #6ee7b7;
-    --icon-default: #cbd5e1;
+    --paper-smartphones: #54390a;
+    --on-paper-smartphones: #fdf3dc;
+    --paper-laptops: #12303d;
+    --on-paper-laptops: #e8f3f8;
+    --paper-audio: #521c10;
+    --on-paper-audio: #fdece7;
+    --paper-smart-home: #12352a;
+    --on-paper-smart-home: #e6f5ee;
+    --paper-default: #2a2f35;
+    --on-paper-default: #eef0f2;
+    --gradient-smartphones: linear-gradient(to bottom, #2b3035 0%, #22262a 62%, #30353b 70%, #282c31 100%);
+    --gradient-laptops: linear-gradient(to bottom, #2b3035 0%, #22262a 62%, #30353b 70%, #282c31 100%);
+    --gradient-audio: linear-gradient(to bottom, #2b3035 0%, #22262a 62%, #30353b 70%, #282c31 100%);
+    --gradient-smart-home: linear-gradient(to bottom, #2b3035 0%, #22262a 62%, #30353b 70%, #282c31 100%);
+    --gradient-default: linear-gradient(to bottom, #2b3035 0%, #22262a 62%, #30353b 70%, #282c31 100%);
+    --icon-smartphones: #f2c766;
+    --icon-laptops: #8cc4dc;
+    --icon-audio: #f09a84;
+    --icon-smart-home: #83c9ab;
+    --icon-default: #c6ccd2;
   }
 }

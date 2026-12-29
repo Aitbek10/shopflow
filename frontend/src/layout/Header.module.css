@@ -2,9 +2,7 @@
   position: sticky;
   top: 0;
   z-index: var(--z-header);
-  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
-  backdrop-filter: saturate(180%) blur(10px);
-  -webkit-backdrop-filter: saturate(180%) blur(10px);
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -39,6 +37,7 @@
 }
 
 .logoMark {
+  flex: none;
   display: grid;
   place-items: center;
   width: 34px;
@@ -47,6 +46,13 @@
   background: var(--color-accent);
   color: var(--color-accent-contrast);
   box-shadow: var(--shadow-sm);
+}
+
+/* The narrowest phones: the name alone, instead of a squeezed mark. */
+@media (max-width: 374px) {
+  .logoMark {
+    display: none;
+  }
 }
 
 .logoAccent {

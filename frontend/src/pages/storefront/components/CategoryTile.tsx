@@ -1,11 +1,9 @@
 import { Link } from 'react-router';
 import type { CategoryRead } from '../../../api/types';
-import { useI18n } from '../../../i18n';
 import { catalogUrl } from '../../../lib/catalogUrl';
 import { cn } from '../../../lib/cn';
 import { modelRenderUrl, type ModelSlug } from '../../../lib/productModels';
 import { productVisualKind, type ProductVisualKind } from '../../../lib/productVisual';
-import { useTilt } from '../../../lib/useTilt';
 import { localDescription, localName } from '../../../lib/localized';
 import { Icon, Skeleton } from '../../../ui';
 import styles from './CategoryTile.module.css';
@@ -27,44 +25,36 @@ const KIND_PRODUCT: Partial<Record<ProductVisualKind, ModelSlug>> = {
   'smart-home': 'domo-voice',
 };
 
-/** Category link tile: a product render on the category backdrop -> /catalog?category=<slug>. */
+/** A roll of studio paper with a product of the category -> /catalog?category=<slug>. */
 export function CategoryTile({ category }: { category: CategoryRead }) {
-  const { t } = useI18n();
   const description = localDescription(category);
   const kind = productVisualKind(category.slug);
   const product = KIND_PRODUCT[kind];
-  const tilt = useTilt<HTMLDivElement>();
   return (
-    <div ref={tilt} className={styles.tilt}>
-      <Link to={catalogUrl({ category: category.slug })} className={cn(styles.tile, KIND_CLASS[kind])}>
-        {product ? (
-          <img
-            className={styles.product}
-            src={modelRenderUrl(product)}
-            alt=""
-            width={800}
-            height={800}
-            loading="lazy"
-            decoding="async"
-          />
-        ) : (
-          <span className={styles.icon} aria-hidden="true">
-            <Icon name={CATEGORY_ICONS[kind]} size={30} strokeWidth={1.6} />
-          </span>
-        )}
-        <span className={styles.text}>
-          <span className={styles.name}>{localName(category)}</span>
-          {description ? <span className={styles.description}>{description}</span> : null}
+    <Link to={catalogUrl({ category: category.slug })} className={cn(styles.tile, KIND_CLASS[kind])}>
+      <span className={styles.text}>
+        <span className={styles.name}>{localName(category)}</span>
+        {description ? <span className={styles.description}>{description}</span> : null}
+      </span>
+      {product ? (
+        <img
+          className={styles.product}
+          src={modelRenderUrl(product)}
+          alt=""
+          width={800}
+          height={800}
+          loading="lazy"
+          decoding="async"
+        />
+      ) : (
+        <span className={styles.icon} aria-hidden="true">
+          <Icon name={CATEGORY_ICONS[kind]} size={64} strokeWidth={1.2} />
         </span>
-        <span className={styles.more} aria-hidden="true">
-          {t('home.viewCategory')}
-          <Icon name="arrowRight" size={16} />
-        </span>
-      </Link>
-    </div>
+      )}
+    </Link>
   );
 }
 
 export function CategoryTileSkeleton() {
-  return <Skeleton className={styles.skeleton} height="auto" radius="var(--radius-lg)" />;
+  return <Skeleton className={styles.skeleton} height="auto" radius="0" />;
 }

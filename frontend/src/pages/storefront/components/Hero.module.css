@@ -1,45 +1,71 @@
 /*
- * A photo studio: a coloured wall, a lighter floor and one lit product. --stage-to is the colour
- * of the chosen product; --stage follows it smoothly (registered with @property in global.css).
+ * A photo studio: a roll of coloured paper, a pool of light on it and one product on a polished floor.
+ * --paper-to is the paper of the chosen product; --stage follows it smoothly (registered with
+ * @property in global.css).
  */
 .hero {
-  --stage: var(--stage-to);
+  --stage: var(--paper-to);
+  --color-focus: var(--on-paper);
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  container-type: inline-size;
+  color: var(--on-paper);
+  /* Where the light falls: on the product, not on the texts. */
+  --spot: 85% 30% at 50% 26%;
   background:
-    radial-gradient(
-      ellipse 62% 40% at 72% 88%,
-      color-mix(in srgb, var(--stage) 45%, var(--stage-light)) 0%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--stage) 88%, var(--stage-light)) 0%,
-      var(--stage) 62%,
-      color-mix(in srgb, var(--stage) 68%, var(--stage-light)) 100%
-    );
-  transition: --stage 1100ms var(--ease-standard);
+    radial-gradient(ellipse var(--spot), color-mix(in srgb, var(--stage) 74%, white), transparent),
+    linear-gradient(to bottom, transparent 58%, color-mix(in srgb, var(--stage) 95%, white) 100%),
+    radial-gradient(ellipse 85% 105% at 50% 46%, transparent 45%, color-mix(in srgb, var(--stage) 76%, black)),
+    var(--stage);
+  transition:
+    --stage 900ms var(--ease-standard),
+    color 900ms var(--ease-standard);
+}
+
+@media screen {
+  /* The lights are turned down: only a spot on the product is left. */
+  :global(:root[data-theme='dark']) .hero {
+    background:
+      radial-gradient(ellipse var(--spot), color-mix(in srgb, var(--stage) 70%, white), transparent),
+      radial-gradient(ellipse 75% 95% at 50% 50%, transparent 30%, color-mix(in srgb, var(--stage) 42%, black)),
+      var(--stage);
+  }
 }
 
 .smartphones {
-  --stage-to: var(--stage-smartphones);
-  --thumb: var(--gradient-smartphones);
+  --paper-to: var(--paper-smartphones);
+  --on-paper: var(--on-paper-smartphones);
 }
 
 .laptops {
-  --stage-to: var(--stage-laptops);
-  --thumb: var(--gradient-laptops);
+  --paper-to: var(--paper-laptops);
+  --on-paper: var(--on-paper-laptops);
 }
 
 .audio {
-  --stage-to: var(--stage-audio);
-  --thumb: var(--gradient-audio);
+  --paper-to: var(--paper-audio);
+  --on-paper: var(--on-paper-audio);
 }
 
 .smartHome {
-  --stage-to: var(--stage-smart-home);
-  --thumb: var(--gradient-smart-home);
+  --paper-to: var(--paper-smart-home);
+  --on-paper: var(--on-paper-smart-home);
+}
+
+/* The name of the product, as wide as the wall whatever its length is. */
+.word {
+  position: absolute;
+  inset: var(--space-6) 0 auto;
+  z-index: -1;
+  font-size: min(16rem, 26svh, calc(min(94cqw, 1320px) / (var(--letters) * 0.575)));
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.055em;
+  text-align: center;
+  white-space: nowrap;
+  user-select: none;
+  animation: word-in 700ms var(--ease-out) backwards;
 }
 
 .canvas {
@@ -65,12 +91,12 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding-block: var(--space-8) var(--space-10);
+  gap: var(--space-8);
+  padding-block: calc(var(--space-6) + 9cqw) var(--space-10);
   /* Dragging works through the gaps between the texts. */
   pointer-events: none;
 }
 
-.headline,
 .intro {
   display: flex;
   flex-direction: column;
@@ -80,20 +106,14 @@
 }
 
 .title {
-  max-width: 13ch;
+  max-width: 14ch;
   font-size: var(--text-display);
-  line-height: 1;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-
-.accent {
-  color: var(--color-accent-text);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
 }
 
 .lead {
-  max-width: 46ch;
-  color: color-mix(in srgb, var(--color-text) 82%, transparent);
+  max-width: 44ch;
 }
 
 .actions {
@@ -107,20 +127,28 @@
   pointer-events: auto;
 }
 
+/* The button of the opening takes the colours of the paper, the other way round. */
+.actions > a:first-child {
+  --btn-bg: var(--on-paper);
+  --btn-bg-hover: color-mix(in srgb, var(--on-paper) 86%, var(--paper-to));
+  --btn-fg: color-mix(in srgb, var(--paper-to) 70%, black);
+}
+
+.smartphones .actions > a:first-child {
+  --btn-fg: var(--paper-to);
+}
+
 .about {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
   min-height: var(--control-height-lg);
-  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  color: var(--color-text);
-  text-decoration: none;
+  color: inherit;
 }
 
 .about:hover {
-  color: var(--color-text);
-  text-decoration: underline;
+  color: inherit;
+  text-decoration-thickness: 2px;
 }
 
 /* ---------- The showcase ---------- */
@@ -128,12 +156,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: var(--space-4);
   min-width: 0;
-  margin-bottom: var(--space-6);
 }
 
 .focus {
-  width: min(100%, 340px);
+  width: min(100%, 380px);
   aspect-ratio: 1;
 }
 
@@ -141,7 +169,8 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  animation: picture-in 700ms var(--ease-out) backwards;
+  /* The glow of the lamp and the reflections end softly, not at the edge of the picture. */
+  mask-image: linear-gradient(to bottom, transparent, black 9%, black 90%, transparent);
 }
 
 /* The live model has taken its place. */
@@ -153,15 +182,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
   max-width: 100%;
   pointer-events: auto;
 }
 
 .caption {
-  display: flex;
-  justify-content: center;
-  min-height: 3.25rem;
+  min-height: 3.75rem;
 }
 
 .captionLink {
@@ -169,36 +196,26 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  color: var(--color-text);
-  text-align: center;
+  color: inherit;
   text-decoration: none;
-  animation: caption-in 600ms var(--ease-out) backwards;
 }
 
 .captionLink:hover {
-  color: var(--color-text);
-}
-
-.captionLink:hover .captionName {
-  text-decoration: underline;
+  color: inherit;
 }
 
 .captionName {
-  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
 }
 
-.captionPrice {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+.captionLink:hover .captionName {
+  text-decoration-thickness: 2px;
 }
 
-.captionPrice svg {
-  transition: transform var(--transition-normal);
-}
-
-.captionLink:hover .captionPrice svg {
-  transform: translateX(4px);
+.captionLink > * {
+  color: inherit;
 }
 
 .picker {
@@ -207,19 +224,22 @@
   gap: var(--space-2);
 }
 
+.picker > button:last-child:not(.thumb) {
+  --btn-fg: var(--on-paper);
+  --btn-bg-hover: color-mix(in srgb, var(--on-paper) 16%, transparent);
+}
+
+/* Swatches of the paper rolls. */
 .thumb {
   width: 48px;
   height: 48px;
   padding: 0;
   overflow: hidden;
-  border: 2px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--thumb) padding-box;
-  opacity: 0.78;
-  transition:
-    opacity var(--transition-normal),
-    transform var(--transition-normal),
-    border-color var(--transition-normal);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--paper-to);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--on-paper) 35%, transparent);
+  transition: transform var(--transition-normal);
 }
 
 .thumb img {
@@ -228,69 +248,103 @@
 }
 
 .thumb:hover {
-  opacity: 1;
   transform: translateY(-2px);
 }
 
+/* currentColor: the text colour of the opening, not of the swatch. */
+.picker .thumb {
+  color: inherit;
+}
+
 .thumb[aria-pressed='true'] {
-  border-color: var(--color-text);
-  opacity: 1;
+  box-shadow:
+    0 0 0 2px var(--stage),
+    0 0 0 4px currentColor;
 }
 
 .thumb:focus-visible {
-  border-radius: var(--radius-md);
+  outline-color: currentColor;
+  outline-offset: 5px;
+  border-radius: var(--radius-sm);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1000px) {
+  .hero {
+    --spot: 40% 52% at 50% 46%;
+  }
+
   .grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: 1fr auto auto 1fr;
-    column-gap: var(--space-8);
-    min-height: min(720px, calc(100svh - var(--header-height) - 90px));
-    padding-block: var(--space-10);
-  }
-
-  .headline {
-    grid-area: 2 / 1;
-  }
-
-  .intro {
-    grid-area: 3 / 1;
-    margin-top: var(--space-6);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: end;
     gap: var(--space-6);
-  }
-
-  .lead {
-    font-size: var(--text-lg);
+    height: clamp(540px, calc(100svh - var(--header-full) - 46px), 860px);
+    padding-block: var(--space-6) var(--space-10);
   }
 
   .stage {
-    grid-area: 1 / 2 / -1 / 3;
-    justify-content: center;
-    margin: 0;
+    display: contents;
+  }
+
+  .intro {
+    grid-area: 1 / 1;
   }
 
   .focus {
-    width: min(100%, 500px, 100svh - 330px);
-    min-width: 300px;
+    grid-area: 1 / 2;
+    align-self: center;
+    justify-self: center;
+    width: min(calc(100% + 120px), calc(100svh - 270px), 700px);
+    margin-inline: -60px;
+    transform: translateY(4%);
   }
 
-  /* Products on the far side of the ring come out from behind the headline. */
-  .canvas {
-    mask-image: linear-gradient(to right, transparent 47%, black 60%);
+  .panel {
+    grid-area: 1 / 3;
+    align-items: flex-end;
+  }
+
+  .captionLink {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .word {
+    top: clamp(var(--space-3), 3.4svh, var(--space-10));
   }
 }
 
-@keyframes picture-in {
-  from {
-    opacity: 0;
-    transform: translateY(24px) scale(0.94);
+/* Low laptop screens: the texts stay below the name on the wall. */
+@media (min-width: 1000px) and (max-height: 860px) {
+  .grid {
+    padding-bottom: var(--space-6);
+  }
+
+  .word {
+    font-size: min(22svh, calc(min(94cqw, 1320px) / (var(--letters) * 0.575)));
+  }
+
+  .title {
+    max-width: 17ch;
+    font-size: 2rem;
+  }
+
+  .intro {
+    gap: var(--space-3);
+  }
+
+  .lead {
+    font-size: var(--text-md);
+  }
+
+  .about {
+    min-height: var(--control-height-md);
   }
 }
 
-@keyframes caption-in {
+@keyframes word-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(0.12em);
   }
 }

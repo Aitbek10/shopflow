@@ -1,13 +1,16 @@
 /** Messages between the page (SceneClient) and the thread that draws (scene.worker). */
 import type { ModelSlug } from '../lib/productModels';
+import type { AnatomyScene } from './AnatomyScene';
 import type { ModelAction } from './models';
 import type { ProductScene } from './ProductScene';
 import type { ShowcaseScene } from './ShowcaseScene';
 
-/** Where things are on the page, in CSS pixels: a worker cannot measure elements. */
+/** The screen, and where things are on the page in CSS pixels: a worker cannot measure elements. */
 export interface Stage {
   width: number;
   height: number;
+  /** Of the screen (devicePixelRatio): changes with the zoom of the page and on another monitor. */
+  pixelRatio: number;
   /** Square the product is framed in: its centre inside the canvas and its size. */
   anchor: { x: number; y: number; size: number };
 }
@@ -15,6 +18,7 @@ export interface Stage {
 export interface Scenes {
   showcase: ShowcaseScene;
   product: ProductScene;
+  anatomy: AnatomyScene;
 }
 
 export interface SceneSetup {
@@ -25,6 +29,8 @@ export interface SceneSetup {
     backdrop: string;
   };
   product: { slug: ModelSlug };
+  /** How far the visitor has scrolled already, 0..1. */
+  anatomy: { progress: number };
 }
 
 export type SceneName = keyof Scenes;
@@ -32,7 +38,6 @@ export type SceneName = keyof Scenes;
 /** What a scene gets besides its setup. */
 export interface SceneContext {
   canvas: OffscreenCanvas;
-  pixelRatio: number;
   /** No movement of its own (prefers-reduced-motion): only what the visitor does. */
   still: boolean;
 }

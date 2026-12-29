@@ -28,6 +28,7 @@ export class SceneClient<N extends SceneName> {
   private anchor: HTMLElement | null = null;
   private resizer: ResizeObserver | null = null;
   private watcher: IntersectionObserver | null = null;
+  private density: MediaQueryList | null = null;
   private onScreen = false;
 
   /** Starts downloading the 3D code; nothing is drawn before start(). */
@@ -54,13 +55,12 @@ export class SceneClient<N extends SceneName> {
       setup,
       still,
       canvas: surface,
-      pixelRatio: window.devicePixelRatio || 1,
       stage: this.measure(),
       visible: false,
     } as ToWorker;
     this.worker.postMessage(message, [surface]);
 
-    this.resizer = new ResizeObserver(() => this.send('setStage', [this.measure()]));
+    this.resizer = new ResizeObserver(this.resized);
     this.resizer.observe(canvas);
     if (anchor !== canvas) this.resizer.observe(anchor);
     this.watcher = new IntersectionObserver((entries) => {
@@ -69,6 +69,7 @@ export class SceneClient<N extends SceneName> {
     });
     this.watcher.observe(canvas);
     document.addEventListener('visibilitychange', this.showOrHide);
+    this.watchDensity();
   }
 
   /** Calls a method of the scene in the worker. */
@@ -80,6 +81,7 @@ export class SceneClient<N extends SceneName> {
   dispose(): void {
     this.resizer?.disconnect();
     this.watcher?.disconnect();
+    this.density?.removeEventListener('change', this.watchDensity);
     document.removeEventListener('visibilitychange', this.showOrHide);
     this.worker.onmessage = null;
     this.worker.onerror = null;
@@ -89,6 +91,16 @@ export class SceneClient<N extends SceneName> {
   private send(method: string, args: unknown[]): void {
     this.worker.postMessage({ type: 'call', method, args } satisfies ToWorker);
   }
+
+  private readonly resized = (): void => this.send('setStage', [this.measure()]);
+
+  /** The window may move to a sharper monitor without changing its size. */
+  private readonly watchDensity = (): void => {
+    if (this.density) this.resized();
+    this.density?.removeEventListener('change', this.watchDensity);
+    this.density = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    this.density.addEventListener('change', this.watchDensity);
+  };
 
   private readonly showOrHide = (): void => {
     this.send('setVisible', [this.onScreen && !document.hidden]);
@@ -102,6 +114,7 @@ export class SceneClient<N extends SceneName> {
     return {
       width: canvas.clientWidth,
       height: canvas.clientHeight,
+      pixelRatio: window.devicePixelRatio || 1,
       anchor: {
         x: box.left + box.width / 2 - frame.left,
         y: box.top + box.height / 2 - frame.top,

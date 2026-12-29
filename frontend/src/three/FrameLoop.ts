@@ -1,4 +1,5 @@
 import type { WebGLRenderer } from 'three';
+import type { Stage } from './protocol';
 import { MAX_PIXEL_RATIO } from './studio';
 
 /** Frames slower than this on average make the picture less detailed instead of jerky. */
@@ -8,8 +9,6 @@ const MIN_PIXEL_RATIO = 0.75;
 
 export interface FrameLoopOptions {
   renderer: WebGLRenderer;
-  /** Of the screen (devicePixelRatio). */
-  pixelRatio: number;
   /** Called when the canvas got a new size (CSS pixels). */
   resize: (width: number, height: number) => void;
   /** Draws one frame; returns false when nothing moves any more, so the loop can rest. */
@@ -27,7 +26,9 @@ export class FrameLoop {
   private running = false;
   private width = 0;
   private height = 0;
-  private pixelRatio: number;
+  /** Of the screen, and the one in use: slow devices get fewer pixels. */
+  private screenRatio = 0;
+  private pixelRatio = 1;
   private slowness = 0;
   private samples = 0;
   /** Where the current attempt to get faster has started. */
@@ -36,7 +37,6 @@ export class FrameLoop {
 
   constructor(options: FrameLoopOptions) {
     this.options = options;
-    this.pixelRatio = Math.min(MAX_PIXEL_RATIO, options.pixelRatio);
   }
 
   /** Off screen or in a background tab nothing is drawn. */
@@ -45,11 +45,21 @@ export class FrameLoop {
     this.wake();
   }
 
-  /** The canvas has this size on the page now, in CSS pixels. */
-  setSize(width: number, height: number): void {
+  /** The canvas has this size on the page now, in CSS pixels, on a screen with this density. */
+  setSize({ width, height, pixelRatio }: Pick<Stage, 'width' | 'height' | 'pixelRatio'>): void {
     if (width === 0 || height === 0) return;
     const { renderer, resize, frame } = this.options;
-    if (width !== this.width || height !== this.height) {
+    const repixeled = pixelRatio !== this.screenRatio;
+    if (repixeled) {
+      // Another number of pixels: what was found out about the speed is no longer true.
+      this.screenRatio = pixelRatio;
+      this.pixelRatio = Math.min(MAX_PIXEL_RATIO, pixelRatio);
+      this.attempt = null;
+      this.adaptive = true;
+      this.slowness = 0;
+      this.samples = 0;
+    }
+    if (repixeled || width !== this.width || height !== this.height) {
       this.width = width;
       this.height = height;
       renderer.setPixelRatio(this.pixelRatio);

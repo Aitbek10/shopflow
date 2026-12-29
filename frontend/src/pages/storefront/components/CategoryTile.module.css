@@ -1,155 +1,112 @@
-/* Leans towards the mouse (lib/useTilt sets the custom properties). */
-.tilt {
-  height: 100%;
-  transform: perspective(900px) rotateX(calc(var(--tilt-y, 0) * -6deg)) rotateY(calc(var(--tilt-x, 0) * 7deg));
-}
-
-.tilt[data-tilting] {
-  will-change: transform;
-}
-
+/* Rolls of coloured paper hang side by side; a wall lamp lights each of them from above. */
 .tile {
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-height: 210px;
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--tile-gradient);
-  color: var(--color-text);
-  text-decoration: none;
+  min-height: 250px;
+  padding: var(--space-5) var(--space-4) 0;
   overflow: hidden;
-  isolation: isolate;
-  transition: box-shadow var(--transition-slow);
-}
-
-@media (min-width: 768px) {
-  .tile {
-    padding: var(--space-5);
-    min-height: 300px;
-  }
+  background:
+    radial-gradient(ellipse 90% 46% at 50% 66%, color-mix(in srgb, var(--tile-paper) 78%, white), transparent),
+    var(--tile-paper);
+  color: var(--tile-text);
+  text-decoration: none;
 }
 
 .tile:hover {
-  color: var(--color-text);
-  box-shadow: var(--shadow-lg);
+  color: var(--tile-text);
 }
 
 .tile:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 3px;
-  border-radius: var(--radius-lg);
-}
-
-/* The product is closer to the visitor than the wall: it moves further when the tile leans. */
-.product {
-  position: absolute;
-  right: -9%;
-  bottom: -9%;
-  z-index: -1;
-  width: 78%;
-  height: auto;
-  transform: translate(calc(var(--tilt-x, 0) * 14px), calc(var(--tilt-y, 0) * 10px - var(--lift, 0) * 8px))
-    scale(calc(1 + var(--lift, 0) * 0.07));
-}
-
-@media (min-width: 768px) {
-  .product {
-    width: 84%;
-  }
-}
-
-.icon {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: var(--radius-md);
-  margin-bottom: var(--space-3);
-  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
-  color: var(--tile-icon);
+  outline: 3px solid var(--tile-text);
+  outline-offset: -8px;
+  border-radius: 0;
 }
 
 .text {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  min-width: 0;
 }
 
 .name {
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
-@media (min-width: 768px) {
-  .name {
-    font-size: var(--text-2xl);
-  }
+.tile:hover .name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
 }
 
 .description {
   font-size: var(--text-sm);
-  color: color-mix(in srgb, var(--color-text) 80%, transparent);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+  line-height: var(--leading-snug);
 }
 
-.more {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-top: auto;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text);
+.product {
+  width: min(118%, 420px);
+  max-width: none;
+  height: auto;
+  margin: auto -9% -4%;
+  align-self: center;
 }
 
-.tile:hover .more svg {
-  transform: translateX(3px);
-}
-
-.more svg {
-  transition: transform var(--transition-normal);
+.icon {
+  display: grid;
+  flex: 1;
+  place-items: center;
 }
 
 .skeleton {
-  min-height: 210px;
+  min-height: 250px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1000px) {
+  .tile,
   .skeleton {
-    min-height: 300px;
+    min-height: 480px;
+  }
+
+  .tile {
+    padding: var(--space-8) var(--space-8) 0;
+  }
+
+  .name {
+    font-size: var(--text-3xl);
+  }
+
+  .description {
+    max-width: 24ch;
+    font-size: var(--text-md);
   }
 }
 
 .smartphones {
-  --tile-gradient: var(--gradient-smartphones);
-  --tile-icon: var(--icon-smartphones);
+  --tile-paper: var(--paper-smartphones);
+  --tile-text: var(--on-paper-smartphones);
 }
 
 .laptops {
-  --tile-gradient: var(--gradient-laptops);
-  --tile-icon: var(--icon-laptops);
+  --tile-paper: var(--paper-laptops);
+  --tile-text: var(--on-paper-laptops);
 }
 
 .audio {
-  --tile-gradient: var(--gradient-audio);
-  --tile-icon: var(--icon-audio);
+  --tile-paper: var(--paper-audio);
+  --tile-text: var(--on-paper-audio);
 }
 
 .smartHome {
-  --tile-gradient: var(--gradient-smart-home);
-  --tile-icon: var(--icon-smart-home);
+  --tile-paper: var(--paper-smart-home);
+  --tile-text: var(--on-paper-smart-home);
 }
 
 .other {
-  --tile-gradient: var(--gradient-default);
-  --tile-icon: var(--icon-default);
+  --tile-paper: var(--paper-default);
+  --tile-text: var(--on-paper-default);
 }

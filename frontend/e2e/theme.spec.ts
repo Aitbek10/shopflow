@@ -3,8 +3,8 @@ import { expect, expectNoSidewaysScroll, test } from './support/test';
 
 const html = (page: Page) => page.locator('html');
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-const LIGHT = 'rgb(248, 250, 252)';
-const DARK = 'rgb(11, 18, 32)';
+const LIGHT = 'rgb(243, 244, 245)';
+const DARK = 'rgb(18, 20, 22)';
 
 /** The switch: in the header on desktop, in the menu on phones. */
 async function themeSwitch(page: Page, isMobile: boolean) {

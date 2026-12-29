@@ -87,3 +87,15 @@ test('the link in the opening leads exactly to the section about the project', a
   const header = await page.getByRole('banner').boundingBox();
   expect(previous).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
 });
+
+test('home page: the headphones come apart while scrolling', async ({ page }) => {
+  await page.goto('/');
+  const apart = page.getByRole('region', { name: 'Разберём наушники' });
+  await expect(apart.getByRole('heading', { name: 'Динамик' })).toBeAttached();
+  // The visitor can walk through the whole section and reaches what comes after it.
+  await apart.scrollIntoViewIfNeeded();
+  await expect(apart.getByRole('link', { name: 'Открыть Bassline 700' })).toBeVisible();
+  await page.getByRole('heading', { name: 'Новинки' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('list', { name: 'Новинки' }).getByRole('link').first()).toBeVisible();
+  await expectNoSidewaysScroll(page);
+});

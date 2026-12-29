@@ -1,46 +1,38 @@
-/* Leans towards the mouse (lib/useTilt sets the custom properties). */
-.tilt {
+/* A photograph and its caption: the grey table of the picture is the only box here. */
+.card {
   display: flex;
   min-width: 0;
-  transform: perspective(1000px) rotateX(calc(var(--tilt-y, 0) * -4deg)) rotateY(calc(var(--tilt-x, 0) * 5deg));
 }
 
-.tilt[data-tilting] {
-  will-change: transform;
-}
-
-.card {
+.article {
   flex: 1 1 auto;
+  min-width: 0;
 }
 
-/* The Card itself is a shared component: layout lives on .inner (wrap, don't override). */
 .inner {
   position: relative;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-3);
+  min-width: 0;
   height: 100%;
-  padding: var(--space-2);
-  border-radius: inherit;
   container-type: inline-size;
-}
-
-@media (min-width: 640px) {
-  .inner {
-    padding: var(--space-3);
-  }
 }
 
 .media {
   position: relative;
   overflow: hidden;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 
-/* The product stands in front of its backdrop: it shifts against the lean and comes closer. */
 .media img {
-  transform: translate(calc(var(--tilt-x, 0) * 9px), calc(var(--tilt-y, 0) * 7px))
-    scale(calc(1 + var(--lift, 0) * 0.08));
+  transition: transform 500ms var(--ease-out);
+}
+
+/* One step closer to the product. */
+.inner:hover .media img {
+  transform: scale(1.06);
 }
 
 /* Above the stretched link so the heart and the compare toggle stay clickable. */
@@ -85,7 +77,6 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  padding: 0 var(--space-1) var(--space-1);
 }
 
 .category {

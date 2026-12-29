@@ -1,5 +1,7 @@
+import type { Object3D } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelSlug } from '../lib/productModels';
+import type * as GroundModule from './ground';
 import type * as Models from './models';
 import type { ProductModel } from './models';
 import { ProductScene } from './ProductScene';
@@ -10,22 +12,33 @@ import type * as Studio from './studio';
 /** The logic of both scenes without a graphics card: a renderer that only counts, small stand-in models. */
 const fake = vi.hoisted(() => ({
   models: [] as { slug: string; power: number }[],
+  /** Products that stand on the floor do not float; the others do. */
+  standing: [] as string[],
   render: vi.fn(),
 }));
 
 vi.mock('./studio', async (original) => {
-  const { Mesh, MeshBasicMaterial, PlaneGeometry, Group } = await import('three');
+  const { Group } = await import('three');
   return {
     ...(await original<typeof Studio>()),
     createRenderer: () => ({
       setPixelRatio: () => undefined,
       setSize: () => undefined,
-      compileAsync: () => Promise.resolve(),
-      render: fake.render,
     }),
     studioEnvironment: () => ({ dispose: () => undefined }),
     studioLights: () => new Group(),
-    contactShadow: () => new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ transparent: true })),
+  };
+});
+vi.mock('./ground', async (original) => {
+  const { Object3D } = await import('three');
+  return {
+    ...(await original<typeof GroundModule>()),
+    Ground: class {
+      mesh = new Object3D();
+      render = fake.render;
+      prepare = () => Promise.resolve();
+      setHalfWidth = () => undefined;
+    },
   };
 });
 vi.mock('./models', async (original) => {
@@ -40,7 +53,7 @@ vi.mock('./models', async (original) => {
         pose: { yaw: 0, pitch: 0, roll: 0 } as ProductModel['pose'],
         action: 'open',
         floor: -1,
-        footprint: [1, 1],
+        hover: fake.standing.includes(slug) ? 0 : 0.1,
         setPower: (value) => {
           made.power = value;
         },
@@ -56,6 +69,7 @@ let now: number;
 
 beforeEach(() => {
   fake.models = [];
+  fake.standing = [];
   vi.clearAllMocks();
   frames = [];
   now = 0;
@@ -76,14 +90,13 @@ function play(limit: number): number {
 }
 
 const canvas = new EventTarget() as OffscreenCanvas;
-const stage: Stage = { width: 800, height: 400, anchor: { x: 400, y: 200, size: 400 } };
+const stage: Stage = { width: 800, height: 400, pixelRatio: 1, anchor: { x: 400, y: 200, size: 400 } };
 
 describe('ShowcaseScene', () => {
   function create(still = false) {
     const events = { onReady: vi.fn(), onLost: vi.fn(), onSelect: vi.fn() };
     const scene = new ShowcaseScene({
       canvas,
-      pixelRatio: 1,
       slugs: SLUGS,
       initial: 0,
       still,
@@ -132,16 +145,22 @@ describe('ShowcaseScene', () => {
     expect(play(100)).toBe(100);
   });
 
-  it('brings the product under a click to the front', async () => {
+  it('rests while the product in front just stands there, with nobody else in the picture', async () => {
+    fake.standing = ['vega-pro-16'];
     const view = create();
     await ready(view);
-    play(300); // the others have taken their places
-    view.scene.pick(400, 200); // the one already in front
-    view.scene.pick(5, 5); // the wall
-    expect(view.onSelect).not.toHaveBeenCalled();
-    // From the right edge inwards: the first product is the next one on the ring.
-    for (let x = 800; x > 420 && view.onSelect.mock.calls.length === 0; x -= 10) view.scene.pick(x, 170);
-    expect(view.onSelect).toHaveBeenCalledWith(1);
+    expect(play(600)).toBeLessThan(600);
+    const shown = () => {
+      const scene = fake.render.mock.lastCall?.[1] as Object3D;
+      return scene.children.filter(({ type, visible }) => type === 'Group' && visible).length - 1; // the lights
+    };
+    expect(shown()).toBe(1);
+    // On the way to another product both are there; this one floats and keeps the scene awake.
+    view.scene.select(2);
+    play(20);
+    expect(shown()).toBeGreaterThan(1);
+    expect(play(600)).toBe(600);
+    expect(shown()).toBe(1);
   });
 
   it('jumps instead of turning for visitors who prefer less movement', async () => {
@@ -156,7 +175,7 @@ describe('ShowcaseScene', () => {
 describe('ProductScene', () => {
   it('tells what its switch does, and when the graphics card is gone', async () => {
     const events = { onReady: vi.fn(), onLost: vi.fn() };
-    const scene = new ProductScene({ canvas, pixelRatio: 1, slug: 'vega-14', still: false, ...events });
+    const scene = new ProductScene({ canvas, slug: 'vega-14', still: false, ...events });
     scene.setStage(stage);
     scene.setVisible(true);
     await vi.waitFor(() => {
@@ -171,7 +190,6 @@ describe('ProductScene', () => {
     const onReady = vi.fn();
     const scene = new ProductScene({
       canvas,
-      pixelRatio: 1,
       slug: 'vega-14',
       still,
       onReady,

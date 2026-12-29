@@ -1,5 +1,6 @@
 /** The thread that draws the 3D scenes. The page talks to it through SceneClient. */
 import onest from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
+import { AnatomyScene } from './AnatomyScene';
 import { ProductScene } from './ProductScene';
 import type { FromWorker, Scenes, SceneName, Start, ToWorker } from './protocol';
 import { ShowcaseScene } from './ShowcaseScene';
@@ -22,27 +23,23 @@ async function loadFont(): Promise<void> {
 
 async function open(start: Start): Promise<Scenes[SceneName]> {
   await loadFont();
-  const { canvas, pixelRatio, still, stage, visible } = start;
+  const { canvas, still, stage, visible } = start;
   const events = { onLost: () => scope.postMessage({ type: 'lost' }) };
-  const scene =
-    start.name === 'showcase'
-      ? new ShowcaseScene({
-          ...start.setup,
-          ...events,
-          canvas,
-          pixelRatio,
-          still,
-          onReady: () => scope.postMessage({ type: 'ready' }),
-          onSelect: (index) => scope.postMessage({ type: 'select', index }),
-        })
-      : new ProductScene({
-          ...start.setup,
-          ...events,
-          canvas,
-          pixelRatio,
-          still,
-          onReady: (action) => scope.postMessage({ type: 'ready', action }),
-        });
+  const context = { ...events, canvas, still };
+  const onReady = () => scope.postMessage({ type: 'ready' });
+  let scene: Scenes[SceneName];
+  if (start.name === 'showcase') {
+    const onSelect = (index: number) => scope.postMessage({ type: 'select', index });
+    scene = new ShowcaseScene({ ...start.setup, ...context, onReady, onSelect });
+  } else if (start.name === 'anatomy') {
+    scene = new AnatomyScene({ ...start.setup, ...context, onReady });
+  } else {
+    scene = new ProductScene({
+      ...start.setup,
+      ...context,
+      onReady: (action) => scope.postMessage({ type: 'ready', action }),
+    });
+  }
   scene.setStage(stage);
   scene.setVisible(visible);
   return scene;

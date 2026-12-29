@@ -28,5 +28,8 @@ export function createProductModel(slug: ModelSlug): ProductModel {
   return model;
 }
 
+/** The headphones built with their insides, for explode(). */
+export const createOpenHeadphones = (): ProductModel => bassline700({ apart: true });
+
 export { disposeObject } from './kit';
 export type { ModelAction, ModelPose, ProductModel } from './kit';
