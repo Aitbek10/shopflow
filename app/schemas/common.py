@@ -1,3 +1,4 @@
+from enum import StrEnum
 from typing import Annotated, Any, Generic, TypeVar
 
 from pydantic import AfterValidator, BaseModel, Field, field_validator
@@ -16,6 +17,18 @@ def reject_nul(value: Any) -> Any:
     if isinstance(value, str) and "\x00" in value:
         raise ValueError("must not contain NUL (\\u0000) characters")
     return value
+
+
+def blank_to_none(value: str | None) -> str | None:
+    """Optional texts: surrounding spaces do not count, and an empty text is no text."""
+    return (value.strip() or None) if value is not None else None
+
+
+class Lang(StrEnum):
+    """Languages of the storefront. Russian is the main one: every product has a Russian name."""
+
+    RU = "ru"
+    EN = "en"
 
 
 NulFreeStr = Annotated[str, AfterValidator(reject_nul)]

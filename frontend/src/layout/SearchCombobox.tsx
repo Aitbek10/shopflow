@@ -15,6 +15,7 @@ import { Icon } from '../ui/Icon';
 import { Input } from '../ui/Input';
 import { Price } from '../ui/Price';
 import { ProductImage } from '../ui/ProductImage';
+import { localName } from '../lib/localized';
 import styles from './SearchCombobox.module.css';
 import {
   SUGGEST_DEBOUNCE_MS,
@@ -46,7 +47,7 @@ export function SearchCombobox(props: SearchComboboxProps) {
 }
 
 function SearchComboboxField({ id, onSubmitted, initialValue }: SearchComboboxProps & { initialValue: string }) {
-  const { t, rich } = useI18n();
+  const { lang, t, rich } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const baseId = useId();
@@ -63,8 +64,8 @@ function SearchComboboxField({ id, onSubmitted, initialValue }: SearchComboboxPr
   const debounced = useDebouncedValue(term.slice(0, SUGGEST_QUERY_MAX), SUGGEST_DEBOUNCE_MS);
   const ready = term.length >= SUGGEST_MIN_CHARS && debounced.length >= SUGGEST_MIN_CHARS;
   const suggestQuery = useQuery({
-    queryKey: queryKeys.products.suggest(debounced.toLowerCase(), SUGGEST_LIMIT),
-    queryFn: ({ signal }) => catalogApi.suggestProducts(debounced, SUGGEST_LIMIT, signal),
+    queryKey: queryKeys.products.suggest(debounced.toLowerCase(), SUGGEST_LIMIT, lang),
+    queryFn: ({ signal }) => catalogApi.suggestProducts(debounced, SUGGEST_LIMIT, lang, signal),
     enabled: ready,
     staleTime: 5 * 60 * 1000,
     retry: false,
@@ -279,10 +280,10 @@ function SearchComboboxField({ id, onSubmitted, initialValue }: SearchComboboxPr
                           </span>
                           <span className={styles.optionText}>
                             <span className={styles.productName}>
-                              <Highlight text={option.product.name} query={highlight} />
+                              <Highlight text={localName(option.product)} query={highlight} />
                             </span>
                             {option.product.category ? (
-                              <span className={styles.optionMeta}>{option.product.category.name}</span>
+                              <span className={styles.optionMeta}>{localName(option.product.category)}</span>
                             ) : null}
                           </span>
                           <Price value={option.product.price} size="sm" className={styles.price} />
@@ -303,7 +304,7 @@ function SearchComboboxField({ id, onSubmitted, initialValue }: SearchComboboxPr
                           <span className={styles.optionText}>
                             <span>
                               <span className="visually-hidden">{t('search.categoryPrefix')}</span>{' '}
-                              <Highlight text={option.category.name} query={highlight} />
+                              <Highlight text={localName(option.category)} query={highlight} />
                             </span>
                           </span>
                         </div>
@@ -323,7 +324,12 @@ function SearchComboboxField({ id, onSubmitted, initialValue }: SearchComboboxPr
           </div>
         </div>
       </div>
-      <IconButton type="submit" variant="secondary" label={t('search.submit')} icon={<Icon name="search" size={18} />} />
+      <IconButton
+        type="submit"
+        variant="secondary"
+        label={t('search.submit')}
+        icon={<Icon name="search" size={18} />}
+      />
       <p role="status" className="visually-hidden">
         {status}
       </p>

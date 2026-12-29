@@ -3,6 +3,7 @@ import type { ModelSlug } from '../lib/productModels';
 import type * as Models from './models';
 import type { ProductModel } from './models';
 import { ProductScene } from './ProductScene';
+import type { Stage } from './protocol';
 import { ShowcaseScene } from './ShowcaseScene';
 import type * as Studio from './studio';
 
@@ -10,7 +11,6 @@ import type * as Studio from './studio';
 const fake = vi.hoisted(() => ({
   models: [] as { slug: string; power: number }[],
   render: vi.fn(),
-  dispose: vi.fn(),
 }));
 
 vi.mock('./studio', async (original) => {
@@ -21,9 +21,7 @@ vi.mock('./studio', async (original) => {
       setPixelRatio: () => undefined,
       setSize: () => undefined,
       compileAsync: () => Promise.resolve(),
-      forceContextLoss: () => undefined,
       render: fake.render,
-      dispose: fake.dispose,
     }),
     studioEnvironment: () => ({ dispose: () => undefined }),
     studioLights: () => new Group(),
@@ -62,26 +60,6 @@ beforeEach(() => {
   frames = [];
   now = 0;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
-  vi.stubGlobal('cancelAnimationFrame', () => {
-    frames = [];
-  });
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
-        queueMicrotask(() => callback([{ isIntersecting: true }]));
-      }
-      observe() {}
-      disconnect() {}
-    },
-  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -97,25 +75,23 @@ function play(limit: number): number {
   return limit;
 }
 
-function sized<T extends HTMLElement>(element: T): T {
-  Object.defineProperty(element, 'clientWidth', { value: 800 });
-  Object.defineProperty(element, 'clientHeight', { value: 400 });
-  element.getBoundingClientRect = () => new DOMRect(0, 0, 800, 400);
-  return element;
-}
+const canvas = new EventTarget() as OffscreenCanvas;
+const stage: Stage = { width: 800, height: 400, anchor: { x: 400, y: 200, size: 400 } };
 
 describe('ShowcaseScene', () => {
   function create(still = false) {
     const events = { onReady: vi.fn(), onLost: vi.fn(), onSelect: vi.fn() };
     const scene = new ShowcaseScene({
-      canvas: sized(document.createElement('canvas')),
-      anchor: sized(document.createElement('div')),
+      canvas,
+      pixelRatio: 1,
       slugs: SLUGS,
       initial: 0,
       still,
       backdrop: '#ffffff',
       ...events,
     });
+    scene.setStage(stage);
+    scene.setVisible(true);
     return { scene, ...events };
   }
   const ready = async (events: { onReady: () => void }) =>
@@ -124,9 +100,8 @@ describe('ShowcaseScene', () => {
       expect(events.onReady).toHaveBeenCalled();
     });
 
-  it('survives a swipe before the models are built', async () => {
+  it('survives a swipe before the first frame', async () => {
     const view = create();
-    expect(fake.models).toHaveLength(0);
     view.scene.drag(-400);
     view.scene.release(-900);
     expect(view.onSelect).toHaveBeenCalledTimes(1);
@@ -137,8 +112,6 @@ describe('ShowcaseScene', () => {
     // The first frame is already that product: it is switched on, the others are not.
     await ready(view);
     expect(fake.models.filter(({ power }) => power === 1).map(({ slug }) => slug)).toEqual([SLUGS[picked]]);
-    view.scene.dispose();
-    expect(fake.dispose).toHaveBeenCalledTimes(1);
   });
 
   it('rests when it is stopped, but only after a new backdrop colour has arrived', async () => {
@@ -157,7 +130,18 @@ describe('ShowcaseScene', () => {
 
     view.scene.setCalm(false);
     expect(play(100)).toBe(100);
-    view.scene.dispose();
+  });
+
+  it('brings the product under a click to the front', async () => {
+    const view = create();
+    await ready(view);
+    play(300); // the others have taken their places
+    view.scene.pick(400, 200); // the one already in front
+    view.scene.pick(5, 5); // the wall
+    expect(view.onSelect).not.toHaveBeenCalled();
+    // From the right edge inwards: the first product is the next one on the ring.
+    for (let x = 800; x > 420 && view.onSelect.mock.calls.length === 0; x -= 10) view.scene.pick(x, 170);
+    expect(view.onSelect).toHaveBeenCalledWith(1);
   });
 
   it('jumps instead of turning for visitors who prefer less movement', async () => {
@@ -166,20 +150,35 @@ describe('ShowcaseScene', () => {
     view.scene.select(3);
     expect(play(100)).toBeLessThan(5);
     expect(fake.models[3].power).toBe(1);
-    view.scene.dispose();
   });
 });
 
 describe('ProductScene', () => {
+  it('tells what its switch does, and when the graphics card is gone', async () => {
+    const events = { onReady: vi.fn(), onLost: vi.fn() };
+    const scene = new ProductScene({ canvas, pixelRatio: 1, slug: 'vega-14', still: false, ...events });
+    scene.setStage(stage);
+    scene.setVisible(true);
+    await vi.waitFor(() => {
+      play(1);
+      expect(events.onReady).toHaveBeenCalledWith('open');
+    });
+    canvas.dispatchEvent(new Event('webglcontextlost'));
+    expect(events.onLost).toHaveBeenCalledTimes(1);
+  });
+
   async function create(still: boolean) {
     const onReady = vi.fn();
     const scene = new ProductScene({
-      canvas: sized(document.createElement('canvas')),
+      canvas,
+      pixelRatio: 1,
       slug: 'vega-14',
       still,
       onReady,
       onLost: vi.fn(),
     });
+    scene.setStage(stage);
+    scene.setVisible(true);
     await vi.waitFor(() => {
       play(1);
       expect(onReady).toHaveBeenCalled();
@@ -197,7 +196,6 @@ describe('ProductScene', () => {
     scene.setPower(true);
     play(2000);
     expect(fake.models[0].power).toBeCloseTo(1, 3);
-    scene.dispose();
   });
 
   it('keeps turning after a flick, and stays where it was held', async () => {
@@ -208,6 +206,5 @@ describe('ProductScene', () => {
     scene.drag(40, 0, 0.016);
     scene.release(true);
     expect(play(2000)).toBeLessThan(flicked);
-    scene.dispose();
   });
 });

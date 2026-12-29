@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n/admin';
 import { formatMoney, formatNumber, toNumber } from '../../lib/format';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { localName } from '../../lib/localized';
 import {
   EmptyState,
   ErrorState,
@@ -135,10 +136,10 @@ function TopProducts({ stats }: { stats: SalesStats }) {
                 {index + 1}
               </span>
               {product.product_id !== null ? (
-                <Link to={`/admin/products/${product.product_id}`}>{product.name}</Link>
+                <Link to={`/admin/products/${product.product_id}`}>{localName(product)}</Link>
               ) : (
                 <span>
-                  {product.name} <span className={tableCell.muted}>{t('adminStats.deletedProduct')}</span>
+                  {localName(product)} <span className={tableCell.muted}>{t('adminStats.deletedProduct')}</span>
                 </span>
               )}
             </th>

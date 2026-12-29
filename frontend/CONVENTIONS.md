@@ -36,7 +36,7 @@ src/
   ui/         design-system components, exported from src/ui/index.ts
   styles/     tokens.css (design tokens), global.css (reset + utilities)
   test/       renderWithProviders, fixtures, fetchMock, setup
-  three/      3D scenes: models/, studio (camera, light), FrameLoop, ProductScene, ShowcaseScene
+  three/      3D: SceneClient (the page's end), scene.worker (draws), ProductScene, ShowcaseScene, FrameLoop, studio, models/
   pages/
     storefront/  HomePage, CatalogPage, ProductPage, ComparePage,
                  NotFoundPage
@@ -282,8 +282,12 @@ always render `ProductImage` with `src={product.image_url}` and `categorySlug={p
 
 ### Movement and 3D
 
-* Import three.js only from `src/three/`, and `src/three/*Scene.ts` only with a dynamic `import()` after `whenIdle()`:
-  the 3D chunk must never delay the page. The main bundle may use `lib/productModels.ts` and `three/support.ts`.
+* 3D runs in a worker (`three/scene.worker.ts`), so its code never blocks the main thread. Pages use only `three/SceneClient.ts`,
+  `three/support.ts` and `lib/productModels.ts`; three.js, the scenes and the models are imported only inside `src/three/`.
+* A worker has no `document` and cannot measure anything: sizes, visibility and pointer movements come through
+  `SceneClient` (`three/protocol.ts` lists the messages). Textures are drawn on an `OffscreenCanvas`.
+* A canvas is handed over once and for good: after `whenIdle()` (StrictMode runs effects twice), and with a new `key`
+  whenever the scene is created again.
 * 3D is a bonus: every scene has a picture under it and the page works fully without WebGL (`canUse3D()`, `onLost`).
 * JavaScript movement goes through `Spring` (`lib/motion.ts`), never "add a bit per frame": the speed must not depend
   on the frame rate. Scenes return `false` from `frame()` when nothing moves, so the loop can rest.
@@ -345,4 +349,5 @@ it('filters by category', async () => {
 * A number with a noun is a plural key with `count`. After «до» / «не более» Russian needs the genitive ("до 4 товаров"):
   write such a text out with a `{max}` parameter instead of inserting a plural.
 * The language is the visitor's choice (`shopflow.lang`) or the browser language: Russian for `ru*`, English otherwise.
-  Data from the API (product names, descriptions, categories, reviews) is not translated.
+* Texts of the catalog come from the API in both languages (`name`, `name_en`, ...). Never render `product.name` directly:
+  use `localName()`, `localDescription()`, `localSpec()`, `localProductName()` from `lib/localized.ts`. Reviews are not translated.

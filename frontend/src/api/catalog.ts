@@ -1,3 +1,4 @@
+import type { Lang } from '../i18n';
 import { request } from './client';
 import type {
   CategoryCreate,
@@ -45,10 +46,7 @@ export function deleteCategory(id: number): Promise<void> {
  * GET /products (Page). Filters: q, category_id, category_slug, min_price, max_price,
  * in_stock, sort (newest|price_asc|price_desc|name), limit (<=100), offset, include_inactive (admin).
  */
-export function listProducts(
-  params: ProductListParams = {},
-  signal?: AbortSignal,
-): Promise<Page<ProductRead>> {
+export function listProducts(params: ProductListParams = {}, signal?: AbortSignal): Promise<Page<ProductRead>> {
   return request<Page<ProductRead>>('/products', { query: params, signal });
 }
 
@@ -75,11 +73,16 @@ export function getProductsByIds(ids: readonly number[], signal?: AbortSignal): 
 }
 
 /**
- * GET /products/suggest?q=&limit= (q 1..100 chars, limit 1..10): search-as-you-type suggestions with
- * keyboard-layout and typo correction (`did_you_mean`).
+ * GET /products/suggest?q=&limit=&lang= (q 1..100 chars, limit 1..10): search-as-you-type suggestions with
+ * keyboard-layout and typo correction (`did_you_mean`, a product name in `lang`).
  */
-export function suggestProducts(q: string, limit = 6, signal?: AbortSignal): Promise<SearchSuggestions> {
-  return request<SearchSuggestions>('/products/suggest', { query: { q, limit }, signal });
+export function suggestProducts(
+  q: string,
+  limit = 6,
+  lang: Lang = 'ru',
+  signal?: AbortSignal,
+): Promise<SearchSuggestions> {
+  return request<SearchSuggestions>('/products/suggest', { query: { q, limit, lang }, signal });
 }
 
 /** GET /products/slug/{slug} (404 for inactive products unless admin). */

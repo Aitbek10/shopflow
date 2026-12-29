@@ -11,9 +11,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { nearestAngle, Spring } from '../lib/motion';
-import type { ModelSlug } from '../lib/productModels';
 import { FrameLoop } from './FrameLoop';
-import { createProductModel, disposeObject, type ProductModel } from './models';
+import type { SceneContext, SceneSetup, Stage } from './protocol';
+import { createProductModel, type ProductModel } from './models';
 import { clamp01, lerp, smoothstep } from './models/kit';
 import { contactShadow, createRenderer, HOVER, productCamera, studioEnvironment, studioLights } from './studio';
 
@@ -32,25 +32,16 @@ interface Exhibit {
   delay: number;
 }
 
-export interface ShowcaseSceneOptions {
-  canvas: HTMLCanvasElement;
-  /** Square element the chosen product is centred in (the poster fills exactly this box). */
-  anchor: HTMLElement;
-  slugs: readonly ModelSlug[];
-  initial: number;
-  still: boolean;
-  /** Colour of the backdrop: products on the far side of the ring dissolve into it. */
-  backdrop: string;
-  onReady: () => void;
-  onLost: () => void;
-  /** The visitor turned the ring to another product. */
-  onSelect: (index: number) => void;
-}
+export type ShowcaseSceneOptions = SceneContext &
+  SceneSetup['showcase'] & {
+    onReady: () => void;
+    onLost: () => void;
+    /** The visitor turned the ring to another product. */
+    onSelect: (index: number) => void;
+  };
 
 /** The backdrop is lit from above, so the wall behind the products is a little lighter than its colour. */
 const wallColor = (color: string) => new Color(color).lerp(new Color(0xffffff), 0.06);
-
-const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** The home page scene: a ring of products; the one in front comes to life. */
 export class ShowcaseScene {
@@ -70,12 +61,12 @@ export class ShowcaseScene {
   private readonly scroll = new Spring(0, 11);
   /** 1 = products float and glow, 0 = everything stands still. */
   private readonly life = new Spring(1, 3);
+  private stage: Stage = { width: 0, height: 0, anchor: { x: 0, y: 0, size: 0 } };
   private index: number;
   private dragging = false;
   private clock = 0;
   private ready = false;
   private shown = false;
-  private disposed = false;
 
   constructor(options: ShowcaseSceneOptions) {
     this.options = options;
@@ -96,12 +87,22 @@ export class ShowcaseScene {
     this.scene.add(studioLights());
 
     this.loop = new FrameLoop({
-      canvas: options.canvas,
       renderer: this.renderer,
+      pixelRatio: options.pixelRatio,
       resize: this.resize,
       frame: this.frame,
     });
     void this.start();
+  }
+
+  /** The chosen product is centred in `stage.anchor` (the poster fills exactly this box). */
+  setStage(stage: Stage): void {
+    this.stage = stage;
+    this.loop.setSize(stage.width, stage.height);
+  }
+
+  setVisible(visible: boolean): void {
+    this.loop.setVisible(visible);
   }
 
   select(index: number): void {
@@ -152,20 +153,19 @@ export class ShowcaseScene {
     const flick = Math.abs(speed) > 350 ? -Math.sign(speed) * 0.45 : 0;
     const slot = Math.round(this.ring.target / this.step + flick);
     this.ring.target = slot * this.step;
-    // Not the number of exhibits: a quick visitor swipes while they are still being built.
     this.choose(MathUtils.euclideanModulo(slot, this.options.slugs.length));
     this.loop.wake();
   }
 
   /** Picks the product under a click, if any. Coordinates are CSS pixels inside the canvas. */
   pick(x: number, y: number): void {
-    const { clientWidth, clientHeight } = this.options.canvas;
-    const reach = this.options.anchor.clientWidth * 0.3;
+    const { width, height, anchor } = this.stage;
+    const reach = anchor.size * 0.3;
     let best = -1;
     let bestDistance = Infinity;
     this.exhibits.forEach(({ holder }, i) => {
       const point = holder.position.clone().project(this.camera);
-      const distance = Math.hypot(((point.x + 1) / 2) * clientWidth - x, ((1 - point.y) / 2) * clientHeight - y);
+      const distance = Math.hypot(((point.x + 1) / 2) * width - x, ((1 - point.y) / 2) * height - y);
       if (distance < reach && distance < bestDistance) {
         best = i;
         bestDistance = distance;
@@ -176,16 +176,6 @@ export class ShowcaseScene {
     this.options.onSelect(best);
   }
 
-  dispose(): void {
-    this.disposed = true;
-    this.options.canvas.removeEventListener('webglcontextlost', this.lost);
-    this.loop.dispose();
-    this.scene.environment?.dispose();
-    disposeObject(this.scene);
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-  }
-
   private choose(index: number): void {
     if (index === this.index) return;
     this.index = index;
@@ -194,10 +184,7 @@ export class ShowcaseScene {
 
   private async start(): Promise<void> {
     const { slugs, initial, still } = this.options;
-    // One model per task: building all of them at once would freeze scrolling for a moment.
     for (const [i, slug] of slugs.entries()) {
-      await nextFrame();
-      if (this.disposed) return;
       const model = createProductModel(slug);
       const holder = new Group();
       holder.add(model.root);
@@ -213,7 +200,6 @@ export class ShowcaseScene {
     }
     this.place(0);
     await this.renderer.compileAsync(this.scene, this.camera);
-    if (this.disposed) return;
     // The first frame replaces the picture: it shows the product chosen while the models were being built.
     if (!this.dragging) this.ring.snap();
     this.exhibits[this.index].entry.snap();
@@ -221,21 +207,15 @@ export class ShowcaseScene {
     this.loop.wake();
   }
 
-  private readonly lost = (event: Event): void => {
-    event.preventDefault();
-    if (!this.disposed) this.options.onLost();
-  };
+  private readonly lost = (): void => this.options.onLost();
 
   /** Fits the camera so that the front product fills the anchor box, wherever the layout puts it. */
   private readonly resize = (width: number, height: number): void => {
-    const canvas = this.options.canvas.getBoundingClientRect();
-    const box = this.options.anchor.getBoundingClientRect();
-    if (box.width === 0) return;
+    const { x, y, size } = this.stage.anchor;
+    if (size === 0) return;
     const poster = Math.tan(MathUtils.degToRad(productCamera().fov / 2));
-    this.camera.fov = MathUtils.radToDeg(Math.atan((poster * height) / box.width)) * 2;
+    this.camera.fov = MathUtils.radToDeg(Math.atan((poster * height) / size)) * 2;
     this.camera.aspect = width / height;
-    const x = box.left + box.width / 2 - canvas.left;
-    const y = box.top + box.height / 2 - canvas.top;
     this.camera.setViewOffset(width, height, width / 2 - x, height / 2 - y, width, height);
   };
 

@@ -9,6 +9,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { useCategories } from '../../layout/useCategories';
+import { localName } from '../../lib/localized';
 import {
   Badge,
   Button,
@@ -107,7 +108,7 @@ export default function AdminProductsPage() {
       queryClient.removeQueries({ queryKey: queryKeys.products.detail(product.id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-      toast.success(translate('adminProducts.deleted', { name: product.name }));
+      toast.success(translate('adminProducts.deleted', { name: localName(product) }));
       if (data && data.items.length === 1 && page > 1) setPage(page - 1);
     },
     onError: (error) => {
@@ -121,7 +122,7 @@ export default function AdminProductsPage() {
     update({ q: null, category: null, stock: null });
   };
 
-  const categoryOptions = (categories.data ?? []).map((c) => ({ value: String(c.id), label: c.name }));
+  const categoryOptions = (categories.data ?? []).map((c) => ({ value: String(c.id), label: localName(c) }));
 
   let content;
   if (productsQuery.isError && !data) {
@@ -209,7 +210,7 @@ export default function AdminProductsPage() {
                     </span>
                     <span className={shared.nameText}>
                       <Link to={`/admin/products/${product.id}`} className={shared.nameLink}>
-                        {product.name}
+                        {localName(product)}
                       </Link>
                       <span className={shared.mono}>{product.slug}</span>
                     </span>
@@ -217,7 +218,7 @@ export default function AdminProductsPage() {
                 </td>
                 <td>
                   {product.category ? (
-                    product.category.name
+                    localName(product.category)
                   ) : (
                     <span className={tableCell.muted}>{t('adminProducts.noCategory')}</span>
                   )}
@@ -252,12 +253,12 @@ export default function AdminProductsPage() {
                     variant="secondary"
                     size="sm"
                     iconLeft={<Icon name="edit" size={16} />}
-                    aria-label={t('adminProducts.editNamed', { name: product.name })}
+                    aria-label={t('adminProducts.editNamed', { name: localName(product) })}
                   >
                     {t('common.edit')}
                   </LinkButton>
                   <IconButton
-                    label={t('adminProducts.deleteNamed', { name: product.name })}
+                    label={t('adminProducts.deleteNamed', { name: localName(product) })}
                     icon={<Icon name="trash" size={18} />}
                     size="sm"
                     onClick={() => setToDelete(product)}
@@ -358,7 +359,7 @@ export default function AdminProductsPage() {
         open={toDelete !== null}
         tone="danger"
         title={t('adminProducts.deleteTitle')}
-        message={toDelete ? t('adminProducts.deleteText', { name: toDelete.name }) : undefined}
+        message={toDelete ? t('adminProducts.deleteText', { name: localName(toDelete) }) : undefined}
         confirmLabel={t('common.delete')}
         loading={remove.isPending}
         onConfirm={() => toDelete && remove.mutate(toDelete)}

@@ -15,6 +15,7 @@ import { Icon, type IconName } from '../ui/Icon';
 import { Menu, type MenuItem } from '../ui/Menu';
 import { useToast } from '../ui/toastContext';
 import { useBodyScrollLock, useFocusTrap } from '../ui/useFocusTrap';
+import { localName } from '../lib/localized';
 import styles from './Header.module.css';
 import { LanguageSwitch } from './LanguageSwitch';
 import { SearchCombobox } from './SearchCombobox';
@@ -50,7 +51,7 @@ function CategoryNav() {
                 className={cn(styles.catLink, active === c.slug && styles.catLinkActive)}
                 aria-current={active === c.slug ? 'page' : undefined}
               >
-                {c.name}
+                {localName(c)}
               </Link>
             </li>
           ))}
@@ -150,7 +151,11 @@ function AccountMenu() {
   const doLogout = useLogout();
 
   if (status === 'loading') {
-    return <span className={styles.accountTrigger} aria-hidden="true"><Icon name="user" size={20} /></span>;
+    return (
+      <span className={styles.accountTrigger} aria-hidden="true">
+        <Icon name="user" size={20} />
+      </span>
+    );
   }
 
   if (!user) {
@@ -244,7 +249,14 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
   return createPortal(
     <>
       <div className={styles.overlay} onClick={onClose} aria-hidden="true" />
-      <div ref={ref} className={styles.drawer} role="dialog" aria-modal="true" aria-label={t('layout.menu')} tabIndex={-1}>
+      <div
+        ref={ref}
+        className={styles.drawer}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('layout.menu')}
+        tabIndex={-1}
+      >
         <div className={styles.drawerHeader}>
           <Link to="/" className={styles.logo} onClick={onClose}>
             <span className={styles.logoMark}>
@@ -281,7 +293,7 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
                 onClick={onClose}
               >
                 <Icon name="tag" size={20} />
-                {c.name}
+                {localName(c)}
               </Link>
             ))}
           </nav>
@@ -303,7 +315,9 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
               <>
                 <DrawerLink to="/account" icon="user" label={t('common.myProfile')} onNavigate={onClose} />
                 <DrawerLink to="/account/orders" icon="package" label={t('common.myOrders')} onNavigate={onClose} />
-                {isAdmin ? <DrawerLink to="/admin" icon="shield" label={t('common.adminPanel')} onNavigate={onClose} /> : null}
+                {isAdmin ? (
+                  <DrawerLink to="/admin" icon="shield" label={t('common.adminPanel')} onNavigate={onClose} />
+                ) : null}
                 <button
                   type="button"
                   className={styles.drawerLink}

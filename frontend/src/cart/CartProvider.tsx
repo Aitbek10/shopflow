@@ -8,6 +8,7 @@ import { translate } from '../i18n';
 import { multiplyMoney, toDecimalString, toNumber } from '../lib/format';
 import { queryKeys } from '../lib/queryKeys';
 import { STORAGE_KEYS } from '../lib/storage';
+import { localName } from '../lib/localized';
 import { useToast } from '../ui/toastContext';
 import { CartContext, type AddToCartResult, type CartContextValue, type CartLine } from './CartContext';
 import { getCategoryHint, rememberCategoryHint } from './categoryHints';
@@ -39,7 +40,7 @@ function recomputeCart(items: CartRead['items']): CartRead {
 }
 
 function names(items: GuestCartItem[]): string {
-  return items.map((i) => translate('common.quoted', { text: i.product.name })).join(', ');
+  return items.map((i) => translate('common.quoted', { text: localName(i.product) })).join(', ');
 }
 
 export interface CartProviderProps {
@@ -206,8 +207,10 @@ export function CartProvider({ children, initialGuestItems }: CartProviderProps)
         return;
       }
       if (quantity <= 0) {
-        await runServer(productId, () => cartApi.removeCartItem(productId), (c) =>
-          recomputeCart(c.items.filter((i) => i.product_id !== productId)),
+        await runServer(
+          productId,
+          () => cartApi.removeCartItem(productId),
+          (c) => recomputeCart(c.items.filter((i) => i.product_id !== productId)),
         );
         return;
       }
@@ -215,8 +218,10 @@ export function CartProvider({ children, initialGuestItems }: CartProviderProps)
       const line = cart?.items.find((i) => i.product_id === productId);
       const max = line ? Math.max(1, maxQuantityFor(line.product.stock)) : 100;
       const next = Math.min(Math.max(1, Math.trunc(quantity)), max);
-      await runServer(productId, () => cartApi.updateCartItem(productId, next), (c) =>
-        recomputeCart(c.items.map((i) => (i.product_id === productId ? { ...i, quantity: next } : i))),
+      await runServer(
+        productId,
+        () => cartApi.updateCartItem(productId, next),
+        (c) => recomputeCart(c.items.map((i) => (i.product_id === productId ? { ...i, quantity: next } : i))),
       );
     },
     [isServer, updateGuest, queryClient, runServer],
@@ -228,8 +233,10 @@ export function CartProvider({ children, initialGuestItems }: CartProviderProps)
         updateGuest((items) => removeGuestItem(items, productId));
         return;
       }
-      await runServer(productId, () => cartApi.removeCartItem(productId), (c) =>
-        recomputeCart(c.items.filter((i) => i.product_id !== productId)),
+      await runServer(
+        productId,
+        () => cartApi.removeCartItem(productId),
+        (c) => recomputeCart(c.items.filter((i) => i.product_id !== productId)),
       );
     },
     [isServer, updateGuest, runServer],
@@ -240,7 +247,11 @@ export function CartProvider({ children, initialGuestItems }: CartProviderProps)
       updateGuest(() => []);
       return;
     }
-    await runServer(null, () => cartApi.clearCart(), () => recomputeCart([]));
+    await runServer(
+      null,
+      () => cartApi.clearCart(),
+      () => recomputeCart([]),
+    );
   }, [isServer, updateGuest, runServer]);
 
   const value = useMemo<CartContextValue>(() => {
@@ -290,8 +301,21 @@ export function CartProvider({ children, initialGuestItems }: CartProviderProps)
       remove,
       clear,
     };
-  }, [isServer, canMerge, serverCart, guestItems, cartPending, cartIsError, cartError, refetchCart, pending, add, setQuantity, remove, clear]);
+  }, [
+    isServer,
+    canMerge,
+    serverCart,
+    guestItems,
+    cartPending,
+    cartIsError,
+    cartError,
+    refetchCart,
+    pending,
+    add,
+    setQuantity,
+    remove,
+    clear,
+  ]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
-

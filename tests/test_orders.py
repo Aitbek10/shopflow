@@ -77,6 +77,7 @@ def test_checkout_success(client, db, user, user_headers, create_product):
         mug.id: {
             "product_id": mug.id,
             "product_name": "Mug",
+            "product_name_en": None,
             "unit_price": "19.99",
             "quantity": 2,
             "subtotal": "39.98",
@@ -84,6 +85,7 @@ def test_checkout_success(client, db, user, user_headers, create_product):
         tea.id: {
             "product_id": tea.id,
             "product_name": "Tea",
+            "product_name_en": None,
             "unit_price": "5.50",
             "quantity": 3,
             "subtotal": "16.50",
@@ -196,6 +198,7 @@ def test_product_deletion_keeps_order_item_snapshot(client, db, user_headers, cr
         {
             "product_id": None,
             "product_name": "Mug",
+            "product_name_en": None,
             "unit_price": "19.99",
             "quantity": 2,
             "subtotal": "39.98",

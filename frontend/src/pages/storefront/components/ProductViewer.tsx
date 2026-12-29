@@ -6,7 +6,7 @@ import { productTransitionDone } from '../../../lib/productTransition';
 import { usePrefersReducedMotion } from '../../../lib/usePrefersReducedMotion';
 import { whenIdle } from '../../../lib/whenIdle';
 import type { ModelAction } from '../../../three/models';
-import type { ProductScene } from '../../../three/ProductScene';
+import { SceneClient } from '../../../three/SceneClient';
 import { Button, Icon, IconButton } from '../../../ui';
 import styles from './ProductViewer.module.css';
 
@@ -36,7 +36,7 @@ export function ProductViewer({ slug, name }: ProductViewerProps) {
   const { t } = useI18n();
   const still = usePrefersReducedMotion();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const scene = useRef<ProductScene | null>(null);
+  const scene = useRef<SceneClient<'product'> | null>(null);
   const pointer = useRef<{ id: number; x: number; y: number; time: number } | null>(null);
   const [action, setAction] = useState<ModelAction | null>(null);
   const [inUse, setInUse] = useState(true);
@@ -44,35 +44,29 @@ export function ProductViewer({ slug, name }: ProductViewerProps) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (failed) return undefined;
     let cancelled = false;
-    void Promise.all([import('../../../three/ProductScene'), productTransitionDone().then(() => whenIdle())])
-      .then(([{ ProductScene: Scene }]) => {
+    const client = new SceneClient({
+      name: 'product',
+      onReady: (message) => setAction(message.action ?? null),
+      onLost: () => setFailed(true),
+    });
+    void productTransitionDone()
+      .then(() => whenIdle())
+      .then(() => {
         if (cancelled || !canvas.current) return;
-        const created = new Scene({
-          canvas: canvas.current,
-          slug,
-          still,
-          onReady: () => setAction(created.action),
-          onLost: () => {
-            scene.current?.dispose();
-            scene.current = null;
-            setFailed(true);
-          },
-        });
-        scene.current = created;
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
+        client.start({ canvas: canvas.current, still, setup: { slug } });
+        scene.current = client;
       });
     return () => {
       cancelled = true;
-      scene.current?.dispose();
+      client.dispose();
       scene.current = null;
       // The picture is back until the next scene has drawn its first frame.
       setAction(null);
       setInUse(true);
     };
-  }, [slug, still]);
+  }, [slug, still, failed]);
 
   if (failed) return null;
 
@@ -85,12 +79,13 @@ export function ProductViewer({ slug, name }: ProductViewerProps) {
   const onPointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
     const from = pointer.current;
     if (from?.id === event.pointerId) {
-      scene.current?.drag(event.clientX - from.x, event.clientY - from.y, (event.timeStamp - from.time) / 1000);
+      scene.current?.call('drag', event.clientX - from.x, event.clientY - from.y, (event.timeStamp - from.time) / 1000);
       pointer.current = { id: from.id, x: event.clientX, y: event.clientY, time: event.timeStamp };
       setTouched(true);
     } else if (event.pointerType === 'mouse') {
       const box = event.currentTarget.getBoundingClientRect();
-      scene.current?.look(
+      scene.current?.call(
+        'look',
         ((event.clientX - box.left) / box.width) * 2 - 1,
         ((event.clientY - box.top) / box.height) * 2 - 1,
       );
@@ -100,11 +95,11 @@ export function ProductViewer({ slug, name }: ProductViewerProps) {
     const from = pointer.current;
     if (from?.id !== event.pointerId) return;
     pointer.current = null;
-    scene.current?.release(event.timeStamp - from.time > HELD_MS);
+    scene.current?.call('release', event.timeStamp - from.time > HELD_MS);
   };
   const turn = (angle: number) => {
     setTouched(true);
-    scene.current?.turn(angle);
+    scene.current?.call('turn', angle);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -112,7 +107,7 @@ export function ProductViewer({ slug, name }: ProductViewerProps) {
     turn(event.key === 'ArrowLeft' ? -TURN : TURN);
   };
   const toggle = () => {
-    scene.current?.setPower(!inUse);
+    scene.current?.call('setPower', !inUse);
     setInUse(!inUse);
   };
 
@@ -124,7 +119,7 @@ export function ProductViewer({ slug, name }: ProductViewerProps) {
       aria-label={t('product.view3d', { name })}
     >
       <canvas
-        // A disposed scene leaves its canvas without a context: the next one needs a new element.
+        // A canvas is handed over to its scene for good: the next one needs a new element.
         key={`${slug}-${still}`}
         ref={canvas}
         className={styles.canvas}
@@ -133,7 +128,7 @@ export function ProductViewer({ slug, name }: ProductViewerProps) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        onPointerLeave={() => scene.current?.look(0, 0)}
+        onPointerLeave={() => scene.current?.call('look', 0, 0)}
       />
       {action ? (
         <div className={styles.controls} onKeyDown={onKeyDown}>

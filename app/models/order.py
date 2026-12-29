@@ -107,6 +107,7 @@ class OrderItem(Base):
         ForeignKey("products.id", ondelete="SET NULL"), index=True
     )
     product_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    product_name_en: Mapped[str | None] = mapped_column(String(200))
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
 

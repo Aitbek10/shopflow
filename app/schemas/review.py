@@ -70,6 +70,7 @@ class ReviewAdminRead(BaseModel):
     id: int
     product_id: int
     product_name: str
+    product_name_en: str | None = None
     product_slug: str
     user_id: int
     author_email: str

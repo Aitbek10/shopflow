@@ -114,9 +114,27 @@ def test_sales_statistics(db, add_order, create_product):
         "cancelled": 1,
     }
     assert stats["top_products"] == [
-        {"product_id": phone.id, "name": "Phone", "quantity": 2, "revenue": "2000.00"},
-        {"product_id": case.id, "name": "Case", "quantity": 3, "revenue": "150.00"},
-        {"product_id": None, "name": "Old cable (deleted)", "quantity": 2, "revenue": "70.00"},
+        {
+            "product_id": phone.id,
+            "name": "Phone",
+            "name_en": None,
+            "quantity": 2,
+            "revenue": "2000.00",
+        },
+        {
+            "product_id": case.id,
+            "name": "Case",
+            "name_en": None,
+            "quantity": 3,
+            "revenue": "150.00",
+        },
+        {
+            "product_id": None,
+            "name": "Old cable (deleted)",
+            "name_en": None,
+            "quantity": 2,
+            "revenue": "70.00",
+        },
     ]
 
 

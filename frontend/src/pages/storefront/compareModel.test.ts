@@ -42,4 +42,12 @@ describe('compare model', () => {
     expect(valuesAreSame([null, null])).toBe(true);
     expect(valuesAreSame(['only one'])).toBe(true);
   });
+
+  it('shows the translated rows, still matched by the main name', () => {
+    const translated = { specs: [{ name: 'Вес', value: '1 кг', name_en: 'Weight', value_en: '1 kg' }] };
+    const partly = { specs: [{ name: 'вес', value: '2 кг' }] };
+    expect(buildSpecRows([translated, partly], 'en')).toEqual([
+      { key: 'вес', name: 'Weight', values: ['1 kg', '2 кг'] },
+    ]);
+  });
 });

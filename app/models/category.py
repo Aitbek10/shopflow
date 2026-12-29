@@ -17,5 +17,8 @@ class Category(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     slug: Mapped[str] = mapped_column(String(140), unique=True, index=True, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
+    # English texts, NULL = not translated (see Product.name_en).
+    name_en: Mapped[str | None] = mapped_column(String(120))
+    description_en: Mapped[str | None] = mapped_column(Text)
 
     products: Mapped[list["Product"]] = relationship(back_populates="category")

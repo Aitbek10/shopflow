@@ -15,6 +15,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import { recordRecentlyViewed } from '../../lib/recentlyViewed';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { canUse3D } from '../../three/support';
+import { localDescription, localName, localSpec } from '../../lib/localized';
 import {
   Alert,
   Breadcrumbs,
@@ -58,7 +59,13 @@ export default function ProductPage() {
   const { t } = useI18n();
   const { slug = '' } = useParams();
   const queryClient = useQueryClient();
-  const { data: product, isError, error, refetch, isFetching } = useQuery<ProductRead, Error, ProductRead, ReturnType<typeof queryKeys.products.bySlug>>({
+  const {
+    data: product,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery<ProductRead, Error, ProductRead, ReturnType<typeof queryKeys.products.bySlug>>({
     queryKey: queryKeys.products.bySlug(slug),
     queryFn: ({ signal }) => catalogApi.getProductBySlug(slug, signal),
     placeholderData: () => findCachedProduct(queryClient, slug),
@@ -66,16 +73,12 @@ export default function ProductPage() {
   });
 
   const notFound = slug === '' || (isError && isNotFound(error));
-  useDocumentTitle(notFound ? t('product.notFoundTitle') : (product?.name ?? t('product.product')));
+  useDocumentTitle(notFound ? t('product.notFoundTitle') : product ? localName(product) : t('product.product'));
 
   if (notFound) {
     return (
       <div className="container page">
-        <NotFoundState
-          icon="box"
-          title={t('product.notFoundTitle')}
-          description={t('product.notFoundText')}
-        />
+        <NotFoundState icon="box" title={t('product.notFoundTitle')} description={t('product.notFoundText')} />
       </div>
     );
   }
@@ -83,12 +86,7 @@ export default function ProductPage() {
   if (isError && !product) {
     return (
       <div className="container page">
-        <ErrorState
-          title={t('product.loadError')}
-          error={error}
-          onRetry={() => void refetch()}
-          retrying={isFetching}
-        />
+        <ErrorState title={t('product.loadError')} error={error} onRetry={() => void refetch()} retrying={isFetching} />
       </div>
     );
   }
@@ -139,10 +137,10 @@ function ProductDetails({ product }: { product: ProductRead }) {
     { label: t('common.home'), to: '/' },
     { label: t('common.catalog'), to: '/catalog' },
   ];
-  if (category) breadcrumbs.push({ label: category.name, to: catalogUrl({ category: category.slug }) });
-  breadcrumbs.push({ label: product.name });
+  if (category) breadcrumbs.push({ label: localName(category), to: catalogUrl({ category: category.slug }) });
+  breadcrumbs.push({ label: localName(product) });
 
-  const paragraphs = (product.description ?? '')
+  const paragraphs = localDescription(product)
     .split(/\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
@@ -155,24 +153,24 @@ function ProductDetails({ product }: { product: ProductRead }) {
         <div className={styles.gallery}>
           <ProductImage
             src={product.image_url}
-            alt={product.name}
+            alt={localName(product)}
             categorySlug={category?.slug}
             aspect="square"
             rounded="lg"
             size="lg"
             priority
           />
-          {model && canUse3D() ? <ProductViewer slug={model} name={product.name} /> : null}
+          {model && canUse3D() ? <ProductViewer slug={model} name={localName(product)} /> : null}
         </div>
 
         <div className={styles.info}>
           <header className={styles.header}>
             {category ? (
               <Link to={catalogUrl({ category: category.slug })} className={styles.category}>
-                {category.name}
+                {localName(category)}
               </Link>
             ) : null}
-            <h1 className={styles.title}>{product.name}</h1>
+            <h1 className={styles.title}>{localName(product)}</h1>
             <a href={`#${REVIEWS_ANCHOR}`} className={styles.ratingLink}>
               {product.reviews_count > 0 && product.rating_avg ? (
                 <>
@@ -231,8 +229,8 @@ function ProductDetails({ product }: { product: ProductRead }) {
             </div>
 
             <div className={styles.favoriteRow}>
-              <FavoriteButton productId={product.id} productName={product.name} variant="button" />
-              <CompareButton productId={product.id} productName={product.name} variant="button" />
+              <FavoriteButton productId={product.id} productName={localName(product)} variant="button" />
+              <CompareButton productId={product.id} productName={localName(product)} variant="button" />
             </div>
 
             {inCart > 0 ? (
@@ -250,9 +248,7 @@ function ProductDetails({ product }: { product: ProductRead }) {
                 </span>
               </p>
             ) : null}
-            {purchasable && remaining === 0 ? (
-              <p className={styles.limitNote}>{t('product.maxInCart')}</p>
-            ) : null}
+            {purchasable && remaining === 0 ? <p className={styles.limitNote}>{t('product.maxInCart')}</p> : null}
 
             <p className={styles.demoNote}>
               <Icon name="info" size={16} />
@@ -277,12 +273,15 @@ function ProductDetails({ product }: { product: ProductRead }) {
                 {t('product.specs')}
               </h2>
               <dl className={styles.specs}>
-                {product.specs.map((spec) => (
-                  <div key={spec.name} className={styles.spec}>
-                    <dt>{spec.name}</dt>
-                    <dd>{spec.value}</dd>
-                  </div>
-                ))}
+                {product.specs.map((spec) => {
+                  const { name, value } = localSpec(spec);
+                  return (
+                    <div key={spec.name} className={styles.spec}>
+                      <dt>{name}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  );
+                })}
               </dl>
             </section>
           ) : null}

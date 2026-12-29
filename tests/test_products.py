@@ -46,7 +46,12 @@ def test_admin_creates_product(client, admin_headers, create_category):
     assert body["is_active"] is True
     assert body["image_url"] == "https://img.example.com/ultrabook.png"
     assert body["category_id"] == category.id
-    assert body["category"] == {"id": category.id, "name": "Laptops", "slug": "laptops"}
+    assert body["category"] == {
+        "id": category.id,
+        "name": "Laptops",
+        "name_en": None,
+        "slug": "laptops",
+    }
     assert body["created_at"]
     assert body["updated_at"]
 

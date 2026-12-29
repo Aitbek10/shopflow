@@ -139,11 +139,10 @@ export function cutRoundedBox(
 export function drawTexture(
   width: number,
   height: number,
-  draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void,
+  draw: (ctx: OffscreenCanvasRenderingContext2D, width: number, height: number) => void,
 ): Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  // Not an element: the models are built in a worker.
+  const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d');
   if (ctx) draw(ctx, width, height);
   const texture = new CanvasTexture(canvas);

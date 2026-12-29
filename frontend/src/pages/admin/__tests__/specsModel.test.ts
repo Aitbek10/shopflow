@@ -36,6 +36,37 @@ describe('specs model', () => {
     expect(firstInvalidSpecInput(rows, result)).toBe(specInputId(rows[1].key, 'name'));
   });
 
+  it('keeps the translations of the rows', () => {
+    const translated = { name: 'Вес', value: '250 г', name_en: 'Weight', value_en: '250 g' };
+    const specs = [translated, { name: 'Цвет', value: 'синий' }];
+    const product = makeProduct({ specs });
+    const values = productToValues(product);
+    expect(rowsToSpecs(values.specs)).toEqual(specs);
+    expect(buildUpdatePayload(values, product)).toEqual({});
+
+    const [weight, colour] = values.specs;
+    const next = { ...values, specs: [{ ...weight, valueEn: ' ' }, { ...colour, nameEn: ' Colour ' }] };
+    expect(isProductDirty(next, values)).toBe(true);
+    expect(buildUpdatePayload(next, product)).toEqual({
+      specs: [
+        { name: 'Вес', value: '250 г', name_en: 'Weight' },
+        { name: 'Цвет', value: 'синий', name_en: 'Colour' },
+      ],
+    });
+  });
+
+  it('checks the length of the translations and that the main texts are there', () => {
+    const rows = [newSpecRow('Вес', '1', 'x'.repeat(61), 'y'.repeat(201)), newSpecRow('', '', 'Colour', '')];
+    const result = validateSpecs(rows);
+    expect(errorTexts({ ...result.rows[0] })).toEqual({
+      nameEn: 'Не более 60 символов.',
+      valueEn: 'Не более 200 символов.',
+    });
+    expect(Object.keys(result.rows[1])).toEqual(['name', 'value']);
+    expect(result.valid).toBe(false);
+    expect(firstInvalidSpecInput(rows, result)).toBe(specInputId(rows[0].key, 'nameEn'));
+  });
+
   it('requires unique names, ignoring case and surrounding spaces', () => {
     const result = validateSpecs([newSpecRow('Вес', '1'), newSpecRow(' вЕС ', '2'), newSpecRow('Цвет', 'синий')]);
     expect(errorTexts({ ...result.rows[1] })).toEqual({ name: 'Такая характеристика уже есть (строка 1).' });
@@ -65,7 +96,7 @@ describe('specs model', () => {
       { name: 'Цвет', value: 'синий' },
     ]);
     const back = specsToRows([{ name: 'Вес', value: '1 кг' }]);
-    expect(back).toEqual([{ key: expect.any(String), name: 'Вес', value: '1 кг' }]);
+    expect(back).toEqual([{ key: expect.any(String), name: 'Вес', value: '1 кг', nameEn: '', valueEn: '' }]);
     expect(specsToRows(undefined)).toEqual([]);
   });
 

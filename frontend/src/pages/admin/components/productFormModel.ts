@@ -18,6 +18,7 @@ const PRICE_MAX_INTEGER_DIGITS = 8;
 
 export interface ProductFormValues {
   name: string;
+  nameEn: string;
   slug: string;
   /** Category id as a string; "" = no category. */
   categoryId: string;
@@ -26,6 +27,7 @@ export interface ProductFormValues {
   isActive: boolean;
   imageUrl: string;
   description: string;
+  descriptionEn: string;
   /** Specifications editor rows (blank rows are ignored). */
   specs: SpecRowValue[];
 }
@@ -36,9 +38,11 @@ export type ProductFormErrors = Partial<Record<ProductField, Message>>;
 /** Field order in the form (used to focus the first invalid control). */
 export const PRODUCT_FIELD_ORDER: readonly ProductField[] = [
   'name',
+  'nameEn',
   'slug',
   'categoryId',
   'description',
+  'descriptionEn',
   'price',
   'stock',
   'isActive',
@@ -49,9 +53,11 @@ export const PRODUCT_FIELD_ORDER: readonly ProductField[] = [
 /** Backend field name (422 `loc`) -> form field. */
 export const PRODUCT_API_FIELDS: Readonly<Record<string, ProductField>> = {
   name: 'name',
+  name_en: 'nameEn',
   slug: 'slug',
   category_id: 'categoryId',
   description: 'description',
+  description_en: 'descriptionEn',
   price: 'price',
   stock: 'stock',
   is_active: 'isActive',
@@ -67,6 +73,7 @@ export const PRODUCT_API_DETAILS: Readonly<Record<string, ProductField>> = {
 
 export const EMPTY_PRODUCT_VALUES: ProductFormValues = {
   name: '',
+  nameEn: '',
   slug: '',
   categoryId: '',
   price: '',
@@ -74,6 +81,7 @@ export const EMPTY_PRODUCT_VALUES: ProductFormValues = {
   isActive: true,
   imageUrl: '',
   description: '',
+  descriptionEn: '',
   specs: [],
 };
 
@@ -86,6 +94,7 @@ export function priceToInput(price: string | number): string {
 export function productToValues(product: ProductRead): ProductFormValues {
   return {
     name: product.name,
+    nameEn: product.name_en ?? '',
     slug: product.slug,
     categoryId: product.category_id ? String(product.category_id) : '',
     price: priceToInput(product.price),
@@ -93,6 +102,7 @@ export function productToValues(product: ProductRead): ProductFormValues {
     isActive: product.is_active,
     imageUrl: product.image_url ?? '',
     description: product.description ?? '',
+    descriptionEn: product.description_en ?? '',
     specs: specsToRows(product.specs),
   };
 }
@@ -174,6 +184,8 @@ export function validateProduct(values: ProductFormValues): ProductFormErrors {
   const name = values.name.trim();
   if (!name) errors.name = msg('adminProducts.nameRequired');
   else if (name.length > PRODUCT_NAME_MAX) errors.name = msg('validation.maxChars', { max: PRODUCT_NAME_MAX });
+  if (values.nameEn.trim().length > PRODUCT_NAME_MAX)
+    errors.nameEn = msg('validation.maxChars', { max: PRODUCT_NAME_MAX });
 
   const slugError = validateSlug(values.slug, PRODUCT_SLUG_MAX);
   if (slugError) errors.slug = slugError;
@@ -207,8 +219,10 @@ export function buildCreatePayload(values: ProductFormValues): ProductCreate {
   }
   return {
     name: values.name.trim(),
+    name_en: textOrNull(values.nameEn),
     slug: values.slug.trim(),
     description: textOrNull(values.description),
+    description_en: textOrNull(values.descriptionEn),
     price: price.value,
     stock: stock.value,
     is_active: values.isActive,
@@ -227,9 +241,11 @@ export function buildUpdatePayload(values: ProductFormValues, initial: ProductRe
   const next = buildCreatePayload(values);
   const patch: ProductUpdate = {};
   if (next.name !== initial.name) patch.name = next.name;
+  if (next.name_en !== textOrNull(initial.name_en)) patch.name_en = next.name_en;
   if (next.slug !== initial.slug) patch.slug = next.slug;
   if ((next.category_id ?? null) !== (initial.category_id ?? null)) patch.category_id = next.category_id;
   if (next.description !== textOrNull(initial.description)) patch.description = next.description;
+  if (next.description_en !== textOrNull(initial.description_en)) patch.description_en = next.description_en;
   if (cents(next.price) !== cents(initial.price)) patch.price = next.price;
   if (next.stock !== initial.stock) patch.stock = next.stock;
   if (next.is_active !== initial.is_active) patch.is_active = next.is_active;

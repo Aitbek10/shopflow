@@ -194,6 +194,7 @@ def create_product(db: Session) -> Callable[..., Product]:
         is_active: bool = True,
         category: Category | None = None,
         description: str | None = None,
+        name_en: str | None = None,
     ) -> Product:
         counter["n"] += 1
         n = counter["n"]
@@ -205,6 +206,7 @@ def create_product(db: Session) -> Callable[..., Product]:
             is_active=is_active,
             category_id=category.id if category else None,
             description=description,
+            name_en=name_en,
         )
         db.add(product)
         db.commit()

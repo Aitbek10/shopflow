@@ -98,6 +98,7 @@ export const adminProducts: TranslationOf<typeof ru> = {
   specsEmpty: 'No specifications yet.',
   specOf: 'of specification {number}',
   specValue: 'Value',
+  specValueEn: 'English value',
   specNamePlaceholder: 'For example, Weight',
   specValuePlaceholder: 'For example, 250 g',
   specRow: 'row {number}',

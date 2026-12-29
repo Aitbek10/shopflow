@@ -1,7 +1,8 @@
 import { Scene, type Mesh, type PerspectiveCamera, type WebGLRenderer } from 'three';
 import type { ModelSlug } from '../lib/productModels';
 import { FrameLoop } from './FrameLoop';
-import { createProductModel, disposeObject, type ProductModel } from './models';
+import type { SceneContext, Stage } from './protocol';
+import { createProductModel, type ModelAction, type ProductModel } from './models';
 import { Spring } from '../lib/motion';
 import {
   applyPose,
@@ -19,13 +20,10 @@ const DRAG = 0.0095;
 /** How quickly a flick runs out. */
 const FRICTION = 2.6;
 
-export interface ProductSceneOptions {
-  canvas: HTMLCanvasElement;
+export interface ProductSceneOptions extends SceneContext {
   slug: ModelSlug;
-  /** No movement of its own: only what the visitor drags or presses. */
-  still: boolean;
   /** The first frame is on the canvas: the poster can fade out. */
-  onReady: () => void;
+  onReady: (action: ModelAction) => void;
   onLost: () => void;
 }
 
@@ -46,11 +44,10 @@ export class ProductScene {
   private dragging = false;
   private clock = 0;
   private ready = false;
-  private disposed = false;
 
   constructor(options: ProductSceneOptions) {
     this.options = options;
-    const { canvas, slug } = options;
+    const { canvas, pixelRatio, slug } = options;
     this.renderer = createRenderer(canvas);
     canvas.addEventListener('webglcontextlost', this.lost);
     this.scene.environment = studioEnvironment(this.renderer);
@@ -61,8 +58,8 @@ export class ProductScene {
     applyPose(this.model);
     this.scene.add(this.model.root, this.shadow);
     this.loop = new FrameLoop({
-      canvas,
       renderer: this.renderer,
+      pixelRatio,
       resize: (width, height) => {
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
@@ -72,8 +69,12 @@ export class ProductScene {
     void this.start();
   }
 
-  get action() {
-    return this.model.action;
+  setStage({ width, height }: Stage): void {
+    this.loop.setSize(width, height);
+  }
+
+  setVisible(visible: boolean): void {
+    this.loop.setVisible(visible);
   }
 
   /** Follows the pointer: `dx`, `dy` in CSS pixels since the last call. */
@@ -119,28 +120,13 @@ export class ProductScene {
     this.loop.wake();
   }
 
-  dispose(): void {
-    this.disposed = true;
-    this.options.canvas.removeEventListener('webglcontextlost', this.lost);
-    this.loop.dispose();
-    this.scene.environment?.dispose();
-    disposeObject(this.scene);
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-  }
-
   private async start(): Promise<void> {
-    // Compiling in the background keeps the page responsive while the poster is still on screen.
     await this.renderer.compileAsync(this.scene, this.camera);
-    if (this.disposed) return;
     this.ready = true;
     this.loop.wake();
   }
 
-  private readonly lost = (event: Event): void => {
-    event.preventDefault();
-    if (!this.disposed) this.options.onLost();
-  };
+  private readonly lost = (): void => this.options.onLost();
 
   private shown = false;
 
@@ -166,7 +152,7 @@ export class ProductScene {
     this.renderer.render(this.scene, this.camera);
     if (!this.shown) {
       this.shown = true;
-      options.onReady();
+      options.onReady(model.action);
       // A short hello, so it is clear that the product can be turned.
       if (!options.still) this.spin = 2.1;
     }

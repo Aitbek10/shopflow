@@ -5,6 +5,7 @@ import type { CartLine } from '../../../cart/CartContext';
 import { useI18n } from '../../../i18n';
 import { productUrl } from '../../../lib/catalogUrl';
 import { formatMoney } from '../../../lib/format';
+import { localName } from '../../../lib/localized';
 import { Card, Price, ProductImage } from '../../../ui';
 import styles from './CheckoutSummary.module.css';
 
@@ -45,7 +46,7 @@ export function CheckoutSummary({ items, totalQuantity, totalAmount, quote, chil
             </span>
             <span className={styles.info}>
               <Link to={productUrl(line.product.slug)} className={styles.name}>
-                {line.product.name}
+                {localName(line.product)}
               </Link>
               <span className={styles.qty}>
                 {line.quantity} × {formatMoney(line.product.price)}

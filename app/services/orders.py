@@ -87,6 +87,7 @@ def _reserve_stock(db: Session, cart_item: CartItem) -> OrderItem:
     return OrderItem(
         product_id=product.id,
         product_name=product.name,
+        product_name_en=product.name_en,
         unit_price=product.price,
         quantity=cart_item.quantity,
     )

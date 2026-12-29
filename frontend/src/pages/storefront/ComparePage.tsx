@@ -11,6 +11,7 @@ import { focusMain } from '../../lib/focusMain';
 import { formatRating, toNumber } from '../../lib/format';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { localName } from '../../lib/localized';
 import {
   Alert,
   Button,
@@ -79,10 +80,10 @@ function baseRows(products: ProductRead[], t: I18nValue['t']): Row[] {
     {
       key: 'category',
       label: t('common.category'),
-      compareBy: products.map((p) => p.category?.name ?? null),
+      compareBy: products.map((p) => (p.category ? localName(p.category) : null)),
       render: (p) =>
         p.category ? (
-          <Link to={catalogUrl({ category: p.category.slug })}>{p.category.name}</Link>
+          <Link to={catalogUrl({ category: p.category.slug })}>{localName(p.category)}</Link>
         ) : (
           <span className={styles.muted}>{MISSING_VALUE}</span>
         ),
@@ -104,7 +105,7 @@ function AddToCartCell({ product }: { product: ProductRead }) {
       disabled={!purchasable}
       loading={busy}
       loadingLabel={t('common.adding')}
-      aria-label={t('common.addToCartNamed', { name: product.name })}
+      aria-label={t('common.addToCartNamed', { name: localName(product) })}
       title={purchasable ? undefined : t('common.productOutOfStock')}
       onClick={async () => {
         setBusy(true);
@@ -142,7 +143,7 @@ function CompareSkeleton({ count }: { count: number }) {
 }
 
 export default function ComparePage() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   useDocumentTitle(t('compare.title'));
   const compare = useCompare();
   const toast = useToast();
@@ -239,27 +240,25 @@ export default function ComparePage() {
       />
     );
   } else {
-    const specRows = buildSpecRows(products);
+    const specRows = buildSpecRows(products, lang);
     const rows: Row[] = [
       ...baseRows(products, t),
-      ...specRows.map(
-        (row): Row => ({
-          key: `spec-${row.key}`,
-          label: row.name,
-          compareBy: row.values,
-          render: (_p, index) => {
-            const value = row.values[index];
-            return value === null ? (
-              <span className={styles.muted}>
-                <span aria-hidden="true">{MISSING_VALUE}</span>
-                <span className="visually-hidden">{t('compare.noData')}</span>
-              </span>
-            ) : (
-              value
-            );
-          },
-        }),
-      ),
+      ...specRows.map((row): Row => ({
+        key: `spec-${row.key}`,
+        label: row.name,
+        compareBy: row.values,
+        render: (_p, index) => {
+          const value = row.values[index];
+          return value === null ? (
+            <span className={styles.muted}>
+              <span aria-hidden="true">{MISSING_VALUE}</span>
+              <span className="visually-hidden">{t('compare.noData')}</span>
+            </span>
+          ) : (
+            value
+          );
+        },
+      })),
     ];
     const canFilter = products.length > 1;
     const filtering = onlyDifferences && canFilter;
@@ -273,11 +272,7 @@ export default function ComparePage() {
             {missing.length === 1
               ? t('compare.missingOne')
               : t('compare.missingMany', { items: t('common.productCount', { count: missing.length }) })}{' '}
-            <button
-              type="button"
-              className={styles.inlineButton}
-              onClick={removeMissing}
-            >
+            <button type="button" className={styles.inlineButton} onClick={removeMissing}>
               {t('compare.removeMissing')}
             </button>
           </Alert>
@@ -311,7 +306,7 @@ export default function ComparePage() {
         <div ref={tableRef} className={styles.scroller} role="region" aria-labelledby={captionId} tabIndex={0}>
           <table className={styles.table} style={{ minWidth: `calc(9rem + ${products.length} * 13rem)` }}>
             <caption id={captionId} className="visually-hidden">
-              {t('compare.caption', { names: products.map((p) => p.name).join(', ') })}
+              {t('compare.caption', { names: products.map((p) => localName(p)).join(', ') })}
             </caption>
             <thead>
               <tr>
@@ -323,7 +318,7 @@ export default function ComparePage() {
                     <div className={styles.productCell}>
                       <span className={styles.remove}>
                         <IconButton
-                          label={t('compare.removeNamed', { name: product.name })}
+                          label={t('compare.removeNamed', { name: localName(product) })}
                           icon={<Icon name="close" size={16} />}
                           size="sm"
                           variant="secondary"
@@ -341,7 +336,7 @@ export default function ComparePage() {
                         />
                       </span>
                       <Link to={productUrl(product.slug)} className={styles.productLink}>
-                        {product.name}
+                        {localName(product)}
                       </Link>
                     </div>
                   </th>

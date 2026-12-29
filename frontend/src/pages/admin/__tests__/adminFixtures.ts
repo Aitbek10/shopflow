@@ -25,6 +25,7 @@ export function makeAdminReview(overrides: Partial<ReviewAdminRead> = {}): Revie
     id: 1,
     product_id: 5,
     product_name: 'Ноутбук Aero 14',
+    product_name_en: 'Aero 14 Laptop',
     product_slug: 'aero-14',
     user_id: 2,
     author_email: 'buyer@example.com',
@@ -60,8 +61,8 @@ export function makeSalesStats(days = 7, overrides: Partial<SalesStats> = {}): S
     },
     by_status: { pending: 1, paid: 2, shipped: 1, delivered: orders - 4 > 0 ? orders - 4 : 0, cancelled: 1 },
     top_products: [
-      { product_id: 5, name: 'Ноутбук Aero 14', quantity: 3, revenue: '239970.00' },
-      { product_id: null, name: 'Снятый с продажи товар', quantity: 1, revenue: '990.00' },
+      { product_id: 5, name: 'Ноутбук Aero 14', name_en: 'Aero 14 Laptop', quantity: 3, revenue: '239970.00' },
+      { product_id: null, name: 'Снятый с продажи товар', name_en: 'Discontinued product', quantity: 1, revenue: '990.00' },
     ],
     ...overrides,
   };

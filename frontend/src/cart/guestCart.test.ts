@@ -20,10 +20,17 @@ const soldOut = products[1]; // stock 0
 const lamp = products[4]; // stock 98, 990
 
 describe('guest cart', () => {
+  it('has no English name in snapshots saved before the translation', () => {
+    const { name_en: _missing, ...old } = toGuestProduct(phone);
+    expect(toGuestProduct(old).name_en).toBeNull();
+    expect(toGuestProduct({ ...old, name_en: 5 as unknown as string }).name_en).toBeNull();
+  });
+
   it('snapshots the product with its category slug', () => {
     expect(toGuestProduct(phone)).toEqual({
       id: phone.id,
       name: phone.name,
+      name_en: 'Nova X1 Smartphone',
       slug: phone.slug,
       price: '24990.00',
       stock: 15,

@@ -17,11 +17,14 @@ test('the RU / EN switch changes the interface and is remembered', async ({ page
   await page.goto('/catalog');
   await expect(html(page)).toHaveAttribute('lang', 'ru');
   await expect(page.getByRole('heading', { level: 1, name: 'Каталог' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Умная лампа Lumi E27', exact: true })).toBeVisible();
 
   await switchLanguage(page, isMobile, 'EN — English');
   await expect(html(page)).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { level: 1, name: 'Catalog' })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Demo project' })).toContainText('Products are fictional');
+  // The catalog itself is translated as well.
+  await expect(page.getByRole('link', { name: 'Lumi E27 Smart Bulb', exact: true })).toBeVisible();
 
   await page.reload();
   await expect(html(page)).toHaveAttribute('lang', 'en');

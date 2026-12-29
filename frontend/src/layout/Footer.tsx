@@ -4,6 +4,7 @@ import { catalogUrl } from '../lib/catalogUrl';
 import { PROJECT_STACK } from '../lib/demo';
 import { Badge } from '../ui/Badge';
 import { Icon } from '../ui/Icon';
+import { localName } from '../lib/localized';
 import styles from './Footer.module.css';
 import { useCategories } from './useCategories';
 
@@ -38,7 +39,7 @@ export function Footer() {
               </li>
               {categories?.map((c) => (
                 <li key={c.id}>
-                  <Link to={catalogUrl({ category: c.slug })}>{c.name}</Link>
+                  <Link to={catalogUrl({ category: c.slug })}>{localName(c)}</Link>
                 </li>
               ))}
             </ul>

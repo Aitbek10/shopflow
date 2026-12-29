@@ -98,6 +98,7 @@ export const adminProducts = {
   specsEmpty: 'Характеристик пока нет.',
   specOf: 'характеристики {number}',
   specValue: 'Значение',
+  specValueEn: 'Английское значение',
   specNamePlaceholder: 'Например, Вес',
   specValuePlaceholder: 'Например, 250 г',
   specRow: 'строка {number}',

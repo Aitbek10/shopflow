@@ -30,9 +30,11 @@ an account area and an admin panel with sales charts. The products on the home a
 live 3D models you can turn. It starts with a single Docker command (PostgreSQL + API + nginx) and is
 deployed to the internet on Render + Neon.
 
-![ShopFlow home page](docs/screenshots/en/home.jpg)
+![The home page in motion: 3D products turned with the mouse, then the dark theme](docs/screenshots/en/demo-3d.webp)
 
 ## Screenshots
+
+![ShopFlow home page](docs/screenshots/en/home.jpg)
 
 | Product page with reviews | Cart with a promo code |
 |:---:|:---:|
@@ -61,7 +63,7 @@ deployed to the internet on Render + Neon.
 </p>
 
 <sub>The data in the screenshots is fictional: the demo catalog, reviews and orders were created for
-demonstration. The demo data itself (product names, reviews) is in Russian.</sub>
+demonstration. Reviews are in the language they were written in.</sub>
 
 ## What's inside (in short)
 
@@ -75,11 +77,11 @@ demonstration. The demo data itself (product names, reviews) is in Russian.</sub
   a strict Content-Security-Policy, nginx with rate limiting and protection from IP spoofing, and an
   application that refuses to start in production with weak secrets.
 - **Frontend:** React 19 + TypeScript (strict), TanStack Query, react-router, CSS Modules and design
-  tokens, Russian and English interface, light and dark themes with a switch, responsive layout, accessibility
+  tokens, Russian and English (the catalog included), light and dark themes with a switch, responsive layout, accessibility
   (keyboard, ARIA), charts in hand-written SVG without third-party libraries.
-- **3D:** 12 product models built in code with three.js (no downloaded models or textures); the 3D code
-  is loaded separately and only where it is needed, rests off screen, and gives way to pictures taken
-  from the same models on weak devices ([details](#storefront-frontend)).
+- **3D:** 12 product models built in code with three.js (no downloaded models or textures) and drawn in
+  a separate thread (a Web Worker), off the page's main thread; the scenes rest off
+  screen and give way to pictures taken from the same models on weak devices ([details](#storefront-frontend)).
 - **Tests and CI:** 750+ backend tests (pytest, SQLite and PostgreSQL) and 400+ frontend tests
   (Vitest + Testing Library); GitHub Actions checks linters, types, migrations, the Docker image
   builds and runs a smoke test of the whole stack through nginx; Playwright checks the main scenarios
@@ -210,7 +212,7 @@ shopflow/
 │   │                            #   promo codes, orders, statistics, users, password reset, demo login
 │   ├── initial_data.py          # first administrator + demo catalog and demo promo codes
 │   └── main.py                  # creates the FastAPI application
-├── alembic/                     # migrations 0001–0004 (versions/) and their settings
+├── alembic/                     # migrations 0001–0005 (versions/) and their settings
 ├── docs/screenshots/            # screenshots for the README
 ├── docker/
 │   ├── entrypoint.sh            # migrations → initial data → uvicorn
@@ -227,7 +229,7 @@ shopflow/
 │   │   ├── pages/               # pages: storefront/, account/, admin/
 │   │   ├── styles/, ui/         # design tokens, global styles, design system components
 │   │   ├── test/                # test utilities (renderWithProviders, fetchMock, fixtures)
-│   │   └── three/               # 3D: product models, light, the home and product page scenes
+│   │   └── three/               # 3D: product models, light, scenes and the worker that draws them
 │   ├── public/                  # static files (favicon.svg, theme.js, demo product pictures)
 │   ├── scripts/                 # render-products.mjs: product pictures from the 3D models
 │   ├── CONVENTIONS.md           # conventions for developing pages
@@ -351,8 +353,10 @@ opened from the same address as the API (`/api/v1/...`), so it does not need COR
 **Interface languages: Russian and English.** The RU / EN switch is in the header (in the menu on a
 phone). On the first visit the language follows the browser; the choice is remembered in this browser.
 The whole interface is translated: the storefront, the account area, the admin panel, error messages,
-dates, numbers and prices. The demo data stored in the database (names, descriptions and
-specifications of products, categories, reviews, promo code descriptions) is in Russian.
+dates, numbers and prices. So is the catalog: products, categories and specifications have an English
+name and description next to the Russian ones (`name_en`, `description_en`, both editable in the admin
+panel), the API returns both, and the search finds a product in either language. A text without a
+translation is shown in Russian. Reviews stay in the language they were written in.
 
 This is a demo: the "Demo project" banner is on every page (in the admin panel and on phones too), a
 notice before checkout warns that the order is a demo one, and the page of a placed order reminds that
@@ -452,10 +456,13 @@ together with it); the choice is remembered in the browser. The colours of both 
 
 **3D models.** All 12 demo products are built from simple shapes in `frontend/src/three/models/`
 (three.js); the screens, the studio light and the shadows are drawn by code, no ready-made models or
-textures are downloaded. three.js is a file of its own (about 160 KB compressed) that loads after the
-page is already on the screen. A scene is drawn only while it is visible and something moves, and on a
-slow graphics card it lowers the resolution to keep the movement smooth. Visitors without WebGL 2 or
-hardware acceleration, or with data saving on, see pictures instead of 3D. With the system setting
+textures are downloaded. All of it runs in a thread of its own: `scene.worker.ts` draws on the canvas handed
+over to it (`OffscreenCanvas`), and `SceneClient.ts` on the page only tells it the sizes and what the
+visitor does. Building the models and drawing therefore stay off the main thread, and clicks and
+typing are handled at once. The very first start of the graphics card is still shared by the whole tab
+and may hold up the picture for a moment. The worker with three.js (about 160 KB compressed) is loaded separately from the page. A scene is drawn only while it is visible and something moves, and on a
+slow graphics card it lowers the resolution to keep the movement smooth. Visitors without WebGL 2,
+`OffscreenCanvas` or hardware acceleration, or with data saving on, see pictures instead of 3D. With the system setting
 "reduce motion" nothing moves by itself.
 
 **Product pictures.** The backend puts flat SVGs, `frontend/public/images/products/<slug>.svg`, into
@@ -694,7 +701,7 @@ issued before migration `0002` are invalid too: after the update you need to log
 | Method | Path                     | Access | Description |
 |--------|--------------------------|--------|-------------|
 | GET    | `/products`              | all    | List with search, filters, sorting and pagination (see below) |
-| GET    | `/products/suggest`      | all    | Search-as-you-type suggestions (see below): `q` (1–100 characters), `limit` 1–10 (6 by default) |
+| GET    | `/products/suggest`      | all    | Search-as-you-type suggestions (see below): `q` (1–100 characters), `limit` 1–10 (6 by default), `lang` |
 | GET    | `/products/by-ids`       | all    | Products by a list of ids in the same order: `?ids=3,1,7` (up to 24 ids, otherwise `422`). Missing and inactive ones (for non-admins) are skipped, duplicates are collapsed. For "Recently viewed" and the comparison |
 | GET    | `/products/slug/{slug}`  | all    | Product by slug; `404` if it does not exist or is inactive (admins see inactive ones too) |
 | GET    | `/products/{product_id}` | all    | Product by id; `404` if it does not exist or is inactive (admins see inactive ones too) |
@@ -729,17 +736,24 @@ and extra spaces). The field is always present in responses (`[]` by default). `
 replaces the whole list, `[]` clears it, `null` gives `422`. The demo products have fictional
 specifications with the same names inside a category (handy for comparing).
 
+**A catalog in two languages.** Next to the Russian texts there are optional English ones: `name_en` and
+`description_en` of a product and of a category, `name_en` and `value_en` of a `specs` entry. The API
+returns both languages at once and the storefront picks the one it needs; without a translation the
+Russian text is shown. The `lang=en` parameter only matters for `sort=name`: it sorts by the English
+names. An order also keeps the English product name (`product_name_en`) at the time of purchase.
+
 **Search suggestions** (`GET /products/suggest?q=...`): the response is
-`{"products": [{"id", "name", "slug", "price", "image_url", "category"}], "categories": [{"id", "name", "slug"}], "did_you_mean": null}`.
-It looks for a substring in product names (those that start with the query come first) and category
-names, ignoring case; `%` and `_` are ordinary characters. If no product was found (categories that match
+`{"products": [{"id", "name", "slug", "price", "image_url", "category"}], "categories": [{"id", "name", "slug"}], "did_you_mean": null}`
+(products and categories also carry `name_en`). It looks for a substring in the Russian and English names
+of products (those that start with the query come first) and categories, ignoring case; `%` and `_` are ordinary characters. If no product was found (categories that match
 the query are still shown):
 
 1. the query is tried in the other keyboard layout (`yfeiybrb` → `наушники`, `тщмф` → `nova`), and
    `did_you_mean` is the corrected query;
 2. otherwise similar names are searched for (typos): on PostgreSQL with the `pg_trgm` extension
    (migration `0004` enables it if the database user has the rights), otherwise by comparing strings in
-   Python; `did_you_mean` is the name of the most similar product.
+   Python; `did_you_mean` is the name of the most similar product in the language of the `lang`
+   parameter (`ru` by default, or `en`).
 
 `image_url` in create and update requests is an `https://...` link or a path on the same site that starts
 with `/` (for example `/images/products/vega-14.svg`). Links with `http://`, `//host/...`, `javascript:`,

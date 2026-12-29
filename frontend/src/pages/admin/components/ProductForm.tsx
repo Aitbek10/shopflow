@@ -6,6 +6,7 @@ import { catalogApi, errorMessage } from '../../../api';
 import type { CategoryRead, ProductRead } from '../../../api/types';
 import { msg, translate, useI18n } from '../../../i18n/admin';
 import { formatMoney } from '../../../lib/format';
+import { localName } from '../../../lib/localized';
 import {
   Alert,
   Badge,
@@ -53,9 +54,11 @@ import styles from './ProductForm.module.css';
 
 const FIELD_IDS: Record<ProductField, string> = {
   name: 'product-name',
+  nameEn: 'product-name-en',
   slug: 'product-slug',
   categoryId: 'product-category',
   description: 'product-description',
+  descriptionEn: 'product-description-en',
   price: 'product-price',
   stock: 'product-stock',
   isActive: 'product-active',
@@ -206,9 +209,9 @@ export function ProductForm({
   };
 
   // Category options: keep the product's current category even if the list failed to load.
-  const categoryOptions = categories.map((c) => ({ value: String(c.id), label: c.name }));
+  const categoryOptions = categories.map((c) => ({ value: String(c.id), label: localName(c) }));
   if (product?.category && !categories.some((c) => c.id === product.category?.id)) {
-    categoryOptions.push({ value: String(product.category.id), label: product.category.name });
+    categoryOptions.push({ value: String(product.category.id), label: localName(product.category) });
   }
   const selectedCategory =
     categories.find((c) => String(c.id) === values.categoryId) ??
@@ -239,6 +242,22 @@ export function ProductForm({
                   const name = e.target.value;
                   change(slugAuto ? { name, slug: productSlug(name) } : { name });
                 }}
+              />
+            </FormField>
+
+            <FormField
+              label={t('admin.fieldNameEn')}
+              id={FIELD_IDS.nameEn}
+              optional
+              error={tm(errorFor('nameEn'))}
+              hint={t('admin.englishHint')}
+            >
+              <Input
+                value={values.nameEn}
+                maxLength={PRODUCT_NAME_MAX}
+                lang="en"
+                autoComplete="off"
+                onChange={(e) => change({ nameEn: e.target.value })}
               />
             </FormField>
 
@@ -309,6 +328,20 @@ export function ProductForm({
                 rows={5}
                 placeholder={t('adminProducts.descriptionPlaceholder')}
                 onChange={(e) => change({ description: e.target.value })}
+              />
+            </FormField>
+
+            <FormField
+              label={t('admin.fieldDescriptionEn')}
+              id={FIELD_IDS.descriptionEn}
+              optional
+              error={tm(errorFor('descriptionEn'))}
+            >
+              <Textarea
+                value={values.descriptionEn}
+                lang="en"
+                rows={5}
+                onChange={(e) => change({ descriptionEn: e.target.value })}
               />
             </FormField>
           </div>
@@ -434,8 +467,12 @@ export function ProductForm({
             aspect="landscape"
           />
           <div className={styles.previewBody}>
-            <p className={styles.previewCategory}>{selectedCategory?.name ?? t('adminProducts.noCategory')}</p>
-            <p className={styles.previewName}>{values.name.trim() || t('adminProducts.previewName')}</p>
+            <p className={styles.previewCategory}>
+              {selectedCategory ? localName(selectedCategory) : t('adminProducts.noCategory')}
+            </p>
+            <p className={styles.previewName}>
+              {localName({ name: values.name.trim(), name_en: values.nameEn.trim() }) || t('adminProducts.previewName')}
+            </p>
             {price.value ? (
               <Price value={price.value} size="lg" />
             ) : (

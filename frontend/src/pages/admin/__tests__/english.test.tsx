@@ -1,7 +1,6 @@
-/** The admin area rendered in English. Names stored in the database stay as they are. */
+/** The admin area rendered in English, names of products and categories included. */
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { OrderRead } from '../../../api/types';
 import { setLang } from '../../../i18n';
 import { AdminLayout } from '../../../layout/AdminLayout';
 import { mockFetch, type MockRequest } from '../../../test/fetchMock';
@@ -34,9 +33,6 @@ import { makeAdminReview, makePromo, makeSalesStats } from './adminFixtures';
 /** What the backend sends to the demo admin instead of personal data (app/core/privacy.py). */
 const HIDDEN = 'Скрыто в демо-режиме';
 const stats = makeSalesStats(30);
-const topNames = stats.top_products.map((p) => p.name);
-
-const itemNames = (orders: OrderRead[]) => orders.flatMap((o) => o.items.map((i) => i.product_name));
 
 /** The whole document: dialogs and toasts are rendered next to the page. */
 function expectEnglish(stored: readonly (string | null)[] = []) {
@@ -96,12 +92,12 @@ describe('admin area in English', () => {
     expect(document.title).toBe('Products — admin panel — ShopFlow');
     expectEnglish();
 
-    await user.click(screen.getByRole('button', { name: `Delete “${products[0].name}”` }));
+    await user.click(screen.getByRole('button', { name: 'Delete “Nova X1 Smartphone”' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Delete this product?' });
     expect(dialog).toHaveTextContent('will be permanently deleted');
     expectEnglish();
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText(`Product “${products[0].name}” deleted`)).toBeInTheDocument();
+    expect(await screen.findByText('Product “Nova X1 Smartphone” deleted')).toBeInTheDocument();
   });
 
   it('product form: errors on the screen follow a language switch', async () => {
@@ -154,11 +150,10 @@ describe('admin area in English', () => {
     ]);
     const { user } = renderWithProviders(<AdminCategoriesPage />, { lang: 'en', route: '/admin/categories', auth: 'admin' });
     expect(await screen.findByText(`Total: ${categories.length} categories`)).toBeInTheDocument();
-    const [first] = categories;
     expect(
-      await screen.findByRole('link', { name: `1 product in the category “${first.name}”` }),
+      await screen.findByRole('link', { name: '1 product in the category “Audio”' }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: `Delete the category “${first.name}”` }));
+    await user.click(screen.getByRole('button', { name: 'Delete the category “Audio”' }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent('1 product of this category will not be deleted');
     expectEnglish();
   });
@@ -177,7 +172,7 @@ describe('admin area in English', () => {
     );
     expect(screen.getAllByText('Hidden in demo mode')).toHaveLength(3);
     expect(await screen.findByText(`Hidden in demo mode, ${customerUser.email}`)).toBeInTheDocument();
-    expectEnglish(itemNames(orders));
+    expectEnglish();
   });
 
   it('users', async () => {
@@ -199,7 +194,7 @@ describe('admin area in English', () => {
     await user.click(within(orders).getByRole('button', { name: 'Show as a table' }));
     expect(within(orders).getByRole('rowheader', { name: 'Sun, December 20' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Top 5 products by revenue' })).toHaveTextContent('(deleted)');
-    expectEnglish(topNames);
+    expectEnglish();
   });
 
   it('promo codes: list and form', async () => {
@@ -243,7 +238,7 @@ describe('admin area in English', () => {
     expect(screen.getByText('Shopper')).toBeInTheDocument();
     expect(screen.getByText('Hidden in demo mode')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '1 star' })).toBeInTheDocument();
-    expectEnglish(reviews.flatMap((r) => [r.product_name, r.text]));
+    expectEnglish(reviews.map((r) => r.text));
   });
 
   it('chart and file size formats', () => {

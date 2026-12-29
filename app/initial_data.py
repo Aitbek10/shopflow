@@ -24,6 +24,9 @@ The script is idempotent and is run by the Docker entrypoint on every container 
     files of the storefront). This also upgrades catalogs seeded by an older version;
   - demo products without specifications get their demo specifications (fictional, for the
     comparison table). Specifications an admin has entered are never overwritten;
+  - demo categories, products and past orders without English texts get them
+    (``app.demo_texts_en``), but only next to the original Russian text: a renamed product keeps
+    the name its admin gave it in both languages;
   - and there are no promo codes yet, the demo promo codes are inserted (fictional discounts
     on fictional goods).
 """
@@ -40,7 +43,8 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import BCRYPT_MAX_BYTES, hash_password, verify_password
 from app.db.session import SessionLocal
-from app.models import Category, DiscountType, Product, PromoCode, User
+from app.demo_texts_en import CATEGORIES_EN, PRODUCTS_EN, SPEC_TEXTS_EN, EnglishTexts
+from app.models import Category, DiscountType, OrderItem, Product, PromoCode, User
 
 logger = logging.getLogger("app.initial_data")
 
@@ -288,8 +292,17 @@ def demo_image_url(slug: str) -> str | None:
 
 
 def demo_specs(slug: str) -> list[dict[str, str]]:
-    """The demo specifications of a demo product's slug ([] for any other product)."""
-    return [{"name": name, "value": value} for name, value in _DEMO_SPECS.get(slug, ())]
+    """The demo specifications of a demo product's slug ([] for any other product), in both
+    languages."""
+    return [
+        {
+            "name": name,
+            "value": value,
+            "name_en": SPEC_TEXTS_EN[name],
+            "value_en": SPEC_TEXTS_EN[value],
+        }
+        for name, value in _DEMO_SPECS.get(slug, ())
+    ]
 
 
 class DemoPromoCode(NamedTuple):
@@ -401,7 +414,14 @@ def _get_or_create_category(db: Session, demo: DemoCategory) -> Category:
         select(Category).where(or_(Category.slug == demo.slug, Category.name == demo.name))
     )
     if category is None:
-        category = Category(name=demo.name, slug=demo.slug, description=demo.description)
+        english = CATEGORIES_EN[demo.slug]
+        category = Category(
+            name=demo.name,
+            slug=demo.slug,
+            description=demo.description,
+            name_en=english.name,
+            description_en=english.description,
+        )
         db.add(category)
         db.flush()
     return category
@@ -424,6 +444,8 @@ def seed_demo_data(db: Session) -> None:
             name=demo.name,
             slug=demo.slug,
             description=demo.description,
+            name_en=PRODUCTS_EN[demo.slug].name,
+            description_en=PRODUCTS_EN[demo.slug].description,
             price=demo.price,
             stock=demo.stock,
             is_active=True,
@@ -479,6 +501,59 @@ def backfill_demo_specs(db: Session) -> None:
         logger.info("Demo specifications set for %d demo product(s)", updated)
 
 
+def _translate(
+    item: Product | Category, demo: DemoProduct | DemoCategory, english: EnglishTexts
+) -> None:
+    if item.name_en is None and item.name == demo.name:
+        item.name_en = english.name
+    if item.description_en is None and item.description == demo.description:
+        item.description_en = english.description
+
+
+def _translated_specs(specs: list[dict[str, str]], slug: str) -> list[dict[str, str]]:
+    """``specs`` with the English texts of the rows that are still the demo ones."""
+    known = {(spec["name"], spec["value"]): spec for spec in demo_specs(slug)}
+    return [
+        spec
+        if spec.get("name_en") or spec.get("value_en")
+        else known.get((spec["name"], spec["value"]), spec)
+        for spec in specs
+    ]
+
+
+def backfill_demo_translations(db: Session) -> None:
+    """Give the demo catalog of an older version its English texts (idempotent).
+
+    Only texts that are missing, and only where the Russian text is still the demo one: what an
+    admin has written is neither overwritten nor paired with a translation of something else.
+    """
+    if not settings.SEED_DEMO_DATA:
+        return
+    categories = {demo.slug: demo for demo in DEMO_CATEGORIES}
+    for category in db.scalars(select(Category).where(Category.slug.in_(categories))):
+        _translate(category, categories[category.slug], CATEGORIES_EN[category.slug])
+
+    products = {demo.slug: demo for demo in DEMO_PRODUCTS}
+    for product in db.scalars(select(Product).where(Product.slug.in_(products))):
+        _translate(product, products[product.slug], PRODUCTS_EN[product.slug])
+        specs = _translated_specs(product.specs, product.slug)
+        if specs != product.specs:
+            product.specs = specs
+    updated = len(db.dirty)
+
+    # Orders keep a snapshot of the name, so they need the translation of that name.
+    for demo in DEMO_PRODUCTS:
+        db.execute(
+            update(OrderItem)
+            .where(OrderItem.product_name == demo.name, OrderItem.product_name_en.is_(None))
+            .values(product_name_en=PRODUCTS_EN[demo.slug].name)
+            .execution_options(synchronize_session=False)
+        )
+    db.commit()
+    if updated:
+        logger.info("English texts set for %d demo product(s) and categories", updated)
+
+
 def seed_demo_promo_codes(db: Session) -> None:
     """Insert the demo promo codes if enabled and there are no promo codes yet."""
     if not settings.SEED_DEMO_DATA:
@@ -495,6 +570,7 @@ def init_data(db: Session) -> None:
     seed_demo_data(db)
     backfill_demo_images(db)
     backfill_demo_specs(db)
+    backfill_demo_translations(db)
     seed_demo_promo_codes(db)
 
 

@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import type { CategoryRead } from '../../../api/types';
 import { useI18n } from '../../../i18n';
 import { cn } from '../../../lib/cn';
+import { localName } from '../../../lib/localized';
 import { Button, Icon, Input, Skeleton, Switch } from '../../../ui';
 import {
   CURRENCY_SIGN,
@@ -75,7 +76,7 @@ export function CatalogFiltersPanel({
                   checked={filters.category === category.slug}
                   onChange={() => onChange({ category: category.slug })}
                 />
-                <span>{category.name}</span>
+                <span>{localName(category)}</span>
               </label>
             ))}
             {filters.category && categories && !knownCategory ? (

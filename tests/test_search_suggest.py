@@ -50,7 +50,7 @@ def test_products_and_categories_containing_the_query(client, catalog):
     assert body["categories"] == []
     assert body["did_you_mean"] is None
     product = body["products"][0]
-    assert set(product) == {"id", "name", "slug", "price", "image_url", "category"}
+    assert set(product) == {"id", "name", "name_en", "slug", "price", "image_url", "category"}
     assert product["category"]["slug"] == "audio"
 
 

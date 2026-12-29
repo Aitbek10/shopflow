@@ -31,6 +31,7 @@ class OrderItemRead(BaseModel):
 
     product_id: int | None
     product_name: str
+    product_name_en: str | None = None
     unit_price: Decimal
     quantity: int
 

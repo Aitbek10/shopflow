@@ -28,11 +28,11 @@ interface LaptopDesign {
   keys: string;
   /** Colours of the keyboard backlight, left to right (gaming model only). */
   backlight?: readonly string[];
-  picture: (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
+  picture: (ctx: OffscreenCanvasRenderingContext2D, width: number, height: number) => void;
   yaw: number;
 }
 
-function hills(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function hills(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) {
   const sky = ctx.createLinearGradient(0, 0, w * 0.5, h);
   sky.addColorStop(0, '#0ea5e9');
   sky.addColorStop(1, '#a5b4fc');
@@ -58,7 +58,7 @@ function hills(ctx: CanvasRenderingContext2D, w: number, h: number) {
 }
 
 /** A dashboard of the demo shop itself. */
-function dashboard(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function dashboard(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) {
   const box = (x: number, y: number, bw: number, bh: number, color: string | CanvasGradient, radius = 0.02) => {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -99,7 +99,7 @@ function dashboard(ctx: CanvasRenderingContext2D, w: number, h: number) {
   }
 }
 
-function synthwave(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function synthwave(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) {
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.66);
   sky.addColorStop(0, '#4c1d95');
   sky.addColorStop(0.6, '#c026d3');

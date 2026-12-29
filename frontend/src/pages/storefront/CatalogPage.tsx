@@ -10,6 +10,7 @@ import { cn } from '../../lib/cn';
 import { pageCount } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { localDescription, localName } from '../../lib/localized';
 import {
   Button,
   EmptyState,
@@ -45,7 +46,7 @@ interface FilterChip {
 }
 
 export default function CatalogPage() {
-  const { t, tm, rich } = useI18n();
+  const { lang, t, tm, rich } = useI18n();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const filters = useMemo(() => parseCatalogParams(searchParams), [searchParams]);
@@ -54,7 +55,7 @@ export default function CatalogPage() {
   const category = categories?.find((c) => c.slug === filters.category) ?? null;
 
   const rangeError = priceRangeError(filters.minPrice, filters.maxPrice);
-  const params = useMemo(() => toProductListParams(filters), [filters]);
+  const params = useMemo(() => toProductListParams(filters, lang), [filters, lang]);
   const productsQuery = useQuery({
     queryKey: queryKeys.products.list(params),
     queryFn: ({ signal }) => catalogApi.listProducts(params, signal),
@@ -68,8 +69,8 @@ export default function CatalogPage() {
   const suggestText = filters.q.trim().slice(0, SUGGEST_QUERY_MAX);
   const nothingFound = suggestText !== '' && data !== undefined && !isPlaceholderData && data.total === 0;
   const suggestQuery = useQuery({
-    queryKey: queryKeys.products.suggest(suggestText.toLowerCase(), SUGGEST_LIMIT),
-    queryFn: ({ signal }) => catalogApi.suggestProducts(suggestText, SUGGEST_LIMIT, signal),
+    queryKey: queryKeys.products.suggest(suggestText.toLowerCase(), SUGGEST_LIMIT, lang),
+    queryFn: ({ signal }) => catalogApi.suggestProducts(suggestText, SUGGEST_LIMIT, lang, signal),
     enabled: nothingFound,
     staleTime: 5 * 60 * 1000,
     retry: false,
@@ -94,23 +95,25 @@ export default function CatalogPage() {
 
   // ---------- Titles ----------
   const q = filters.q;
-  const docTitle = q ? t('catalog.searchTitle', { query: q }) : (category?.name ?? t('common.catalog'));
+  const pageName = category ? localName(category) : t('common.catalog');
+  const docTitle = q ? t('catalog.searchTitle', { query: q }) : pageName;
   useDocumentTitle(docTitle);
 
-  let title: ReactNode = category?.name ?? t('common.catalog');
-  let description: ReactNode = category?.description ?? t('catalog.description');
+  let title: ReactNode = pageName;
+  let description: ReactNode = (category && localDescription(category)) || t('catalog.description');
   if (q) {
     title = rich('catalog.resultsFor', {
       query: <span className={styles.query}>{t('common.quoted', { text: q })}</span>,
     });
-    description = category ? t('catalog.inCategory', { category: category.name }) : null;
+    description = category ? t('catalog.inCategory', { category: localName(category) }) : null;
   }
 
   const breadcrumbs: BreadcrumbItem[] = [{ label: t('common.home'), to: '/' }];
   if (q || category) {
     breadcrumbs.push({ label: t('common.catalog'), to: '/catalog' });
-    if (category && q) breadcrumbs.push({ label: category.name, to: catalogFiltersUrl({ ...filters, q: '', page: 1 }) });
-    breadcrumbs.push({ label: q ? t('catalog.search') : (category?.name ?? t('common.catalog')) });
+    if (category && q)
+      breadcrumbs.push({ label: localName(category), to: catalogFiltersUrl({ ...filters, q: '', page: 1 }) });
+    breadcrumbs.push({ label: q ? t('catalog.search') : pageName });
   } else {
     breadcrumbs.push({ label: t('common.catalog') });
   }
@@ -121,7 +124,7 @@ export default function CatalogPage() {
   if (filters.category) {
     chips.push({
       key: 'category',
-      label: t('catalog.chipCategory', { category: category?.name ?? filters.category }),
+      label: t('catalog.chipCategory', { category: category ? localName(category) : filters.category }),
       patch: { category: null },
     });
   }

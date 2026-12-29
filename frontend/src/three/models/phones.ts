@@ -21,7 +21,7 @@ interface PhoneDesign {
   radius: number;
   frame: string;
   back: string;
-  wallpaper: (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
+  wallpaper: (ctx: OffscreenCanvasRenderingContext2D, width: number, height: number) => void;
   cutout: 'hole' | 'pill';
   /** Lens centres on the camera island, in island units (-1..1). */
   lenses: readonly (readonly [number, number])[];
@@ -29,7 +29,7 @@ interface PhoneDesign {
   pose: ModelPose;
 }
 
-function clock(ctx: CanvasRenderingContext2D, w: number, h: number, color: string) {
+function clock(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number, color: string) {
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.font = `600 ${w * 0.23}px 'Onest Variable', system-ui, sans-serif`;
@@ -42,7 +42,7 @@ function clock(ctx: CanvasRenderingContext2D, w: number, h: number, color: strin
   ctx.globalAlpha = 1;
 }
 
-function waves(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function waves(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) {
   const sky = ctx.createLinearGradient(0, 0, w * 0.4, h);
   sky.addColorStop(0, '#4338ca');
   sky.addColorStop(0.5, '#7c3aed');
@@ -67,7 +67,7 @@ function waves(ctx: CanvasRenderingContext2D, w: number, h: number) {
   clock(ctx, w, h, '#ffffff');
 }
 
-function sunset(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function sunset(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) {
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.62);
   sky.addColorStop(0, '#f472b6');
   sky.addColorStop(0.6, '#fb923c');
@@ -97,7 +97,7 @@ function sunset(ctx: CanvasRenderingContext2D, w: number, h: number) {
 }
 
 /** Lock screen with a lens-like ring, shown by the Pro model. */
-function aperture(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function aperture(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) {
   const ground = ctx.createLinearGradient(0, 0, w, h);
   ground.addColorStop(0, '#0f172a');
   ground.addColorStop(1, '#1e3a5f');

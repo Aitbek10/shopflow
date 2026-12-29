@@ -11,6 +11,7 @@ import { pageCount, pageToOffset } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
 import { systemText } from '../../lib/systemText';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { localName, localProductName } from '../../lib/localized';
 import {
   Badge,
   Button,
@@ -104,13 +105,13 @@ export default function AdminReviewsPage() {
   });
   const productOptions = (productsQuery.data?.items ?? []).map((p) => ({
     value: String(p.id),
-    label: p.is_active ? p.name : t('adminReviews.hiddenProduct', { name: p.name }),
+    label: p.is_active ? localName(p) : t('adminReviews.hiddenProduct', { name: localName(p) }),
   }));
   if (productId !== null && !productOptions.some((o) => o.value === String(productId))) {
     const fromList = data?.items.find((r) => r.product_id === productId);
     productOptions.unshift({
       value: String(productId),
-      label: fromList?.product_name ?? t('adminReviews.unknownProduct', { id: productId }),
+      label: fromList ? localProductName(fromList) : t('adminReviews.unknownProduct', { id: productId }),
     });
   }
 
@@ -122,7 +123,7 @@ export default function AdminReviewsPage() {
       setToDelete(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
-      toast.success(translate('adminReviews.deleted', { name: review.product_name }));
+      toast.success(translate('adminReviews.deleted', { name: localProductName(review) }));
       if (data && data.items.length === 1 && page > 1) setPage(page - 1);
     },
     onError: (error) => {
@@ -164,11 +165,7 @@ export default function AdminReviewsPage() {
           }
         />
       ) : (
-        <EmptyState
-          icon="star"
-          title={t('adminReviews.empty')}
-          description={t('adminReviews.emptyText')}
-        />
+        <EmptyState icon="star" title={t('adminReviews.empty')} description={t('adminReviews.emptyText')} />
       );
   } else {
     content = (
@@ -201,12 +198,12 @@ export default function AdminReviewsPage() {
                 <tr key={review.id}>
                   <td className={styles.productCell}>
                     <Link to={`/admin/products/${review.product_id}`} className={shared.nameLink}>
-                      {review.product_name}
+                      {localProductName(review)}
                     </Link>
                     <Link
                       to={productUrl(review.product_slug)}
                       className={styles.storefrontLink}
-                      aria-label={t('adminReviews.productInStore', { name: review.product_name })}
+                      aria-label={t('adminReviews.productInStore', { name: localProductName(review) })}
                     >
                       {t('admin.onStorefront')}
                       <Icon name="externalLink" size={14} />
@@ -256,7 +253,7 @@ export default function AdminReviewsPage() {
                     <IconButton
                       label={t('adminReviews.deleteNamed', {
                         author: review.author_email,
-                        name: review.product_name,
+                        name: localProductName(review),
                       })}
                       icon={<Icon name="trash" size={18} />}
                       size="sm"
@@ -340,7 +337,7 @@ export default function AdminReviewsPage() {
           toDelete
             ? t('adminReviews.deleteText', {
                 author: toDelete.author_email,
-                name: toDelete.product_name,
+                name: localProductName(toDelete),
                 rating: toDelete.rating,
               })
             : undefined

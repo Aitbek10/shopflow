@@ -8,6 +8,7 @@ import { msg, useI18n, type Message } from '../../i18n';
 import { orderUrl } from '../../lib/catalogUrl';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { localName } from '../../lib/localized';
 import {
   Alert,
   Button,
@@ -255,12 +256,7 @@ export default function CheckoutPage() {
               />
             </FormField>
 
-            <FormField
-              label={t('checkout.phone')}
-              optional
-              error={tm(errors.phone)}
-              hint={t('checkout.phoneHint')}
-            >
+            <FormField label={t('checkout.phone')} optional error={tm(errors.phone)} hint={t('checkout.phoneHint')}>
               <Input
                 ref={phoneRef}
                 name="contact_phone"
@@ -306,7 +302,7 @@ export default function CheckoutPage() {
                   }
                   return (
                     <li key={line.productId}>
-                      {t('checkout.problemLine', { name: line.product.name, problem })}
+                      {t('checkout.problemLine', { name: localName(line.product), problem })}
                     </li>
                   );
                 })}

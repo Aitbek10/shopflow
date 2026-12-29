@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { PRODUCT_SPECS_MAX, PRODUCT_SPEC_NAME_MAX, PRODUCT_SPEC_VALUE_MAX } from '../../../api/types';
-import { msg, useI18n, type Message } from '../../../i18n/admin';
+import { msg, useI18n, type Message, type PlainKey } from '../../../i18n/admin';
 import { cn } from '../../../lib/cn';
 import { Button, Icon, IconButton, Input } from '../../../ui';
 import styles from './SpecsEditor.module.css';
-import { moveSpecRow, newSpecRow, specInputId, validateSpecs, type SpecRowValue } from './specsModel';
+import { moveSpecRow, newSpecRow, specInputId, validateSpecs, type SpecPart, type SpecRowValue } from './specsModel';
 
 export interface SpecsEditorProps {
   /** id of the group (the form focuses it on list-level errors). */
@@ -19,13 +19,36 @@ export interface SpecsEditorProps {
   disabled?: boolean;
 }
 
+const SPEC_INPUTS: readonly {
+  part: SpecPart;
+  labelKey: PlainKey;
+  placeholderKey?: PlainKey;
+  max: number;
+  lang?: string;
+}[] = [
+  {
+    part: 'name',
+    labelKey: 'admin.fieldName',
+    placeholderKey: 'adminProducts.specNamePlaceholder',
+    max: PRODUCT_SPEC_NAME_MAX,
+  },
+  {
+    part: 'value',
+    labelKey: 'adminProducts.specValue',
+    placeholderKey: 'adminProducts.specValuePlaceholder',
+    max: PRODUCT_SPEC_VALUE_MAX,
+  },
+  { part: 'nameEn', labelKey: 'admin.fieldNameEn', max: PRODUCT_SPEC_NAME_MAX, lang: 'en' },
+  { part: 'valueEn', labelKey: 'adminProducts.specValueEn', max: PRODUCT_SPEC_VALUE_MAX, lang: 'en' },
+];
+
 function focusById(id: string) {
   document.getElementById(id)?.focus();
 }
 
 /**
- * Editor of the product specifications ("Характеристики"): name/value rows that can be added,
- * removed and moved up/down. Validation mirrors the backend limits.
+ * Editor of the product specifications ("Характеристики"): name/value rows in both languages
+ * that can be added, removed and moved up/down. Validation mirrors the backend limits.
  */
 export function SpecsEditor({ id, rows, onChange, showErrors, error, disabled = false }: SpecsEditorProps) {
   const { t, tm } = useI18n();
@@ -102,58 +125,41 @@ export function SpecsEditor({ id, rows, onChange, showErrors, error, disabled = 
         <ol className={styles.list}>
           {rows.map((row, index) => {
             const errors = showErrors ? validation.rows[index] : undefined;
-            const nameId = specInputId(row.key, 'name');
-            const valueId = specInputId(row.key, 'value');
             const n = index + 1;
             return (
               <li key={row.key} className={styles.row}>
                 <span className={styles.number} aria-hidden="true">
                   {n}
                 </span>
-                <div className={styles.field}>
-                  <label htmlFor={nameId} className={styles.label}>
-                    {t('admin.fieldName')}{' '}
-                    <span className="visually-hidden">{t('adminProducts.specOf', { number: n })}</span>
-                  </label>
-                  <Input
-                    id={nameId}
-                    value={row.name}
-                    maxLength={PRODUCT_SPEC_NAME_MAX * 2}
-                    autoComplete="off"
-                    placeholder={t('adminProducts.specNamePlaceholder')}
-                    disabled={disabled}
-                    invalid={Boolean(errors?.name)}
-                    aria-describedby={errors?.name ? `${nameId}-error` : undefined}
-                    onChange={(e) => update(row.key, { name: e.target.value })}
-                  />
-                  {errors?.name ? (
-                    <p id={`${nameId}-error`} className={styles.error}>
-                      {tm(errors.name)}
-                    </p>
-                  ) : null}
-                </div>
-                <div className={styles.field}>
-                  <label htmlFor={valueId} className={styles.label}>
-                    {t('adminProducts.specValue')}{' '}
-                    <span className="visually-hidden">{t('adminProducts.specOf', { number: n })}</span>
-                  </label>
-                  <Input
-                    id={valueId}
-                    value={row.value}
-                    maxLength={PRODUCT_SPEC_VALUE_MAX * 2}
-                    autoComplete="off"
-                    placeholder={t('adminProducts.specValuePlaceholder')}
-                    disabled={disabled}
-                    invalid={Boolean(errors?.value)}
-                    aria-describedby={errors?.value ? `${valueId}-error` : undefined}
-                    onChange={(e) => update(row.key, { value: e.target.value })}
-                  />
-                  {errors?.value ? (
-                    <p id={`${valueId}-error`} className={styles.error}>
-                      {tm(errors.value)}
-                    </p>
-                  ) : null}
-                </div>
+                {SPEC_INPUTS.map(({ part, labelKey, placeholderKey, max, lang }) => {
+                  const inputId = specInputId(row.key, part);
+                  const problem = errors?.[part];
+                  return (
+                    <div key={part} className={styles.field}>
+                      <label htmlFor={inputId} className={styles.label}>
+                        {t(labelKey)}{' '}
+                        <span className="visually-hidden">{t('adminProducts.specOf', { number: n })}</span>
+                      </label>
+                      <Input
+                        id={inputId}
+                        value={row[part]}
+                        maxLength={max * 2}
+                        lang={lang}
+                        autoComplete="off"
+                        placeholder={placeholderKey && t(placeholderKey)}
+                        disabled={disabled}
+                        invalid={Boolean(problem)}
+                        aria-describedby={problem ? `${inputId}-error` : undefined}
+                        onChange={(e) => update(row.key, { [part]: e.target.value })}
+                      />
+                      {problem ? (
+                        <p id={`${inputId}-error`} className={styles.error}>
+                          {tm(problem)}
+                        </p>
+                      ) : null}
+                    </div>
+                  );
+                })}
                 <div className={styles.rowActions}>
                   <IconButton
                     id={`${row.key}-up`}

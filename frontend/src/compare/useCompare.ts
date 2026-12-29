@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { translate } from '../i18n';
 import { useIdList } from '../lib/idListStore';
+import { localName } from '../lib/localized';
 import { useToast } from '../ui/toastContext';
 import { COMPARE_MAX, compareStore, toggleCompareId, type CompareToggleResult } from './compareStore';
 
@@ -34,7 +35,7 @@ export function useCompare(): CompareApi {
           title: translate('product.compareFullTitle', {
             items: translate('common.productCount', { count: COMPARE_MAX }),
           }),
-          message: translate('product.compareFullText', { max: COMPARE_MAX, name: product.name }),
+          message: translate('product.compareFullText', { max: COMPARE_MAX, name: localName(product) }),
           action: { label: translate('product.compareOpen'), onClick: () => navigate(COMPARE_PATH) },
         });
         return result;

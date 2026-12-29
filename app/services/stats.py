@@ -62,17 +62,21 @@ def sales_stats(db: Session, days: int, *, today: date | None = None) -> SalesSt
     top: dict[tuple[int | None, str], list[Decimal | int]] = {}
     items = db.execute(
         select(
-            OrderItem.product_id, OrderItem.product_name, OrderItem.unit_price, OrderItem.quantity
+            OrderItem.product_id,
+            OrderItem.product_name,
+            OrderItem.product_name_en,
+            OrderItem.unit_price,
+            OrderItem.quantity,
         )
         .join(Order, Order.id == OrderItem.order_id)
         .where(*in_period, Order.status.in_(REVENUE_STATUSES))
         .order_by(OrderItem.id)
     ).all()
-    names: dict[int | None, str] = {}
-    for product_id, name, unit_price, quantity in items:
+    names: dict[tuple[int | None, str], tuple[str, str | None]] = {}
+    for product_id, name, name_en, unit_price, quantity in items:
         # Deleted products (product_id NULL) are grouped by their name snapshot.
         key = (product_id, "" if product_id is not None else name)
-        names[product_id] = name  # the latest snapshot of the name
+        names[key] = (name, name_en)  # the latest snapshot of the name
         entry = top.setdefault(key, [ZERO, 0])
         entry[0] = Decimal(entry[0]) + Decimal(unit_price) * quantity
         entry[1] = int(entry[1]) + quantity
@@ -80,12 +84,13 @@ def sales_stats(db: Session, days: int, *, today: date | None = None) -> SalesSt
     top_products = sorted(
         (
             TopProduct(
-                product_id=product_id,
-                name=names[product_id] if product_id is not None else name,
+                product_id=key[0],
+                name=names[key][0],
+                name_en=names[key][1],
                 quantity=int(quantity),
                 revenue=Decimal(item_revenue).quantize(CENT),
             )
-            for (product_id, name), (item_revenue, quantity) in top.items()
+            for key, (item_revenue, quantity) in top.items()
         ),
         key=lambda product: (-product.revenue, -product.quantity, product.name),
     )[:TOP_PRODUCTS]

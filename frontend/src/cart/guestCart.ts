@@ -14,6 +14,7 @@ export const MAX_ITEM_QUANTITY = 100;
 export interface GuestCartProduct {
   id: number;
   name: string;
+  name_en?: string | null;
   slug: string;
   /** Decimal string, e.g. "24990.00". */
   price: string;
@@ -41,6 +42,8 @@ export function toGuestProduct(product: CartProductInput): GuestCartProduct {
   return {
     id: product.id,
     name: product.name,
+    // Snapshots saved by an older version have no English name.
+    name_en: typeof product.name_en === 'string' ? product.name_en : null,
     slug: product.slug,
     price: String(product.price),
     stock: Math.max(0, Math.trunc(product.stock)),
@@ -80,11 +83,7 @@ export function cartLimitError(kind: keyof typeof LIMIT_ERRORS): ApiError {
  * Adds `quantity` units, clamped to min(stock, 100) for the whole line.
  * Throws ApiError when nothing can be added.
  */
-export function addGuestItem(
-  items: GuestCartItem[],
-  input: CartProductInput,
-  quantity = 1,
-): AddOutcome {
+export function addGuestItem(items: GuestCartItem[], input: CartProductInput, quantity = 1): AddOutcome {
   const product = toGuestProduct(input);
   if (!product.is_active) throw cartLimitError('inactive');
   const max = maxQuantityFor(product.stock);

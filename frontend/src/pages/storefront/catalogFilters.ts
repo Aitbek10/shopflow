@@ -4,7 +4,7 @@
  * Pure functions, unit-tested in catalogFilters.test.ts.
  */
 import { PRODUCT_SORTS, type ProductListParams, type ProductSort } from '../../api/types';
-import { LOCALES, msg, translate, type Message, type PlainKey } from '../../i18n';
+import { LOCALES, msg, translate, type Lang, type Message, type PlainKey } from '../../i18n';
 import { catalogUrl } from '../../lib/catalogUrl';
 import { currencyCode, formatMoney } from '../../lib/format';
 import { pageToOffset, parsePage } from '../../lib/pagination';
@@ -122,13 +122,14 @@ export function updateFilters(current: CatalogFilters, patch: Partial<CatalogFil
   return { ...current, ...patch, page: patch.page ?? 1 };
 }
 
-/** Filters -> GET /products params (page size 12). */
-export function toProductListParams(filters: CatalogFilters): ProductListParams {
+/** Filters -> GET /products params (page size 12). `lang` matters only for the order of names. */
+export function toProductListParams(filters: CatalogFilters, lang: Lang = 'ru'): ProductListParams {
   const params: ProductListParams = {
     sort: filters.sort,
     limit: CATALOG_PAGE_SIZE,
     offset: pageToOffset(filters.page, CATALOG_PAGE_SIZE),
   };
+  if (filters.sort === 'name') params.lang = lang;
   if (filters.q) params.q = filters.q;
   if (filters.category) params.category_slug = filters.category;
   if (filters.minPrice) params.min_price = filters.minPrice;
@@ -139,9 +140,7 @@ export function toProductListParams(filters: CatalogFilters): ProductListParams 
 
 /** Number of active narrowing filters (category, price, availability) - for the mobile "Filters" button. */
 export function activeFilterCount(filters: CatalogFilters): number {
-  return (
-    (filters.category ? 1 : 0) + (filters.minPrice || filters.maxPrice ? 1 : 0) + (filters.inStock ? 1 : 0)
-  );
+  return (filters.category ? 1 : 0) + (filters.minPrice || filters.maxPrice ? 1 : 0) + (filters.inStock ? 1 : 0);
 }
 
 /** True when any filter or search is set (used by "Reset filters"). */

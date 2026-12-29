@@ -4,6 +4,7 @@ import { useI18n } from '../../../i18n';
 import { DEMO_PROMO_CODES } from '../../../lib/demo';
 import { formatMoney } from '../../../lib/format';
 import { loginPath } from '../../../lib/navigation';
+import { systemText } from '../../../lib/systemText';
 import { Alert, Button, FormField, Icon, Input } from '../../../ui';
 import { PROMO_CODE_MAX, promoErrorMessage, type PromoCodeState } from '../hooks/usePromoCode';
 import styles from './PromoCodeField.module.css';
@@ -82,7 +83,7 @@ export function PromoCodeField({ promo, loginNext }: PromoCodeFieldProps) {
             <span className={styles.code}>{promo.code}</span>
             {quote ? (
               <span className={styles.appliedText}>
-                {quote.description ? `${quote.description}. ` : ''}
+                {quote.description ? `${systemText(quote.description)}. ` : ''}
                 {t('cart.promoDiscountAmount', { amount: formatMoney(quote.discount_amount) })}
               </span>
             ) : promo.isChecking ? (

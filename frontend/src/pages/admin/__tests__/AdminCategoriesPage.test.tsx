@@ -53,8 +53,10 @@ describe('AdminCategoriesPage', () => {
     await waitFor(() => expect(api.callsTo('POST', '/categories')).toHaveLength(1));
     expect(api.callsTo('POST', '/categories')[0].body).toEqual({
       name: 'Планшеты',
+      name_en: null,
       slug: 'planshety',
       description: null,
+      description_en: null,
     });
     expect(await screen.findByText('Категория «Планшеты» добавлена')).toBeInTheDocument();
     // The form is reset for the next category.

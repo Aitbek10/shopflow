@@ -10,7 +10,7 @@ from pydantic import AfterValidator
 from app.api.deps import AdminUser, DbSession, OptionalUser
 from app.api.params import IdPath, IdQuery, Limit, Offset, SlugPath
 from app.models import Product, User
-from app.schemas.common import MAX_INT32, Page, reject_nul
+from app.schemas.common import MAX_INT32, Lang, Page, reject_nul
 from app.schemas.product import (
     ProductCreate,
     ProductRead,
@@ -35,7 +35,10 @@ def list_products(
     user: OptionalUser,
     q: Annotated[
         str | None,
-        Query(max_length=200, description="Case-insensitive search in name and description"),
+        Query(
+            max_length=200,
+            description="Case-insensitive search in name and description, in both languages",
+        ),
         AfterValidator(reject_nul),
     ] = None,
     category_id: IdQuery = None,
@@ -46,6 +49,9 @@ def list_products(
         bool | None, Query(description="true: only stock > 0, false: only out of stock")
     ] = None,
     sort: ProductSort = ProductSort.NEWEST,
+    lang: Annotated[
+        Lang, Query(description="Language of the interface: `sort=name` orders by these names")
+    ] = Lang.RU,
     include_inactive: Annotated[
         bool, Query(description="Admins only: also return inactive products")
     ] = False,
@@ -67,7 +73,9 @@ def list_products(
         in_stock=in_stock,
         include_inactive=include_inactive and _is_admin(user),
     )
-    products, total = catalog.list_products(db, filters, sort=sort, limit=limit, offset=offset)
+    products, total = catalog.list_products(
+        db, filters, sort=sort, lang=lang, limit=limit, offset=offset
+    )
     return Page[ProductRead](
         items=[ProductRead.model_validate(product) for product in products],
         total=total,
@@ -86,15 +94,19 @@ def suggest_products(
         AfterValidator(reject_nul),
     ],
     limit: Annotated[int, Query(ge=1, le=10)] = 6,
+    lang: Annotated[
+        Lang, Query(description="Language of the interface: a product offered as a correction")
+    ] = Lang.RU,
 ) -> SearchSuggestions:
-    """Suggestions for the search box: active products and categories whose name contains `q`.
+    """Suggestions for the search box: active products and categories whose name contains `q`, in
+    either language.
 
     If no product matches, the query is retried as typed in the other keyboard layout
     ("yfeiybrb" -> "наушники"), then with typo tolerance ("наушнки"); `did_you_mean` is then the
     corrected text to offer ("Возможно, вы искали: ..."), otherwise null. Categories matching the
     query as typed are returned in any case.
     """
-    return search_service.suggest(db, q, limit=limit)
+    return search_service.suggest(db, q, limit=limit, lang=lang)
 
 
 MAX_IDS = 24

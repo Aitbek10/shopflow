@@ -8,6 +8,7 @@ import { formatMoney } from '../../lib/format';
 import { loginPath } from '../../lib/navigation';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { localName } from '../../lib/localized';
 import {
   Alert,
   Button,
@@ -82,7 +83,7 @@ export default function CartPage() {
   const removeLine = (line: CartLine) => {
     cart
       .remove(line.productId)
-      .then(() => toast.success(t('cart.removed', { name: line.product.name })))
+      .then(() => toast.success(t('cart.removed', { name: localName(line.product) })))
       .catch((e: unknown) => toast.error(errorMessage(e)));
   };
 
@@ -110,11 +111,7 @@ export default function CartPage() {
       }
       actions={
         !cart.isEmpty && !cart.isLoading ? (
-          <Button
-            variant="ghost"
-            iconLeft={<Icon name="trash" size={16} />}
-            onClick={() => setConfirmClear(true)}
-          >
+          <Button variant="ghost" iconLeft={<Icon name="trash" size={16} />} onClick={() => setConfirmClear(true)}>
             {t('cart.clear')}
           </Button>
         ) : null
@@ -208,9 +205,7 @@ export default function CartPage() {
             </dl>
 
             <PromoCodeField promo={promo} loginNext="/cart" />
-            {isGuest && anyPriceChanged ? (
-              <p className={styles.hint}>{t('cart.pricesChanged')}</p>
-            ) : null}
+            {isGuest && anyPriceChanged ? <p className={styles.hint}>{t('cart.pricesChanged')}</p> : null}
 
             {hasProblems ? (
               <Button size="lg" fullWidth disabled>
@@ -233,9 +228,7 @@ export default function CartPage() {
                 })}
               </p>
             ) : null}
-            {hasProblems ? (
-              <p className={styles.hint}>{t('cart.fixFirst')}</p>
-            ) : null}
+            {hasProblems ? <p className={styles.hint}>{t('cart.fixFirst')}</p> : null}
 
             <p className={styles.demo}>
               <Icon name="info" size={16} />

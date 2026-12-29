@@ -21,6 +21,9 @@ export const admin: TranslationOf<typeof ru> = {
   colStatus: 'Status',
   // forms
   fieldName: 'Name',
+  fieldNameEn: 'English name',
+  fieldDescriptionEn: 'English description',
+  englishHint: 'Shown in the English version of the site. If left empty, the Russian text is shown there.',
   noChanges: 'There are no changes to save.',
   checkFields: 'Check the highlighted fields.',
   slugAuto: 'Filled in automatically from the name.',

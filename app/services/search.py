@@ -1,6 +1,8 @@
 """Search suggestions while typing (``GET /products/suggest``), tolerant of the wrong keyboard
 layout and of typos.
 
+Names are searched in both languages (Russian and English), whatever the interface shows.
+
 1. Active products whose name contains the query (case-insensitive; names starting with it
    first, then names with a word starting with it), and categories whose name contains it.
 2. No product found: the query is retyped in the other keyboard layout (QWERTY <-> ЙЦУКЕН,
@@ -11,9 +13,9 @@ layout and of typos.
    active products (at most ``MAX_FUZZY_CANDIDATES``: the demo catalog is small).
 
 When the results come from step 2 or 3, ``did_you_mean`` is the corrected text: the converted
-query (2) or the best matching product name (3). Categories that contain the query as typed are
-always suggested, also next to such results ("ноутбуки": the category and the "Ноутбук ..."
-products).
+query (2) or the best matching product name in the language of the interface (3). Categories that
+contain the query as typed are always suggested, also next to such results ("ноутбуки": the
+category and the "Ноутбук ..." products).
 """
 
 import logging
@@ -21,12 +23,13 @@ import re
 from collections.abc import Sequence
 from difflib import SequenceMatcher
 
-from sqlalchemy import ColumnElement, case, func, select, text
+from sqlalchemy import ColumnElement, case, func, or_, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.models import Category, Product
 from app.schemas.category import CategoryShort
+from app.schemas.common import Lang
 from app.schemas.product import ProductSuggestion, SearchSuggestions
 from app.services.catalog import LIKE_ESCAPE_CHAR, escape_like
 
@@ -78,15 +81,16 @@ def _starts_with(column: ColumnElement[str], prefix: str) -> ColumnElement[bool]
 
 def _find_products(db: Session, query: str, limit: int) -> list[Product]:
     needle = query.lower()
+    names = (Product.name, Product.name_en)
     relevance = case(
-        (_starts_with(Product.name, needle), 0),
-        (_contains(Product.name, f" {needle}"), 1),
+        (or_(*(_starts_with(name, needle) for name in names)), 0),
+        (or_(*(_contains(name, f" {needle}") for name in names)), 1),
         else_=2,
     )
     return list(
         db.scalars(
             select(Product)
-            .where(Product.is_active.is_(True), _contains(Product.name, needle))
+            .where(Product.is_active.is_(True), or_(*(_contains(name, needle) for name in names)))
             .order_by(
                 relevance,
                 case((Product.stock > 0, 0), else_=1),
@@ -100,12 +104,13 @@ def _find_products(db: Session, query: str, limit: int) -> list[Product]:
 
 def _find_categories(db: Session, query: str, limit: int) -> list[Category]:
     needle = query.lower()
+    names = (Category.name, Category.name_en)
     return list(
         db.scalars(
             select(Category)
-            .where(_contains(Category.name, needle))
+            .where(or_(*(_contains(name, needle) for name in names)))
             .order_by(
-                case((_starts_with(Category.name, needle), 0), else_=1),
+                case((or_(*(_starts_with(name, needle) for name in names)), 0), else_=1),
                 func.lower(Category.name),
                 Category.id,
             )
@@ -138,9 +143,11 @@ def reset_trigram_cache() -> None:
 
 def _trigram_products(db: Session, queries: Sequence[str], limit: int) -> list[Product] | None:
     """Products matched by pg_trgm, best first; None if the query failed."""
-    name = func.lower(Product.name)
-    scores = [func.word_similarity(query, name) for query in queries]
-    score = scores[0] if len(scores) == 1 else func.greatest(*scores)
+    names = (func.lower(Product.name), func.lower(Product.name_en))
+    # greatest() skips the NULLs of products without an English name.
+    score = func.greatest(
+        *(func.word_similarity(query, name) for query in queries for name in names)
+    )
     stmt = (
         select(Product)
         .where(Product.is_active.is_(True), score >= TRIGRAM_THRESHOLD)
@@ -204,15 +211,15 @@ class NameMatcher:
 
 def _difflib_products(db: Session, queries: Sequence[str], limit: int) -> list[Product]:
     rows = db.execute(
-        select(Product.id, Product.name)
+        select(Product.id, Product.name, Product.name_en)
         .where(Product.is_active.is_(True))
         .order_by(Product.id)
         .limit(MAX_FUZZY_CANDIDATES)
     ).all()
     matchers = [NameMatcher(query) for query in queries]
     scored: list[tuple[float, int]] = []
-    for product_id, product_name in rows:
-        score = max(matcher.similarity(product_name) for matcher in matchers)
+    for product_id, *names in rows:
+        score = max(matcher.similarity(name) for matcher in matchers for name in names if name)
         if score >= DIFFLIB_CUTOFF:
             scored.append((-score, product_id))
     best_ids = [product_id for _, product_id in sorted(scored)[:limit]]
@@ -246,7 +253,7 @@ def _result(
     )
 
 
-def suggest(db: Session, q: str, *, limit: int) -> SearchSuggestions:
+def suggest(db: Session, q: str, *, limit: int, lang: Lang = Lang.RU) -> SearchSuggestions:
     """Suggestions for the search box (see the module docstring)."""
     query = " ".join(q.split())
     if not query:
@@ -266,4 +273,7 @@ def suggest(db: Session, q: str, *, limit: int) -> SearchSuggestions:
             return _result(products, categories or converted_categories, converted)
 
     fuzzy = _fuzzy_products(db, [query] if converted is None else [query, converted], limit)
-    return _result(fuzzy, categories, fuzzy[0].name if fuzzy else None)
+    if not fuzzy:
+        return _result([], categories, None)
+    best = fuzzy[0]
+    return _result(fuzzy, categories, (lang is Lang.EN and best.name_en) or best.name)

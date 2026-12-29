@@ -20,6 +20,7 @@ class SalesTotals(BaseModel):
 class TopProduct(BaseModel):
     product_id: int | None  # null if the product was deleted since
     name: str
+    name_en: str | None = None
     quantity: int
     revenue: Decimal  # sum of item prices (before order-level discounts)
 

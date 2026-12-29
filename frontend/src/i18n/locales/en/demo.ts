@@ -49,4 +49,7 @@ export const demo: TranslationOf<typeof ru> = {
   shopperName: 'Demo shopper',
   adminName: 'Demo administrator',
   hiddenValue: 'Hidden in demo mode',
+  descriptionDemo10: 'Demo discount: 10% off any order (fictional products, no payment)',
+  descriptionWelcome500: 'Demo discount: ₽500 off orders over ₽3,000 (fictional products, no payment)',
+  descriptionSummer2025: 'Example of an expired promo code: it worked in the summer of 2025',
 };

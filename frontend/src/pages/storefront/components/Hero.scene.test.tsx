@@ -3,38 +3,38 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setTheme } from '../../../lib/theme';
 import { mockFetch } from '../../../test/fetchMock';
 import { renderWithProviders } from '../../../test/renderWithProviders';
-import type { ShowcaseSceneOptions } from '../../../three/ShowcaseScene';
+import type { SceneClientOptions, SceneStart } from '../../../three/SceneClient';
 import { Hero } from './Hero';
 
 /** The hero with a stand-in for the 3D scene (jsdom has no WebGL). */
 const fake = vi.hoisted(() => ({
   created: [] as unknown[],
+  started: [] as unknown[],
   refuse: false,
-  select: vi.fn(),
-  setBackdrop: vi.fn(),
-  setCalm: vi.fn(),
+  call: vi.fn(),
   dispose: vi.fn(),
 }));
 
 vi.mock('../../../three/support', () => ({ canUse3D: () => true }));
 // jsdom stops drawing frames after a test with fake timers.
 vi.mock('../../../lib/whenIdle', () => ({ whenIdle: () => Promise.resolve() }));
-vi.mock('../../../three/ShowcaseScene', () => ({
-  ShowcaseScene: class {
-    select = fake.select;
-    setBackdrop = fake.setBackdrop;
-    setCalm = fake.setCalm;
-    setScroll = vi.fn();
-    lookAt = vi.fn();
+vi.mock('../../../three/SceneClient', () => ({
+  SceneClient: class {
+    call = fake.call;
     dispose = fake.dispose;
     constructor(options: unknown) {
-      if (fake.refuse) throw new Error('3D is not available on this device');
       fake.created.push(options);
+    }
+    start(setup: unknown) {
+      fake.started.push(setup);
+      if (fake.refuse) queueMicrotask(() => act(() => options().onLost()));
     }
   },
 }));
 
-const options = () => fake.created.at(-1) as ShowcaseSceneOptions;
+const options = () => fake.created.at(-1) as SceneClientOptions<'showcase'>;
+const started = () => fake.started.at(-1) as SceneStart<'showcase'>;
+const ready = () => act(() => options().onReady({ type: 'ready' }));
 const button = (name: string) => screen.getByRole('button', { name });
 const picture = (container: HTMLElement) => container.querySelector('[fetchpriority="high"]');
 
@@ -45,6 +45,7 @@ function open() {
 
 beforeEach(() => {
   fake.created = [];
+  fake.started = [];
   fake.refuse = false;
   vi.clearAllMocks();
 });
@@ -63,10 +64,10 @@ describe('Hero with 3D', () => {
   it('starts with the product that is already shown, and keeps it when the context is lost', async () => {
     const { container } = open();
     fireEvent.click(button('Показать: Смартфон'));
-    await waitFor(() => expect(fake.created).toHaveLength(1));
-    expect(options().initial).toBe(2);
-    act(() => options().onReady());
-    act(() => options().onSelect(3));
+    await waitFor(() => expect(fake.started).toHaveLength(1));
+    expect(started().setup.initial).toBe(2);
+    ready();
+    act(() => options().onSelect?.(3));
     act(() => options().onLost());
     expect(container.querySelector('canvas')).toBeNull();
     expect(fake.dispose).toHaveBeenCalledTimes(1);
@@ -76,23 +77,23 @@ describe('Hero with 3D', () => {
   it('has a button that really stops the movement, also when it was pressed too early', async () => {
     const { user } = open();
     fireEvent.click(button('Остановить движение'));
-    await waitFor(() => expect(fake.created).toHaveLength(1));
-    act(() => options().onReady());
-    expect(fake.setCalm).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(fake.started).toHaveLength(1));
+    ready();
+    expect(fake.call).toHaveBeenCalledWith('setCalm', true);
     await user.click(button('Включить движение'));
-    expect(fake.setCalm).toHaveBeenLastCalledWith(false);
+    expect(fake.call).toHaveBeenCalledWith('setCalm', false);
 
     // A chosen product stays in front but is still alive: there must be a way to stop it.
     await user.click(button('Показать: Умная лампа'));
     await user.click(button('Остановить движение'));
-    expect(fake.setCalm).toHaveBeenLastCalledWith(true);
+    expect(fake.call).toHaveBeenCalledWith('setCalm', true);
     expect(button('Показать: Умная лампа')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('goes on changing products after a tap on the play button, which keeps the focus', async () => {
     open();
-    await waitFor(() => expect(fake.created).toHaveLength(1));
-    act(() => options().onReady());
+    await waitFor(() => expect(fake.started).toHaveLength(1));
+    ready();
     vi.useFakeTimers();
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1200, 700));
     fireEvent.click(button('Остановить движение'));
@@ -107,7 +108,7 @@ describe('Hero with 3D', () => {
 
   it('does not change products under the mouse or around the keyboard focus', async () => {
     open();
-    await waitFor(() => expect(fake.created).toHaveLength(1));
+    await waitFor(() => expect(fake.started).toHaveLength(1));
     vi.useFakeTimers();
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1200, 700));
     const panel = screen.getByRole('group', { name: 'Товары на витрине' });
@@ -133,8 +134,8 @@ describe('Hero with 3D', () => {
 
   it('repaints the wall behind the products at once when the theme changes', async () => {
     open();
-    await waitFor(() => expect(fake.created).toHaveLength(1));
+    await waitFor(() => expect(fake.started).toHaveLength(1));
     act(() => setTheme('dark'));
-    expect(fake.setBackdrop).toHaveBeenLastCalledWith(expect.any(String), true);
+    expect(fake.call).toHaveBeenLastCalledWith('setBackdrop', expect.any(String), true);
   });
 });

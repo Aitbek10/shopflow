@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: false,
       target: 'es2022',
-      // three.js (about 600 kB, 160 kB compressed) is a chunk of its own, loaded only for the 3D scenes.
+      // three.js (about 600 kB, 160 kB compressed) is part of the 3D worker, a file of its own loaded only for the scenes.
       chunkSizeWarningLimit: 700,
     },
     test: {

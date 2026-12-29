@@ -6,6 +6,7 @@ import { cn } from '../../../lib/cn';
 import { modelRenderUrl, type ModelSlug } from '../../../lib/productModels';
 import { productVisualKind, type ProductVisualKind } from '../../../lib/productVisual';
 import { useTilt } from '../../../lib/useTilt';
+import { localDescription, localName } from '../../../lib/localized';
 import { Icon, Skeleton } from '../../../ui';
 import styles from './CategoryTile.module.css';
 import { CATEGORY_ICONS } from './categoryVisual';
@@ -29,6 +30,7 @@ const KIND_PRODUCT: Partial<Record<ProductVisualKind, ModelSlug>> = {
 /** Category link tile: a product render on the category backdrop -> /catalog?category=<slug>. */
 export function CategoryTile({ category }: { category: CategoryRead }) {
   const { t } = useI18n();
+  const description = localDescription(category);
   const kind = productVisualKind(category.slug);
   const product = KIND_PRODUCT[kind];
   const tilt = useTilt<HTMLDivElement>();
@@ -51,8 +53,8 @@ export function CategoryTile({ category }: { category: CategoryRead }) {
           </span>
         )}
         <span className={styles.text}>
-          <span className={styles.name}>{category.name}</span>
-          {category.description ? <span className={styles.description}>{category.description}</span> : null}
+          <span className={styles.name}>{localName(category)}</span>
+          {description ? <span className={styles.description}>{description}</span> : null}
         </span>
         <span className={styles.more} aria-hidden="true">
           {t('home.viewCategory')}

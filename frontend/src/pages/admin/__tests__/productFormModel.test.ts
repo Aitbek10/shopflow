@@ -11,7 +11,12 @@ import {
   validateImageUrl,
   validateProduct,
 } from '../components/productFormModel';
-import { buildCategoryUpdate, categoryToValues, validateCategory } from '../components/categoryFormModel';
+import {
+  EMPTY_CATEGORY_VALUES,
+  buildCategoryUpdate,
+  categoryToValues,
+  validateCategory,
+} from '../components/categoryFormModel';
 
 describe('product form model', () => {
   it('generates slugs with Russian transliteration', () => {
@@ -74,6 +79,7 @@ describe('product form model', () => {
     expect(
       buildCreatePayload({
         name: '  Наушники Echo  ',
+        nameEn: ' Echo Headphones ',
         slug: 'naushniki-echo',
         categoryId: '3',
         price: '4 990,5',
@@ -81,12 +87,15 @@ describe('product form model', () => {
         isActive: false,
         imageUrl: '   ',
         description: '  ',
+        descriptionEn: '  ',
         specs: [],
       }),
     ).toEqual({
       name: 'Наушники Echo',
+      name_en: 'Echo Headphones',
       slug: 'naushniki-echo',
       description: null,
+      description_en: null,
       price: '4990.50',
       stock: 12,
       is_active: false,
@@ -118,6 +127,10 @@ describe('product form model', () => {
       category_id: null,
       description: null,
     });
+    expect(buildUpdatePayload({ ...values, nameEn: 'Aero 14 Laptop', descriptionEn: '' }, product)).toEqual({
+      name_en: 'Aero 14 Laptop',
+      description_en: null,
+    });
     expect(buildUpdatePayload({ ...values, isActive: false, imageUrl: '/img/aero.png' }, product)).toEqual({
       is_active: false,
       image_url: '/img/aero.png',
@@ -127,7 +140,7 @@ describe('product form model', () => {
 
 describe('category form model', () => {
   it('validates name and slug and patches only changed fields', () => {
-    expect(errorTexts(validateCategory({ name: ' ', slug: 'Аудио', description: '' }))).toEqual({
+    expect(errorTexts(validateCategory({ ...EMPTY_CATEGORY_VALUES, name: ' ', slug: 'Аудио' }))).toEqual({
       name: 'Введите название категории.',
       slug: expect.stringMatching(/Только строчные латинские буквы/),
     });
@@ -135,5 +148,11 @@ describe('category form model', () => {
     const values = categoryToValues(category);
     expect(buildCategoryUpdate(values, category)).toEqual({});
     expect(buildCategoryUpdate({ ...values, description: 'Колонки' }, category)).toEqual({ description: 'Колонки' });
+    expect(buildCategoryUpdate({ ...values, nameEn: ' Audio ' }, category)).toEqual({ name_en: 'Audio' });
+    const translated = { ...category, name_en: 'Audio', description_en: 'Speakers' };
+    expect(buildCategoryUpdate(categoryToValues(translated), translated)).toEqual({});
+    expect(buildCategoryUpdate({ ...categoryToValues(translated), descriptionEn: '' }, translated)).toEqual({
+      description_en: null,
+    });
   });
 });

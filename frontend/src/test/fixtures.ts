@@ -19,15 +19,15 @@ import { multiplyMoney, toDecimalString } from '../lib/format';
 const CREATED = '2026-12-19T19:10:28.981355Z';
 
 export const categories: CategoryRead[] = [
-  { id: 3, name: 'Аудио', slug: 'audio', description: 'Наушники и портативная акустика.', created_at: CREATED },
-  { id: 2, name: 'Ноутбуки', slug: 'laptops', description: 'Ноутбуки для работы, учёбы и игр.', created_at: CREATED },
-  { id: 1, name: 'Смартфоны', slug: 'smartphones', description: 'Смартфоны на любой бюджет.', created_at: CREATED },
-  { id: 4, name: 'Умный дом', slug: 'smart-home', description: 'Устройства для умного дома.', created_at: CREATED },
+  { id: 3, name: 'Аудио', name_en: 'Audio', slug: 'audio', description: 'Наушники и портативная акустика.', description_en: 'Headphones and speakers.', created_at: CREATED },
+  { id: 2, name: 'Ноутбуки', name_en: 'Laptops', slug: 'laptops', description: 'Ноутбуки для работы, учёбы и игр.', description_en: 'Laptops for work, study and games.', created_at: CREATED },
+  { id: 1, name: 'Смартфоны', name_en: 'Smartphones', slug: 'smartphones', description: 'Смартфоны на любой бюджет.', description_en: 'Smartphones for any budget.', created_at: CREATED },
+  { id: 4, name: 'Умный дом', name_en: 'Smart home', slug: 'smart-home', description: 'Устройства для умного дома.', description_en: 'Devices for a smart home.', created_at: CREATED },
 ];
 
 export function categoryShort(slug: string) {
   const c = categories.find((x) => x.slug === slug) ?? categories[0];
-  return { id: c.id, name: c.name, slug: c.slug };
+  return { id: c.id, name: c.name, name_en: c.name_en, slug: c.slug };
 }
 
 let nextId = 1000;
@@ -40,6 +40,7 @@ export function makeProduct(overrides: Partial<ProductRead> = {}): ProductRead {
     name: `Тестовый товар ${id}`,
     slug: `test-product-${id}`,
     description: 'Вымышленный товар для тестов.',
+    description_en: 'A fictional product for tests.',
     price: '9990.00',
     stock: 10,
     is_active: true,
@@ -56,15 +57,15 @@ export function makeProduct(overrides: Partial<ProductRead> = {}): ProductRead {
 }
 
 export const products: ProductRead[] = [
-  makeProduct({ id: 1, name: 'Смартфон Nova X1', slug: 'nova-x1', price: '24990.00', stock: 15, category: categoryShort('smartphones') }),
-  makeProduct({ id: 2, name: 'Смартфон Nova Lite', slug: 'nova-lite', price: '14990.00', stock: 0, category: categoryShort('smartphones') }),
-  makeProduct({ id: 5, name: 'Ноутбук Aero 14', slug: 'aero-14', price: '79990.00', stock: 5, category: categoryShort('laptops') }),
-  makeProduct({ id: 8, name: 'Наушники Pulse ANC', slug: 'pulse-anc', price: '8990.00', stock: 40, category: categoryShort('audio') }),
-  makeProduct({ id: 11, name: 'Умная лампа Lumi E27', slug: 'lumi-e27', price: '990.00', stock: 98, category: categoryShort('smart-home') }),
+  makeProduct({ id: 1, name: 'Смартфон Nova X1', name_en: 'Nova X1 Smartphone', slug: 'nova-x1', price: '24990.00', stock: 15, category: categoryShort('smartphones') }),
+  makeProduct({ id: 2, name: 'Смартфон Nova Lite', name_en: 'Nova Lite Smartphone', slug: 'nova-lite', price: '14990.00', stock: 0, category: categoryShort('smartphones') }),
+  makeProduct({ id: 5, name: 'Ноутбук Aero 14', name_en: 'Aero 14 Laptop', slug: 'aero-14', price: '79990.00', stock: 5, category: categoryShort('laptops') }),
+  makeProduct({ id: 8, name: 'Наушники Pulse ANC', name_en: 'Pulse ANC Headphones', slug: 'pulse-anc', price: '8990.00', stock: 40, category: categoryShort('audio') }),
+  makeProduct({ id: 11, name: 'Умная лампа Lumi E27', name_en: 'Lumi E27 Smart Bulb', slug: 'lumi-e27', price: '990.00', stock: 98, category: categoryShort('smart-home') }),
 ];
 
 export function toShort(p: ProductRead): ProductShort {
-  return { id: p.id, name: p.name, slug: p.slug, price: p.price, stock: p.stock, is_active: p.is_active, image_url: p.image_url };
+  return { id: p.id, name: p.name, name_en: p.name_en, slug: p.slug, price: p.price, stock: p.stock, is_active: p.is_active, image_url: p.image_url };
 }
 
 export function page<T>(items: T[], overrides: Partial<Page<T>> = {}): Page<T> {
@@ -145,8 +146,8 @@ export const demoAdminUser: UserRead = {
 
 export function makeOrder(overrides: Partial<OrderRead> = {}, status: OrderStatus = 'pending'): OrderRead {
   const items = overrides.items ?? [
-    { product_id: 1, product_name: 'Смартфон Nova X1', unit_price: '24990.00', quantity: 1, subtotal: '24990.00' },
-    { product_id: 8, product_name: 'Наушники Pulse ANC', unit_price: '8990.00', quantity: 2, subtotal: '17980.00' },
+    { product_id: 1, product_name: 'Смартфон Nova X1', product_name_en: 'Nova X1 Smartphone', unit_price: '24990.00', quantity: 1, subtotal: '24990.00' },
+    { product_id: 8, product_name: 'Наушники Pulse ANC', product_name_en: 'Pulse ANC Headphones', unit_price: '8990.00', quantity: 2, subtotal: '17980.00' },
   ];
   const subtotal = toDecimalString(items.reduce((a, i) => a + Number(i.subtotal), 0));
   return {

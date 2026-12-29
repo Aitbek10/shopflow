@@ -13,6 +13,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, make_url, text
 
 from app.db.base import Base
@@ -276,4 +277,4 @@ def test_0004_without_the_right_to_create_extensions(pg_database, limited_role, 
     with pg_database.connect() as conn:
         assert "pg_trgm" not in _extensions(conn)
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert version == "0004"
+    assert version == ScriptDirectory.from_config(config).get_current_head()

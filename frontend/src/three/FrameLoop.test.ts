@@ -3,8 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FrameLoop } from './FrameLoop';
 
 let frames: Map<number, FrameRequestCallback>;
-let resize: () => void;
-let show: (visible: boolean) => void;
 let now: number;
 
 beforeEach(() => {
@@ -15,27 +13,6 @@ beforeEach(() => {
     frames.set(++id, callback);
     return id;
   });
-  vi.stubGlobal('cancelAnimationFrame', (request: number) => frames.delete(request));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      constructor(callback: () => void) {
-        resize = callback;
-      }
-      observe() {}
-      disconnect() {}
-    },
-  );
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
-        show = (visible) => callback([{ isIntersecting: visible }]);
-      }
-      observe() {}
-      disconnect() {}
-    },
-  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -49,10 +26,6 @@ function paint(ms = 16): boolean {
 }
 
 function setup(moving: () => boolean) {
-  const canvas = document.createElement('canvas');
-  const size = { width: 800, height: 400 };
-  Object.defineProperty(canvas, 'clientWidth', { get: () => size.width });
-  Object.defineProperty(canvas, 'clientHeight', { get: () => size.height });
   const log: string[] = [];
   const renderer = {
     setPixelRatio: (ratio: number) => log.push(`ratio ${ratio.toFixed(2)}`),
@@ -62,8 +35,9 @@ function setup(moving: () => boolean) {
     log.push('draw');
     return moving();
   });
-  const loop = new FrameLoop({ canvas, renderer, resize: () => log.push('resize'), frame });
-  return { loop, frame, log, size };
+  const loop = new FrameLoop({ renderer, pixelRatio: 1, resize: () => log.push('resize'), frame });
+  loop.setSize(800, 400);
+  return { loop, frame, log };
 }
 
 describe('FrameLoop', () => {
@@ -72,7 +46,7 @@ describe('FrameLoop', () => {
     const { loop, frame } = setup(() => moving);
     loop.wake();
     expect(paint()).toBe(false);
-    show(true);
+    loop.setVisible(true);
     paint();
     paint();
     expect(frame).toHaveBeenCalledTimes(2);
@@ -84,7 +58,7 @@ describe('FrameLoop', () => {
     moving = true;
     loop.wake();
     paint();
-    show(false);
+    loop.setVisible(false);
     const drawn = frame.mock.calls.length;
     paint();
     expect(paint()).toBe(false);
@@ -92,18 +66,24 @@ describe('FrameLoop', () => {
   });
 
   it('draws right after a new size, which clears the canvas', () => {
-    const { log, size } = setup(() => false);
-    show(true);
+    const { loop, log } = setup(() => false);
+    loop.setVisible(true);
     paint();
     log.length = 0;
-    size.width = 500;
-    resize();
+    loop.setSize(500, 400);
     expect(log.slice(-3)).toEqual(['size', 'resize', 'draw']);
+    // The product has moved inside a canvas of the same size: nothing to clear, but a new picture.
+    log.length = 0;
+    loop.setSize(500, 400);
+    expect(log).toEqual(['resize', 'draw']);
+    // A hidden canvas has no size.
+    loop.setSize(0, 0);
+    expect(log).toHaveLength(2);
   });
 
   it('never jumps ahead after a pause', () => {
-    const { frame } = setup(() => true);
-    show(true);
+    const { loop, frame } = setup(() => true);
+    loop.setVisible(true);
     paint();
     paint(5000);
     expect(frame).toHaveBeenLastCalledWith(0.05);
@@ -120,8 +100,8 @@ describe('FrameLoop', () => {
   }
 
   it('lowers the resolution on slow devices, always before drawing', () => {
-    const { log } = setup(() => true);
-    show(true);
+    const { loop, log } = setup(() => true);
+    loop.setVisible(true);
     // The cost of a frame is in its pixels.
     expect(draw(log, 400, (ratio) => 38 * ratio ** 2)).toBe(0.75);
     const change = log.indexOf('ratio 0.80');
@@ -130,21 +110,12 @@ describe('FrameLoop', () => {
   });
 
   it('keeps the full resolution where the browser itself draws only 30 frames a second', () => {
-    const { log } = setup(() => true);
-    show(true);
+    const { loop, log } = setup(() => true);
+    loop.setVisible(true);
     expect(draw(log, 400, () => 33.4)).toBe(1);
     // It tried, saw no gain and does not try again.
     log.length = 0;
     draw(log, 400, () => 33.4);
     expect(log.filter((entry) => entry.startsWith('ratio'))).toEqual([]);
-  });
-
-  it('stops for good when disposed', () => {
-    const { loop, frame } = setup(() => true);
-    show(true);
-    loop.dispose();
-    loop.wake();
-    expect(paint()).toBe(false);
-    expect(frame).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,8 @@
  * Money and other Decimal fields arrive as strings ("24990.00"); dates as ISO-8601 strings.
  */
 
+import type { Lang } from '../i18n/store';
+
 /** Decimal value serialized as a string, e.g. "24990.00". */
 export type DecimalString = string;
 /** ISO-8601 date-time string. */
@@ -124,35 +126,46 @@ export interface UserAdminUpdate {
 export interface CategoryShort {
   id: number;
   name: string;
+  /** English name; null: not translated, show `name` (see lib/localized.ts). */
+  name_en?: string | null;
   slug: string;
 }
 
 export interface CategoryRead {
   id: number;
   name: string;
+  name_en?: string | null;
   slug: string;
   description: string | null;
+  description_en?: string | null;
   created_at: DateTimeString;
 }
 
 export interface CategoryCreate {
   /** 1..120 chars. */
   name: string;
+  name_en?: string | null;
   /** 1..140 chars, ^[a-z0-9]+(?:-[a-z0-9]+)*$ */
   slug: string;
   description?: string | null;
+  description_en?: string | null;
 }
 
 export interface CategoryUpdate {
   name?: string | null;
+  name_en?: string | null;
   slug?: string | null;
   description?: string | null;
+  description_en?: string | null;
 }
 
 /** One row of a product's specifications (comparison table). */
 export interface ProductSpec {
   /** 1..60 chars, unique per product (case-insensitive). */
   name: string;
+  /** English texts; absent when not translated. */
+  name_en?: string;
+  value_en?: string;
   /** 1..200 chars. */
   value: string;
 }
@@ -165,8 +178,10 @@ export const PRODUCT_SPEC_VALUE_MAX = 200;
 export interface ProductRead {
   id: number;
   name: string;
+  name_en?: string | null;
   slug: string;
   description: string | null;
+  description_en?: string | null;
   price: DecimalString;
   stock: number;
   is_active: boolean;
@@ -186,6 +201,7 @@ export interface ProductRead {
 export interface ProductShort {
   id: number;
   name: string;
+  name_en?: string | null;
   slug: string;
   price: DecimalString;
   stock: number;
@@ -198,9 +214,11 @@ export interface ProductShort {
 export interface ProductCreate {
   /** 1..200 chars. */
   name: string;
+  name_en?: string | null;
   /** 1..220 chars, ^[a-z0-9]+(?:-[a-z0-9]+)*$ */
   slug: string;
   description?: string | null;
+  description_en?: string | null;
   /** >= 0, max 2 decimal places. Number or decimal string. */
   price: number | DecimalString;
   /** >= 0, default 0. */
@@ -216,8 +234,10 @@ export interface ProductCreate {
 
 export interface ProductUpdate {
   name?: string | null;
+  name_en?: string | null;
   slug?: string | null;
   description?: string | null;
+  description_en?: string | null;
   price?: number | DecimalString | null;
   stock?: number | null;
   is_active?: boolean | null;
@@ -232,7 +252,7 @@ export const PRODUCT_SORTS = ['newest', 'price_asc', 'price_desc', 'name', 'rati
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
 export interface ProductListParams extends PageParams {
-  /** Case-insensitive search in name and description (max 200 chars). */
+  /** Case-insensitive search in name and description, in both languages (max 200 chars). */
   q?: string;
   category_id?: number;
   category_slug?: string;
@@ -242,6 +262,8 @@ export interface ProductListParams extends PageParams {
   in_stock?: boolean;
   /** default "newest". */
   sort?: ProductSort;
+  /** Language of the names that `sort: "name"` orders by, default "ru". */
+  lang?: Lang;
   /** Admins only: also return inactive products. */
   include_inactive?: boolean;
 }
@@ -257,6 +279,7 @@ export const SIMILAR_PRODUCTS_MAX = 12;
 export interface ProductSuggestion {
   id: number;
   name: string;
+  name_en?: string | null;
   slug: string;
   price: DecimalString;
   image_url: string | null;
@@ -313,6 +336,7 @@ export interface OrderItemRead {
   /** null when the product was deleted later (name/price are snapshots). */
   product_id: number | null;
   product_name: string;
+  product_name_en?: string | null;
   unit_price: DecimalString;
   quantity: number;
   subtotal: DecimalString;
@@ -431,6 +455,7 @@ export interface ReviewAdminRead {
   id: number;
   product_id: number;
   product_name: string;
+  product_name_en?: string | null;
   product_slug: string;
   user_id: number;
   author_email: string;
@@ -531,6 +556,7 @@ export interface TopProduct {
   /** null when the product was deleted since. */
   product_id: number | null;
   name: string;
+  name_en?: string | null;
   quantity: number;
   /** Item prices before order-level discounts. */
   revenue: DecimalString;

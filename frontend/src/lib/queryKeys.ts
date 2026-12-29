@@ -9,6 +9,7 @@ import type {
   StatsPeriod,
   UserListParams,
 } from '../api/types';
+import type { Lang } from '../i18n';
 
 /**
  * Central react-query keys. Invalidate by prefix, e.g.
@@ -33,7 +34,7 @@ export const queryKeys = {
     /** Products in the given order (recently viewed, comparison). */
     byIds: (ids: readonly number[]) => ['products', 'by-ids', ids.join(',')] as const,
     /** Search suggestions (the query is normalized: trimmed and lower-cased). */
-    suggest: (q: string, limit: number) => ['products', 'suggest', q, limit] as const,
+    suggest: (q: string, limit: number, lang: Lang) => ['products', 'suggest', q, limit, lang] as const,
   },
 
   /** GET /auth/demo-login (is the one-click demo login enabled). */
@@ -64,8 +65,7 @@ export const queryKeys = {
   reviews: {
     all: ['reviews'] as const,
     /** Public list of one product (depends on the caller: is_own / my_review). */
-    product: (productId: number, params: ReviewListParams = {}) =>
-      ['reviews', 'product', productId, params] as const,
+    product: (productId: number, params: ReviewListParams = {}) => ['reviews', 'product', productId, params] as const,
     productAll: (productId: number) => ['reviews', 'product', productId] as const,
     admin: (params: AdminReviewListParams = {}) => ['reviews', 'admin', params] as const,
   },

@@ -4,6 +4,7 @@ import { useI18n } from '../../../i18n';
 import { cn } from '../../../lib/cn';
 import { productUrl } from '../../../lib/catalogUrl';
 import { formatMoney } from '../../../lib/format';
+import { localName } from '../../../lib/localized';
 import { Button, Icon, IconButton, Price, ProductImage, QuantityStepper } from '../../../ui';
 import { LINE_PROBLEM_KEYS, type LineCheck } from '../hooks/useCartLineChecks';
 import styles from './CartLineItem.module.css';
@@ -25,20 +26,18 @@ export function CartLineItem({ line, check, pending, onQuantityChange, onRemove 
   const nameId = `cart-line-${line.productId}`;
 
   return (
-    <li className={cn(styles.line, problem && styles.hasProblem)} aria-labelledby={nameId} aria-busy={pending || undefined}>
+    <li
+      className={cn(styles.line, problem && styles.hasProblem)}
+      aria-labelledby={nameId}
+      aria-busy={pending || undefined}
+    >
       <Link to={productUrl(product.slug)} className={styles.thumb} tabIndex={-1} aria-hidden="true">
-        <ProductImage
-          src={product.image_url}
-          alt=""
-          categorySlug={product.category_slug}
-          size="sm"
-          rounded="sm"
-        />
+        <ProductImage src={product.image_url} alt="" categorySlug={product.category_slug} size="sm" rounded="sm" />
       </Link>
 
       <div className={styles.info}>
         <h3 className={styles.name} id={nameId}>
-          <Link to={productUrl(product.slug)}>{product.name}</Link>
+          <Link to={productUrl(product.slug)}>{localName(product)}</Link>
         </h3>
         <p className={styles.unitPrice}>
           <Price value={product.price} size="sm" muted /> <span className="muted">{t('cart.perPiece')}</span>
@@ -56,7 +55,7 @@ export function CartLineItem({ line, check, pending, onQuantityChange, onRemove 
           max={max}
           onChange={(q) => onQuantityChange(line, q)}
           disabled={blocked}
-          label={t('cart.quantityNamed', { name: product.name })}
+          label={t('cart.quantityNamed', { name: localName(product) })}
         />
         {!blocked && line.quantity >= max ? (
           <span className={styles.limit}>{t('cart.maxPieces', { count: max })}</span>
@@ -70,7 +69,7 @@ export function CartLineItem({ line, check, pending, onQuantityChange, onRemove 
 
       <div className={styles.remove}>
         <IconButton
-          label={t('cart.removeNamed', { name: product.name })}
+          label={t('cart.removeNamed', { name: localName(product) })}
           icon={<Icon name="trash" size={18} />}
           size="sm"
           onClick={() => onRemove(line)}

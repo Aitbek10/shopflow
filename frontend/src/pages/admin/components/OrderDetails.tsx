@@ -3,6 +3,7 @@ import type { OrderRead, UserRead } from '../../../api/types';
 import { useI18n } from '../../../i18n/admin';
 import { formatDateTime, formatMoney } from '../../../lib/format';
 import { systemText } from '../../../lib/systemText';
+import { localProductName } from '../../../lib/localized';
 import { Badge, OrderStatusBadge, Price } from '../../../ui';
 import { OrderStatusControl } from './OrderStatusControl';
 import styles from './OrderDetails.module.css';
@@ -25,10 +26,10 @@ export function OrderDetails({ order, customer }: OrderDetailsProps) {
             <li key={`${item.product_id ?? 'deleted'}-${index}`} className={styles.item}>
               <span className={styles.itemName}>
                 {item.product_id !== null ? (
-                  <Link to={`/admin/products/${item.product_id}`}>{item.product_name}</Link>
+                  <Link to={`/admin/products/${item.product_id}`}>{localProductName(item)}</Link>
                 ) : (
                   <>
-                    {item.product_name}{' '}
+                    {localProductName(item)}{' '}
                     <Badge tone="gray" title={t('adminOrders.deletedItemTitle')}>
                       {t('adminOrders.deletedItem')}
                     </Badge>

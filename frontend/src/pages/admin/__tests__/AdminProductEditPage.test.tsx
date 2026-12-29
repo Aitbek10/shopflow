@@ -91,6 +91,8 @@ describe('AdminProductEditPage — new product', () => {
     await user.type(nameInput(), 'Наушники Echo Mini');
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Категория' }), 'Аудио');
     await user.type(screen.getByRole('textbox', { name: /^Описание/ }), '  Вымышленные наушники.  ');
+    await user.type(screen.getByRole('textbox', { name: /^Английское название/ }), 'Echo Mini Headphones');
+    await user.type(screen.getByRole('textbox', { name: /^Английское описание/ }), ' Fictional headphones. ');
     await user.type(priceInput(), '4 990,5');
     await user.clear(stockInput());
     await user.type(stockInput(), '7');
@@ -100,8 +102,10 @@ describe('AdminProductEditPage — new product', () => {
     await waitFor(() => expect(api.callsTo('POST', '/products')).toHaveLength(1));
     expect(api.callsTo('POST', '/products')[0].body).toEqual({
       name: 'Наушники Echo Mini',
+      name_en: 'Echo Mini Headphones',
       slug: 'naushniki-echo-mini',
       description: 'Вымышленные наушники.',
+      description_en: 'Fictional headphones.',
       price: '4990.50',
       stock: 7,
       is_active: false,

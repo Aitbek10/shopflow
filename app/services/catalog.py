@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Category, Product
 from app.schemas.category import CategoryCreate, CategoryUpdate
+from app.schemas.common import Lang
 from app.schemas.product import ProductCreate, ProductSort, ProductUpdate
 
 # "/" rather than a backslash: a backslash literal in ESCAPE '...' is rendered differently
@@ -159,6 +160,8 @@ def _apply_product_filters[T: tuple[Any, ...]](
             or_(
                 Product.name.ilike(pattern, escape=LIKE_ESCAPE_CHAR),
                 Product.description.ilike(pattern, escape=LIKE_ESCAPE_CHAR),
+                Product.name_en.ilike(pattern, escape=LIKE_ESCAPE_CHAR),
+                Product.description_en.ilike(pattern, escape=LIKE_ESCAPE_CHAR),
             )
         )
     if filters.category_id is not None:
@@ -184,16 +187,24 @@ def list_products(
     filters: ProductFilters,
     *,
     sort: ProductSort = ProductSort.NEWEST,
+    lang: Lang = Lang.RU,
     limit: int = 20,
     offset: int = 0,
 ) -> tuple[Sequence[Product], int]:
-    """Return one page of products matching ``filters`` and the total number of matches."""
+    """Return one page of products matching ``filters`` and the total number of matches.
+
+    ``lang`` is the language the visitor reads the names in: it decides their alphabetical order.
+    """
     count_stmt = _apply_product_filters(select(func.count()).select_from(Product), filters)
     total = db.execute(count_stmt).scalar_one()
 
+    ordering = _PRODUCT_ORDERING[sort]
+    if sort is ProductSort.NAME and lang is Lang.EN:
+        shown_name = func.coalesce(Product.name_en, Product.name)
+        ordering = (func.lower(shown_name).asc(), Product.id.asc())
     page_stmt = (
         _apply_product_filters(select(Product), filters)
-        .order_by(*_PRODUCT_ORDERING[sort])
+        .order_by(*ordering)
         .limit(limit)
         .offset(offset)
     )

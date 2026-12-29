@@ -4,6 +4,7 @@ import { errorMessage } from '../../../api/client';
 import type { ProductRead } from '../../../api/types';
 import { useCart } from '../../../cart/CartContext';
 import { useI18n } from '../../../i18n';
+import { localName } from '../../../lib/localized';
 import { useToast } from '../../../ui/toastContext';
 
 /**
@@ -25,7 +26,7 @@ export function useAddToCart() {
           toast.show({
             tone: 'warning',
             title: result.added > 0 ? t('product.addedOnly', { count: result.added }) : t('product.limitedTitle'),
-            message: t('product.limitedText', { count: result.quantity, name: product.name }),
+            message: t('product.limitedText', { count: result.quantity, name: localName(product) }),
             action: goToCart,
           });
         } else {
@@ -34,8 +35,8 @@ export function useAddToCart() {
             title: t('product.addedTitle'),
             message:
               result.added > 1
-                ? t('product.addedMany', { name: product.name, count: result.added })
-                : t('product.addedOne', { name: product.name }),
+                ? t('product.addedMany', { name: localName(product), count: result.added })
+                : t('product.addedOne', { name: localName(product) }),
             action: goToCart,
           });
         }

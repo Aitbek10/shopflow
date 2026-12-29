@@ -1,12 +1,20 @@
 import { Box3, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MODEL_SLUGS } from '../lib/productModels';
 import { createProductModel, disposeObject } from './models';
 
 beforeEach(() => {
   // jsdom has no canvas: the screens stay blank, the geometry is what matters here.
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class {
+      getContext() {
+        return null;
+      }
+    },
+  );
 });
+afterEach(() => vi.unstubAllGlobals());
 
 /** Everything that decides how a model looks: positions, turns, sizes, light. */
 function snapshot(root: Object3D): string {

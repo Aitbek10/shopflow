@@ -10,6 +10,7 @@ import { cn } from '../../../lib/cn';
 import { formatRating } from '../../../lib/format';
 import { canMorph, morphToProduct } from '../../../lib/productTransition';
 import { useTilt } from '../../../lib/useTilt';
+import { localName } from '../../../lib/localized';
 import { Button, Card, Icon, Price, ProductImage, RatingStars, Skeleton } from '../../../ui';
 import { useAddToCart } from '../hooks/useAddToCart';
 import { isPurchasable } from '../stock';
@@ -77,7 +78,7 @@ export function ProductCard({
           <div ref={media} className={styles.media}>
             <ProductImage
               src={product.image_url}
-              alt={product.name}
+              alt={localName(product)}
               categorySlug={product.category?.slug}
               rounded="sm"
               priority={priority}
@@ -86,16 +87,16 @@ export function ProductCard({
               <StockBadge stock={product.stock} isActive={product.is_active} />
             </span>
             <span className={styles.favorite}>
-              <FavoriteButton productId={product.id} productName={product.name} />
-              <CompareButton productId={product.id} productName={product.name} />
+              <FavoriteButton productId={product.id} productName={localName(product)} />
+              <CompareButton productId={product.id} productName={localName(product)} />
             </span>
           </div>
 
           <div className={styles.body}>
-            {product.category ? <p className={styles.category}>{product.category.name}</p> : null}
+            {product.category ? <p className={styles.category}>{localName(product.category)}</p> : null}
             <Heading id={titleId} className={styles.title}>
               <Link to={productUrl(product.slug)} className={styles.link} onClick={onOpen}>
-                <Highlight text={product.name} query={highlight} />
+                <Highlight text={localName(product)} query={highlight} />
               </Link>
             </Heading>
             {product.reviews_count > 0 && product.rating_avg ? (
@@ -131,7 +132,7 @@ export function ProductCard({
                   loading={pending}
                   loadingLabel={t('common.adding')}
                   onClick={onAdd}
-                  aria-label={t('common.addToCartNamed', { name: product.name })}
+                  aria-label={t('common.addToCartNamed', { name: localName(product) })}
                   title={purchasable ? undefined : t('common.productOutOfStock')}
                 >
                   {t('common.addToCart')}

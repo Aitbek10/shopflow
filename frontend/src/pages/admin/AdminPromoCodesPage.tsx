@@ -8,6 +8,7 @@ import { formatDateTime, formatMoney, toNumber } from '../../lib/format';
 import { pageCount, pageToOffset } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { systemText } from '../../lib/systemText';
 import {
   Alert,
   Badge,
@@ -131,7 +132,9 @@ export default function AdminPromoCodesPage() {
     setEditor(null);
     queryClient.setQueryData(queryKeys.promoCodes.detail(saved.id), saved);
     invalidate();
-    toast.success(translate(mode === 'create' ? 'adminPromos.createdDone' : 'adminPromos.savedDone', { code: saved.code }));
+    toast.success(
+      translate(mode === 'create' ? 'adminPromos.createdDone' : 'adminPromos.savedDone', { code: saved.code }),
+    );
     if (mode === 'create' && page > 1) setPage(1);
   };
 
@@ -205,7 +208,9 @@ export default function AdminPromoCodesPage() {
                 <tr key={promo.id}>
                   <th scope="row" className={styles.codeCell}>
                     <span className={styles.code}>{promo.code}</span>
-                    {promo.description ? <span className={styles.description}>{promo.description}</span> : null}
+                    {promo.description ? (
+                      <span className={styles.description}>{systemText(promo.description)}</span>
+                    ) : null}
                   </th>
                   <td className={cn(tableCell.num, tableCell.nowrap)}>
                     {formatDiscount(promo.discount_type, promo.value)}
@@ -317,9 +322,7 @@ export default function AdminPromoCodesPage() {
         closeOnOverlayClick={false}
         size="lg"
         title={
-          editor?.mode === 'edit'
-            ? t('adminPromos.editTitle', { code: editor.promo.code })
-            : t('adminPromos.newTitle')
+          editor?.mode === 'edit' ? t('adminPromos.editTitle', { code: editor.promo.code }) : t('adminPromos.newTitle')
         }
         description={editor?.mode === 'edit' ? t('adminPromos.editText') : t('adminPromos.newText')}
       >

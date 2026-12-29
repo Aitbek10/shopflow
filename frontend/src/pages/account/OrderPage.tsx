@@ -8,6 +8,7 @@ import { formatDateTime, formatMoney, formatOrderNumber } from '../../lib/format
 import { canCustomerCancel } from '../../lib/orderStatus';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { localProductName } from '../../lib/localized';
 import {
   Button,
   Card,
@@ -107,16 +108,21 @@ export default function OrderPage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const thanksRef = useRef<HTMLHeadingElement>(null);
 
-  const { data: order, isPending, isError, error, refetch, isFetching } = useQuery({
+  const {
+    data: order,
+    isPending,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: queryKeys.orders.detail(orderId ?? 0),
     queryFn: ({ signal }) => ordersApi.getOrder(orderId ?? 0, signal),
     enabled: orderId !== null,
   });
   const products = useOrderedProducts(order?.items);
 
-  useDocumentTitle(
-    orderId ? t('orders.orderTitle', { number: formatOrderNumber(orderId) }) : t('orders.order'),
-  );
+  useDocumentTitle(orderId ? t('orders.orderTitle', { number: formatOrderNumber(orderId) }) : t('orders.order'));
 
   // Move focus to the thank-you message right after checkout (screen readers announce it).
   useEffect(() => {
@@ -260,9 +266,9 @@ export default function OrderPage() {
                           </span>
                           <span>
                             {product ? (
-                              <Link to={productUrl(product.slug)}>{item.product_name}</Link>
+                              <Link to={productUrl(product.slug)}>{localProductName(item)}</Link>
                             ) : (
-                              <span>{item.product_name}</span>
+                              <span>{localProductName(item)}</span>
                             )}
                             {item.product_id === null ? (
                               <span className={styles.itemNote}>{t('orders.itemDeleted')}</span>

@@ -8,6 +8,7 @@ import { isOrderStatus, orderStatusLabel, orderStatusOptions } from '../../lib/o
 import { pageCount, pageToOffset, parsePage } from '../../lib/pagination';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { localProductName } from '../../lib/localized';
 import {
   Button,
   Card,
@@ -36,7 +37,7 @@ function itemsCount(order: OrderRead): number {
 function OrderRow({ order }: { order: OrderRead }) {
   const { t } = useI18n();
   const titleId = `order-${order.id}-title`;
-  const names = order.items.map((i) => i.product_name).join(', ');
+  const names = order.items.map((i) => localProductName(i)).join(', ');
   return (
     <li className={styles.orderItem}>
       <Card as="article" padding="md" interactive aria-labelledby={titleId}>
@@ -140,12 +141,7 @@ export default function OrdersPage() {
     );
   } else if (isError) {
     content = (
-      <ErrorState
-        title={t('orders.listError')}
-        error={error}
-        onRetry={() => void refetch()}
-        retrying={isFetching}
-      />
+      <ErrorState title={t('orders.listError')} error={error} onRetry={() => void refetch()} retrying={isFetching} />
     );
   } else if (data.items.length === 0) {
     if (page > 1 && data.total > 0) {

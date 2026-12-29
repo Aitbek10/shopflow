@@ -23,8 +23,9 @@ export const MAX_PIXEL_RATIO = 2;
  * Throws when the browser can only draw in software: 3D would stutter there, the pictures do not.
  * `picture`: for rendering a still, where the speed does not matter and the pixels are read back.
  */
-export function createRenderer(canvas: HTMLCanvasElement, { picture = false } = {}): WebGLRenderer {
-  const context = canvas.getContext('webgl2', {
+export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, { picture = false } = {}): WebGLRenderer {
+  // The same method in both kinds of canvas, but TypeScript cannot call the union of its overloads.
+  const context = (canvas as HTMLCanvasElement).getContext('webgl2', {
     alpha: true,
     antialias: true,
     depth: true,
@@ -35,6 +36,8 @@ export function createRenderer(canvas: HTMLCanvasElement, { picture = false } = 
   });
   if (!context) throw new Error('3D is not available on this device');
   const renderer = new WebGLRenderer({ canvas, context });
+  // Checking every shader waits for the graphics card; mistakes in them are found in development.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1.02;

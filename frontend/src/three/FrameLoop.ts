@@ -7,8 +7,9 @@ const SAMPLE = 45;
 const MIN_PIXEL_RATIO = 0.75;
 
 export interface FrameLoopOptions {
-  canvas: HTMLCanvasElement;
   renderer: WebGLRenderer;
+  /** Of the screen (devicePixelRatio). */
+  pixelRatio: number;
   /** Called when the canvas got a new size (CSS pixels). */
   resize: (width: number, height: number) => void;
   /** Draws one frame; returns false when nothing moves any more, so the loop can rest. */
@@ -16,20 +17,17 @@ export interface FrameLoopOptions {
 }
 
 /**
- * Runs a scene only when somebody can see it: not off screen, not in a background tab, and not
- * while nothing moves. Follows the size of the canvas and lowers the resolution on slow devices.
+ * Runs a scene only when somebody can see it (the page tells through setVisible) and not while
+ * nothing moves. Lowers the resolution on slow devices.
  */
 export class FrameLoop {
   private readonly options: FrameLoopOptions;
-  private readonly resizer: ResizeObserver;
-  private readonly watcher: IntersectionObserver;
-  private request = 0;
   private last = 0;
   private visible = false;
   private running = false;
   private width = 0;
   private height = 0;
-  private pixelRatio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+  private pixelRatio: number;
   private slowness = 0;
   private samples = 0;
   /** Where the current attempt to get faster has started. */
@@ -38,36 +36,41 @@ export class FrameLoop {
 
   constructor(options: FrameLoopOptions) {
     this.options = options;
-    this.resizer = new ResizeObserver(() => this.measure());
-    this.resizer.observe(options.canvas);
-    this.watcher = new IntersectionObserver(([entry]) => {
-      this.visible = entry.isIntersecting;
-      this.wake();
-    });
-    this.watcher.observe(options.canvas);
-    document.addEventListener('visibilitychange', this.wake);
-    this.measure();
+    this.pixelRatio = Math.min(MAX_PIXEL_RATIO, options.pixelRatio);
+  }
+
+  /** Off screen or in a background tab nothing is drawn. */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    this.wake();
+  }
+
+  /** The canvas has this size on the page now, in CSS pixels. */
+  setSize(width: number, height: number): void {
+    if (width === 0 || height === 0) return;
+    const { renderer, resize, frame } = this.options;
+    if (width !== this.width || height !== this.height) {
+      this.width = width;
+      this.height = height;
+      renderer.setPixelRatio(this.pixelRatio);
+      renderer.setSize(width, height, false);
+    }
+    resize(width, height);
+    // A new size has cleared the canvas: draw at once, or it would blink while the window is resized.
+    if (this.visible) frame(0);
+    this.wake();
   }
 
   /** Starts (or keeps) drawing; call it whenever something changed. */
   readonly wake = (): void => {
-    if (this.running || !this.visible || document.hidden) return;
+    if (this.running || !this.visible) return;
     this.running = true;
     this.last = 0;
-    this.request = requestAnimationFrame(this.tick);
+    requestAnimationFrame(this.tick);
   };
 
-  dispose(): void {
-    cancelAnimationFrame(this.request);
-    this.running = false;
-    this.visible = false;
-    this.resizer.disconnect();
-    this.watcher.disconnect();
-    document.removeEventListener('visibilitychange', this.wake);
-  }
-
   private readonly tick = (now: number): void => {
-    if (!this.visible || document.hidden) {
+    if (!this.visible) {
       this.running = false;
       return;
     }
@@ -77,24 +80,9 @@ export class FrameLoop {
     this.adapt(elapsed);
     // A long pause (a dialog, a blocked tab) continues the movement instead of jumping ahead.
     const moving = this.options.frame(Math.min(elapsed, 50) / 1000);
-    if (moving) this.request = requestAnimationFrame(this.tick);
+    if (moving) requestAnimationFrame(this.tick);
     else this.running = false;
   };
-
-  private measure(): void {
-    const { canvas, renderer, resize } = this.options;
-    const { clientWidth, clientHeight } = canvas;
-    if (clientWidth === 0 || clientHeight === 0) return;
-    if (clientWidth === this.width && clientHeight === this.height) return;
-    this.width = clientWidth;
-    this.height = clientHeight;
-    renderer.setPixelRatio(this.pixelRatio);
-    renderer.setSize(clientWidth, clientHeight, false);
-    resize(clientWidth, clientHeight);
-    // The new size has cleared the canvas: draw at once, or it would blink while the window is resized.
-    if (this.visible) this.options.frame(0);
-    this.wake();
-  }
 
   /**
    * Fewer pixels while that makes the frames faster. When two steps down change nothing, the limit is

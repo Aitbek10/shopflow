@@ -8,6 +8,7 @@ import { productUrl } from '../../lib/catalogUrl';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { useCategories } from '../../layout/useCategories';
+import { localName } from '../../lib/localized';
 import {
   Button,
   ConfirmDialog,
@@ -62,13 +63,15 @@ export default function AdminProductEditPage() {
   const product = productQuery.data;
 
   // "Новый товар" / the product name / "Товар" while it loads: the title and the last breadcrumb.
-  const section = isNew ? t('adminProducts.newTitle') : (product?.name ?? t('product.product'));
+  const section = isNew ? t('adminProducts.newTitle') : product ? localName(product) : t('product.product');
   useDocumentTitle(t('admin.pageTitle', { section }));
 
   const onSaved = (saved: ProductRead, mode: 'create' | 'update') => {
     queryClient.setQueryData(queryKeys.products.detail(saved.id), saved);
     void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
-    toast.success(translate(mode === 'create' ? 'adminProducts.created' : 'adminProducts.saved', { name: saved.name }));
+    toast.success(
+      translate(mode === 'create' ? 'adminProducts.created' : 'adminProducts.saved', { name: localName(saved) }),
+    );
     navigate(LIST_PATH);
   };
 
@@ -86,7 +89,9 @@ export default function AdminProductEditPage() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
       toast.success(
-        product ? translate('adminProducts.deleted', { name: product.name }) : translate('adminProducts.deletedUnnamed'),
+        product
+          ? translate('adminProducts.deleted', { name: localName(product) })
+          : translate('adminProducts.deletedUnnamed'),
       );
       navigate(LIST_PATH);
     },
@@ -164,7 +169,7 @@ export default function AdminProductEditPage() {
     <>
       <PageHeader
         title={t('adminProducts.editTitle')}
-        description={product.name}
+        description={localName(product)}
         breadcrumbs={breadcrumbs}
         actions={
           <>
@@ -200,7 +205,7 @@ export default function AdminProductEditPage() {
         open={confirmDelete}
         tone="danger"
         title={t('adminProducts.deleteTitle')}
-        message={t('adminProducts.deleteText', { name: product.name })}
+        message={t('adminProducts.deleteText', { name: localName(product) })}
         confirmLabel={t('common.delete')}
         loading={remove.isPending}
         onConfirm={() => remove.mutate(product.id)}

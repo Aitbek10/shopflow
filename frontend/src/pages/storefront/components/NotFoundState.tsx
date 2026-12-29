@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useI18n } from '../../../i18n';
 import { useCategories } from '../../../layout/useCategories';
 import { catalogUrl } from '../../../lib/catalogUrl';
+import { localName } from '../../../lib/localized';
 import { Icon, LinkButton, type IconName } from '../../../ui';
 import styles from './NotFoundState.module.css';
 
@@ -55,7 +56,7 @@ export function NotFoundState({
             {categories.map((c) => (
               <li key={c.id}>
                 <Link to={catalogUrl({ category: c.slug })} className={styles.link}>
-                  {c.name}
+                  {localName(c)}
                 </Link>
               </li>
             ))}

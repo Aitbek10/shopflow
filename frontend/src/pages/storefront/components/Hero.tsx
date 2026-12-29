@@ -11,8 +11,9 @@ import { queryKeys } from '../../../lib/queryKeys';
 import { subscribeTheme } from '../../../lib/theme';
 import { usePrefersReducedMotion } from '../../../lib/usePrefersReducedMotion';
 import { whenIdle } from '../../../lib/whenIdle';
-import type { ShowcaseScene } from '../../../three/ShowcaseScene';
+import { SceneClient } from '../../../three/SceneClient';
 import { canUse3D } from '../../../three/support';
+import { localName } from '../../../lib/localized';
 import { Badge, Icon, IconButton, LinkButton, Price } from '../../../ui';
 import styles from './Hero.module.css';
 
@@ -77,7 +78,7 @@ export function Hero() {
   const hero = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
-  const scene = useRef<ShowcaseScene | null>(null);
+  const scene = useRef<SceneClient<'showcase'> | null>(null);
   const shown = useRef(0);
   // Products do not change while the visitor points at them, is among them with the keyboard or drags them.
   const hovered = useRef(false);
@@ -102,52 +103,50 @@ export function Hero() {
   useEffect(() => {
     if (!live) return undefined;
     let cancelled = false;
-    void Promise.all([import('../../../three/ShowcaseScene'), whenIdle()])
-      .then(([{ ShowcaseScene: Scene }]) => {
-        if (cancelled || !canvas.current || !anchor.current) return;
-        scene.current = new Scene({
-          canvas: canvas.current,
-          anchor: anchor.current,
-          slugs: EXHIBITS.map((exhibit) => exhibit.slug),
-          initial: shown.current,
-          still,
-          backdrop: backdrop(),
-          onReady: () => setState('live'),
-          onLost: () => setFailed(true),
-          onSelect: (picked) => {
-            setChosen(true);
-            setIndex(picked);
-          },
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
+    const client = new SceneClient({
+      name: 'showcase',
+      onReady: () => setState('live'),
+      onLost: () => setFailed(true),
+      onSelect: (picked) => {
+        setChosen(true);
+        setIndex(picked);
+      },
+    });
+    void whenIdle().then(() => {
+      if (cancelled || !canvas.current || !anchor.current) return;
+      client.start({
+        canvas: canvas.current,
+        anchor: anchor.current,
+        still,
+        setup: { slugs: EXHIBITS.map((exhibit) => exhibit.slug), initial: shown.current, backdrop: backdrop() },
       });
+      scene.current = client;
+    });
     return () => {
       cancelled = true;
-      scene.current?.dispose();
+      client.dispose();
       scene.current = null;
       setState('picture');
     };
   }, [live, still, backdrop]);
 
   useEffect(() => {
-    scene.current?.select(index);
-    scene.current?.setBackdrop(backdrop());
+    scene.current?.call('select', index);
+    scene.current?.call('setBackdrop', backdrop());
   }, [index, state, backdrop]);
 
   useEffect(() => {
-    scene.current?.setCalm(!moving);
+    scene.current?.call('setCalm', !moving);
   }, [moving, state]);
 
   // The colours of the backdrop follow the light or dark theme.
-  useEffect(() => subscribeTheme(() => scene.current?.setBackdrop(backdrop(), true)), [backdrop]);
+  useEffect(() => subscribeTheme(() => scene.current?.call('setBackdrop', backdrop(), true)), [backdrop]);
 
   useEffect(() => {
     if (!live) return undefined;
     const onScroll = () => {
       const box = hero.current?.getBoundingClientRect();
-      if (box) scene.current?.setScroll(-box.top / box.height);
+      if (box) scene.current?.call('setScroll', -box.top / box.height);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -186,7 +185,8 @@ export function Hero() {
   const onHeroMove = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'mouse') return;
     const box = event.currentTarget.getBoundingClientRect();
-    scene.current?.lookAt(
+    scene.current?.call(
+      'lookAt',
       ((event.clientX - box.left) / box.width) * 2 - 1,
       ((event.clientY - box.top) / box.height) * 2 - 1,
     );
@@ -204,7 +204,7 @@ export function Hero() {
     if (Math.abs(event.clientX - from.startX) < 6 && from.x === from.startX) return;
     const dx = event.clientX - from.x;
     const dt = (event.timeStamp - from.time) / 1000;
-    scene.current?.drag(dx);
+    scene.current?.call('drag', dx);
     press.current = {
       ...from,
       x: event.clientX,
@@ -219,10 +219,10 @@ export function Hero() {
     if (from.x !== from.startX) {
       // No flick when the pointer had already stopped.
       const flicked = event.type === 'pointerup' && event.timeStamp - from.time < HELD_MS;
-      scene.current?.release(flicked ? from.speed : 0);
+      scene.current?.call('release', flicked ? from.speed : 0);
     } else if (event.type === 'pointerup') {
       const box = event.currentTarget.getBoundingClientRect();
-      scene.current?.pick(event.clientX - box.left, event.clientY - box.top);
+      scene.current?.call('pick', event.clientX - box.left, event.clientY - box.top);
     }
   };
 
@@ -235,7 +235,7 @@ export function Hero() {
     >
       {live ? (
         <canvas
-          // A disposed scene leaves its canvas without a context: the next one needs a new element.
+          // A canvas is handed over to its scene for good: the next one needs a new element.
           key={String(still)}
           ref={canvas}
           className={styles.canvas}
@@ -291,7 +291,7 @@ export function Hero() {
             <div className={styles.caption}>
               {product ? (
                 <Link key={product.id} to={productUrl(product.slug)} className={styles.captionLink}>
-                  <span className={styles.captionName}>{product.name}</span>
+                  <span className={styles.captionName}>{localName(product)}</span>
                   <span className={styles.captionPrice}>
                     <Price value={product.price} size="md" />
                     <Icon name="arrowRight" size={16} />

@@ -56,6 +56,6 @@ describe('LanguageSwitch', () => {
     await user.click(within(drawer).getByRole('button', { name: /^EN/ }));
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
     expect(within(drawer).getByRole('group', { name: 'Interface language' })).toBeInTheDocument();
-    await waitFor(() => expect(within(drawer).getByRole('link', { name: 'Ноутбуки' })).toBeInTheDocument());
+    await waitFor(() => expect(within(drawer).getByRole('link', { name: 'Laptops' })).toBeInTheDocument());
   });
 });

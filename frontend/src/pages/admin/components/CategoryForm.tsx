@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { catalogApi } from '../../../api';
 import type { CategoryRead } from '../../../api/types';
 import { translate, useI18n } from '../../../i18n/admin';
+import { localName } from '../../../lib/localized';
 import { Alert, Button, Card, FormField, Icon, IconButton, Input, Textarea, useToast } from '../../../ui';
 import { useAdminReadOnly } from '../hooks/useAdminReadOnly';
 import { failureText, focusFirstError, mapApiError, type FormFailure } from './apiFormErrors';
@@ -28,8 +29,10 @@ import { ReadOnlyFormNote } from './ReadOnlyFormNote';
 
 const FIELD_IDS: Record<CategoryField, string> = {
   name: 'category-name',
+  nameEn: 'category-name-en',
   slug: 'category-slug',
   description: 'category-description',
+  descriptionEn: 'category-description-en',
 };
 
 export interface CategoryFormProps {
@@ -110,7 +113,9 @@ export function CategoryForm({ category, onSaved, onCancel, nameRef }: CategoryF
   return (
     <Card as="section" padding="md" title={title}>
       <div className={styles.body}>
-        {isEdit ? <p className={styles.editing}>{t('adminCategories.editing', { name: category.name })}</p> : null}
+        {isEdit ? (
+          <p className={styles.editing}>{t('adminCategories.editing', { name: localName(category) })}</p>
+        ) : null}
         <form className={styles.form} onSubmit={onSubmit} noValidate aria-label={title}>
           <FormField label={t('admin.fieldName')} id={FIELD_IDS.name} required error={tm(errorFor('name'))}>
             <Input
@@ -123,6 +128,21 @@ export function CategoryForm({ category, onSaved, onCancel, nameRef }: CategoryF
                 const name = e.target.value;
                 change(slugAuto ? { name, slug: categorySlug(name) } : { name });
               }}
+            />
+          </FormField>
+          <FormField
+            label={t('admin.fieldNameEn')}
+            id={FIELD_IDS.nameEn}
+            optional
+            error={tm(errorFor('nameEn'))}
+            hint={t('admin.englishHint')}
+          >
+            <Input
+              value={values.nameEn}
+              maxLength={CATEGORY_NAME_MAX}
+              lang="en"
+              autoComplete="off"
+              onChange={(e) => change({ nameEn: e.target.value })}
             />
           </FormField>
           <FormField
@@ -165,10 +185,19 @@ export function CategoryForm({ category, onSaved, onCancel, nameRef }: CategoryF
             optional
             error={tm(errorFor('description'))}
           >
+            <Textarea value={values.description} rows={3} onChange={(e) => change({ description: e.target.value })} />
+          </FormField>
+          <FormField
+            label={t('admin.fieldDescriptionEn')}
+            id={FIELD_IDS.descriptionEn}
+            optional
+            error={tm(errorFor('descriptionEn'))}
+          >
             <Textarea
-              value={values.description}
+              value={values.descriptionEn}
+              lang="en"
               rows={3}
-              onChange={(e) => change({ description: e.target.value })}
+              onChange={(e) => change({ descriptionEn: e.target.value })}
             />
           </FormField>
           {formError ? (

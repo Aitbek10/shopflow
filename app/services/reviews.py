@@ -238,6 +238,7 @@ def list_all_reviews(
             id=review.id,
             product_id=review.product_id,
             product_name=review.product.name,
+            product_name_en=review.product.name_en,
             product_slug=review.product.slug,
             user_id=review.user_id,
             author_email=review.user.email,

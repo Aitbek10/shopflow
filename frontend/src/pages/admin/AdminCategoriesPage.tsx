@@ -9,6 +9,7 @@ import { formatDate } from '../../lib/format';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { useCategories } from '../../layout/useCategories';
+import { localDescription, localName } from '../../lib/localized';
 import {
   Badge,
   Button,
@@ -59,9 +60,7 @@ export default function AdminCategoriesPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const editing = categories.find((c) => c.id === editingId);
   const [createKey, setCreateKey] = useState(0);
-  const [toDelete, setToDelete] = useState<{ category: CategoryRead; count: number | null | undefined } | null>(
-    null,
-  );
+  const [toDelete, setToDelete] = useState<{ category: CategoryRead; count: number | null | undefined } | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
   const focusRowAction = (id: number) => {
@@ -83,10 +82,10 @@ export default function AdminCategoriesPage() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
     if (mode === 'create') {
-      toast.success(translate('adminCategories.added', { name: saved.name }));
+      toast.success(translate('adminCategories.added', { name: localName(saved) }));
       setCreateKey((k) => k + 1);
     } else {
-      toast.success(translate('adminCategories.saved', { name: saved.name }));
+      toast.success(translate('adminCategories.saved', { name: localName(saved) }));
       stopEdit();
     }
   };
@@ -101,7 +100,7 @@ export default function AdminCategoriesPage() {
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
-      toast.success(translate('adminCategories.deleted', { name: category.name }));
+      toast.success(translate('adminCategories.deleted', { name: localName(category) }));
     },
     onError: (error) => {
       setToDelete(null);
@@ -128,12 +127,7 @@ export default function AdminCategoriesPage() {
     );
   } else if (!categoriesQuery.isPending && categories.length === 0) {
     list = (
-      <EmptyState
-        icon="tag"
-        title={t('adminCategories.empty')}
-        description={t('adminCategories.emptyText')}
-        compact
-      />
+      <EmptyState icon="tag" title={t('adminCategories.empty')} description={t('adminCategories.emptyText')} compact />
     );
   } else {
     list = (
@@ -168,15 +162,15 @@ export default function AdminCategoriesPage() {
                   <td>
                     <div className={styles.nameCell}>
                       <span className={styles.name}>
-                        {category.name}
+                        {localName(category)}
                         {isEditing ? (
                           <Badge tone="accent" className={styles.editingBadge}>
                             {t('adminCategories.editingBadge')}
                           </Badge>
                         ) : null}
                       </span>
-                      {category.description ? (
-                        <span className={styles.description}>{category.description}</span>
+                      {localDescription(category) ? (
+                        <span className={styles.description}>{localDescription(category)}</span>
                       ) : null}
                     </div>
                   </td>
@@ -195,7 +189,7 @@ export default function AdminCategoriesPage() {
                         to={`/admin/products?category=${category.id}`}
                         aria-label={t('adminCategories.productsIn', {
                           products: t('common.productCount', { count }),
-                          name: category.name,
+                          name: localName(category),
                         })}
                       >
                         {count}
@@ -209,13 +203,13 @@ export default function AdminCategoriesPage() {
                       size="sm"
                       data-edit-category={category.id}
                       iconLeft={<Icon name="edit" size={16} />}
-                      aria-label={t('adminCategories.editNamed', { name: category.name })}
+                      aria-label={t('adminCategories.editNamed', { name: localName(category) })}
                       onClick={() => startEdit(category)}
                     >
                       {t('common.edit')}
                     </Button>
                     <IconButton
-                      label={t('adminCategories.deleteNamed', { name: category.name })}
+                      label={t('adminCategories.deleteNamed', { name: localName(category) })}
                       icon={<Icon name="trash" size={18} />}
                       size="sm"
                       onClick={() => setToDelete({ category, count })}
@@ -267,7 +261,7 @@ export default function AdminCategoriesPage() {
       <ConfirmDialog
         open={toDelete !== null}
         tone="danger"
-        title={toDelete ? t('adminCategories.deleteTitle', { name: toDelete.category.name }) : ''}
+        title={toDelete ? t('adminCategories.deleteTitle', { name: localName(toDelete.category) }) : ''}
         message={deleteMessage}
         confirmLabel={t('common.delete')}
         loading={remove.isPending}
