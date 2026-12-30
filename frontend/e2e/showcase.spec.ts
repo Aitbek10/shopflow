@@ -2,16 +2,19 @@ import { expect, expectNoSidewaysScroll, test } from './support/test';
 import type { Page } from '@playwright/test';
 
 /**
- * The 3D scenes and what replaces them. Browsers that draw in software (the CI machines) are
- * refused by the scenes and keep the pictures, so every step here must work both ways.
+ * The 3D scenes and what replaces them. Without WebGL the pictures stay, so every step here must
+ * work both ways. The CI machines have no graphics card: Chromium draws there in software, slowly.
  */
+
+/** Drawn in software, the first picture takes 20 seconds and more (on a graphics card about one). */
+const SOFTWARE_START_MS = 60_000;
 
 /** Waits until the live model took over, or returns false where 3D is not available. */
 async function liveModel(page: Page): Promise<boolean> {
   const accelerated = await page.evaluate(
     () => document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }) !== null,
   );
-  if (accelerated) await expect(page.locator('[data-3d="ready"]')).toBeVisible();
+  if (accelerated) await expect(page.locator('[data-3d="ready"]')).toBeVisible({ timeout: SOFTWARE_START_MS });
   return accelerated;
 }
 
@@ -34,6 +37,7 @@ test('home page: the chosen product comes to the front and opens', async ({ page
 });
 
 test('product page: the picture of a clicked card leads to a model that can be turned', async ({ page }) => {
+  test.setTimeout(60_000 + SOFTWARE_START_MS);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/catalog?category=laptops');

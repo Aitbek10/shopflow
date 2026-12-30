@@ -68,6 +68,8 @@ export function subscribeTheme(listener: () => void): () => void {
   const system = window.matchMedia(SYSTEM_DARK);
   window.addEventListener('storage', onStorage);
   system.addEventListener('change', followSystem);
+  // The system may have changed while the page was loading, before anybody listened.
+  followSystem();
   return () => {
     listeners.delete(listener);
     window.removeEventListener('storage', onStorage);

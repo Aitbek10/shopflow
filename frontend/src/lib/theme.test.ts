@@ -63,6 +63,19 @@ describe('theme', () => {
     expect(systemListeners.size).toBe(0);
   });
 
+  it('notices what the system did before anybody listened', () => {
+    window.localStorage.clear();
+    reloadTheme();
+    expect(getTheme()).toBe('light');
+    systemDark = true;
+    const listener = vi.fn();
+    const unsubscribe = subscribeTheme(listener);
+    expect(root).toHaveAttribute('data-theme', 'dark');
+    unsubscribe();
+    systemDark = false;
+    reloadTheme();
+  });
+
   it('follows the other tabs', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeTheme(listener);
