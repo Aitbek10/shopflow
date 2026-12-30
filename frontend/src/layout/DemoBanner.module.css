@@ -1,9 +1,10 @@
+/* The first island: in the page, not pinned, so it scrolls away with the top of it. */
 .banner {
   position: relative;
-  z-index: calc(var(--z-header) + 1);
-  background: var(--color-demo-bg);
+  /* Its shadow falls behind the islands of the header. */
+  z-index: var(--z-sticky);
+  padding: var(--space-2) var(--container-pad) 0;
   color: var(--color-demo-text);
-  border-bottom: 1px solid var(--color-demo-border);
   font-size: var(--text-sm);
 }
 
@@ -11,12 +12,34 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 40px;
-  padding-block: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  min-height: 38px;
+  margin-inline: auto;
+  padding: var(--space-1) 5px var(--space-1) var(--space-4);
+  border: 1px solid var(--color-demo-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-demo-bg);
+  box-shadow: var(--shadow-island);
 }
 
 .icon {
   flex: none;
+}
+
+/* Phones: the notice in full, in as few lines as possible. */
+@media (max-width: 479px) {
+  .banner {
+    font-size: var(--text-xs);
+  }
+
+  .inner {
+    gap: var(--space-2);
+  }
+
+  .inner .icon {
+    display: none;
+  }
 }
 
 .text {
@@ -34,25 +57,32 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-demo-text) 14%, transparent);
   color: inherit;
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
 }
 
 .toggle:hover {
-  border-color: var(--color-demo-border);
-  background: rgb(255 255 255 / 0.25);
+  background: color-mix(in srgb, var(--color-demo-text) 24%, transparent);
 }
 
-.collapsed .inner {
-  min-height: 28px;
-  padding-block: 2px;
+/* On the dark island the colour of the page's focus ring would not be seen. */
+.toggle:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3px;
+  border-radius: var(--radius-full);
 }
 
 .collapsed {
   font-size: var(--text-xs);
+}
+
+.collapsed .inner {
+  min-height: 32px;
+  padding-block: 1px;
 }

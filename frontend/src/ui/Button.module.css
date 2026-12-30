@@ -134,6 +134,7 @@
   min-width: var(--control-height-lg);
 }
 
-.round {
+.round,
+.round:focus-visible {
   border-radius: var(--radius-full);
 }

@@ -22,8 +22,7 @@ const TEXTS: Record<AnatomyPart, readonly [title: PlainKey, text: PlainKey]> = {
 function progressOf(section: HTMLElement, view: HTMLElement): number {
   const way = section.offsetHeight - view.offsetHeight;
   if (way <= 0) return 0;
-  const top = Number.parseFloat(getComputedStyle(view).top) || 0;
-  return Math.min(1, Math.max(0, (top - section.getBoundingClientRect().top) / way));
+  return Math.min(1, Math.max(0, -section.getBoundingClientRect().top / way));
 }
 
 /**

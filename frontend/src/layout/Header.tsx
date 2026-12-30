@@ -31,32 +31,30 @@ function CategoryNav() {
   const active = onCatalog ? params.get('category') : null;
 
   return (
-    <nav className={styles.catNav} aria-label={t('common.categories')}>
-      <div className="container">
-        <ul className={styles.catList}>
-          <li>
+    <nav className={cn(styles.island, styles.catNav)} aria-label={t('common.categories')}>
+      <ul className={styles.catList}>
+        <li>
+          <Link
+            to="/catalog"
+            className={cn(styles.catLink, onCatalog && !active && styles.catLinkActive)}
+            aria-current={onCatalog && !active ? 'page' : undefined}
+          >
+            <Icon name="grid" size={16} />
+            {t('common.allProducts')}
+          </Link>
+        </li>
+        {data?.map((c) => (
+          <li key={c.id}>
             <Link
-              to="/catalog"
-              className={cn(styles.catLink, onCatalog && !active && styles.catLinkActive)}
-              aria-current={onCatalog && !active ? 'page' : undefined}
+              to={catalogUrl({ category: c.slug })}
+              className={cn(styles.catLink, active === c.slug && styles.catLinkActive)}
+              aria-current={active === c.slug ? 'page' : undefined}
             >
-              <Icon name="grid" size={16} />
-              {t('common.allProducts')}
+              {localName(c)}
             </Link>
           </li>
-          {data?.map((c) => (
-            <li key={c.id}>
-              <Link
-                to={catalogUrl({ category: c.slug })}
-                className={cn(styles.catLink, active === c.slug && styles.catLinkActive)}
-                aria-current={active === c.slug ? 'page' : undefined}
-              >
-                {localName(c)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
+        ))}
+      </ul>
     </nav>
   );
 }
@@ -69,11 +67,11 @@ function CartButton() {
       ? t('layout.cartWithItems', { items: t('common.productCount', { count: totalQuantity }) })
       : t('common.cartEmpty');
   return (
-    <NavLink to="/cart" className={styles.cartLink} aria-label={label} title={label}>
-      <span className={styles.cartIcon}>
+    <NavLink to="/cart" className={cn(styles.island, styles.cart)} aria-label={label} title={label}>
+      <span className={styles.iconBox}>
         <Icon name="cart" size={22} />
         {totalQuantity > 0 ? (
-          <span className={styles.cartBadge} aria-hidden="true">
+          <span className={styles.badge} aria-hidden="true">
             {totalQuantity > 99 ? '99+' : totalQuantity}
           </span>
         ) : null}
@@ -91,11 +89,11 @@ function FavoritesButton() {
   const label =
     count > 0 ? t('layout.favoritesWithItems', { items: t('common.productCount', { count }) }) : t('common.favorites');
   return (
-    <NavLink to="/account/favorites" className={styles.cartLink} aria-label={label} title={label}>
-      <span className={styles.cartIcon}>
+    <NavLink to="/account/favorites" className={styles.iconLink} aria-label={label} title={label}>
+      <span className={styles.iconBox}>
         <Icon name="heart" size={22} />
         {count > 0 ? (
-          <span className={cn(styles.cartBadge, styles.favoritesBadge)} aria-hidden="true">
+          <span className={cn(styles.badge, styles.favoritesBadge)} aria-hidden="true">
             {count > 99 ? '99+' : count}
           </span>
         ) : null}
@@ -110,11 +108,11 @@ function CompareButton() {
   const label =
     count > 0 ? t('layout.compareWithItems', { items: t('common.productCount', { count }) }) : t('common.compare');
   return (
-    <NavLink to={COMPARE_PATH} className={cn(styles.cartLink, styles.compareLink)} aria-label={label} title={label}>
-      <span className={styles.cartIcon}>
+    <NavLink to={COMPARE_PATH} className={cn(styles.iconLink, styles.compareLink)} aria-label={label} title={label}>
+      <span className={styles.iconBox}>
         <Icon name="compare" size={22} />
         {count > 0 ? (
-          <span className={cn(styles.cartBadge, styles.compareBadge)} aria-hidden="true">
+          <span className={cn(styles.badge, styles.compareBadge)} aria-hidden="true">
             {count}
           </span>
         ) : null}
@@ -152,16 +150,18 @@ function AccountMenu() {
 
   if (status === 'loading') {
     return (
-      <span className={styles.accountTrigger} aria-hidden="true">
-        <Icon name="user" size={20} />
-      </span>
+      <div className={cn(styles.island, styles.account)} aria-hidden="true">
+        <span className={styles.accountTrigger}>
+          <Icon name="user" size={20} />
+        </span>
+      </div>
     );
   }
 
   if (!user) {
     return (
-      <div className={styles.desktopOnly}>
-        <LinkButton to="/login" variant="ghost" iconLeft={<Icon name="login" size={18} className={styles.loginIcon} />}>
+      <div className={cn(styles.island, styles.account)}>
+        <LinkButton to="/login" variant="ghost">
           {t('common.logIn')}
         </LinkButton>
         <LinkButton to="/register" variant="secondary">
@@ -182,7 +182,7 @@ function AccountMenu() {
   items.push({ type: 'separator' }, { label: t('common.logOut'), icon: 'logout', onSelect: doLogout, tone: 'danger' });
 
   return (
-    <div className={styles.desktopOnly}>
+    <div className={cn(styles.island, styles.account)}>
       <Menu
         triggerClassName={styles.accountTrigger}
         triggerLabel={t(isDemo ? 'layout.accountMenuDemo' : 'layout.accountMenu', { name: displayName })}
@@ -353,41 +353,42 @@ export function Header() {
 
   return (
     <header className={styles.header}>
-      <div className={cn('container', styles.bar)}>
-        <span className={styles.burger}>
-          <IconButton
-            label={t('layout.openMenu')}
-            icon={<Icon name="menu" size={22} />}
-            aria-expanded={menuOpen}
-            aria-haspopup="dialog"
-            onClick={() => setMenuOpen(true)}
-          />
-        </span>
-        <Link to="/" className={styles.logo} aria-label={t('layout.logoLabel')}>
-          <span className={styles.logoMark} aria-hidden="true">
-            <Icon name="cart" size={18} />
+      <div className={cn('container', styles.row)}>
+        <div className={cn(styles.island, styles.brand)}>
+          <span className={styles.burger}>
+            <IconButton
+              variant="ghost"
+              round
+              label={t('layout.openMenu')}
+              icon={<Icon name="menu" size={22} />}
+              aria-expanded={menuOpen}
+              aria-haspopup="dialog"
+              onClick={() => setMenuOpen(true)}
+            />
           </span>
-          <span aria-hidden="true">
-            Shop<span className={styles.logoAccent}>Flow</span>
-          </span>
-          <span className={styles.demoTag} aria-hidden="true">
-            {t('layout.demoTag')}
-          </span>
-        </Link>
+          <Link to="/" className={styles.logo} aria-label={t('layout.logoLabel')}>
+            <span className={styles.logoMark} aria-hidden="true">
+              <Icon name="cart" size={18} />
+            </span>
+            <span aria-hidden="true">
+              Shop<span className={styles.logoAccent}>Flow</span>
+            </span>
+            <span className={styles.demoTag} aria-hidden="true">
+              {t('layout.demoTag')}
+            </span>
+          </Link>
+        </div>
 
-        <div className={styles.search}>
+        <div className={cn(styles.island, styles.search)}>
           <SearchCombobox id="header-search" />
         </div>
 
-        <div className={styles.actions}>
-          <div className={styles.settings}>
-            <LanguageSwitch />
-            <ThemeSwitch />
-          </div>
-          <AccountMenu />
+        <AccountMenu />
+
+        <div className={styles.island}>
           <Link
             to={user ? '/account' : '/login'}
-            className={cn(styles.cartLink, styles.mobileLogin)}
+            className={cn(styles.iconLink, styles.mobileLogin)}
             aria-label={t(user ? 'common.myProfile' : 'common.logIn')}
             title={t(user ? 'common.myProfile' : 'common.logIn')}
           >
@@ -395,13 +396,21 @@ export function Header() {
           </Link>
           <CompareButton />
           <FavoritesButton />
-          <CartButton />
+        </div>
+
+        <CartButton />
+      </div>
+
+      <div className={cn('container', styles.row, styles.second)}>
+        <div className={cn(styles.island, styles.searchMobile)}>
+          <SearchCombobox id="mobile-search" />
+        </div>
+        <CategoryNav />
+        <div className={cn(styles.island, styles.settings)}>
+          <LanguageSwitch />
+          <ThemeSwitch />
         </div>
       </div>
-      <div className={cn('container', styles.searchMobile)}>
-        <SearchCombobox id="mobile-search" />
-      </div>
-      <CategoryNav />
       <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>
   );

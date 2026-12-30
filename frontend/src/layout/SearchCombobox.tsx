@@ -326,7 +326,7 @@ function SearchComboboxField({ id, onSubmitted, initialValue }: SearchComboboxPr
       </div>
       <IconButton
         type="submit"
-        variant="secondary"
+        variant="ghost"
         label={t('search.submit')}
         icon={<Icon name="search" size={18} />}
       />

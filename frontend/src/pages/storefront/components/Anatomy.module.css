@@ -10,8 +10,8 @@
 .view {
   --spot: 90% 34% at 50% 30%;
   position: sticky;
-  top: var(--header-full);
-  height: calc(100svh - var(--header-full));
+  top: 0;
+  height: 100svh;
   overflow: hidden;
   background:
     radial-gradient(ellipse var(--spot), color-mix(in srgb, var(--paper) 78%, white), transparent),
@@ -35,7 +35,7 @@
 
 .picture {
   position: absolute;
-  inset: 0 0 32%;
+  inset: var(--header-full) 0 32%;
   display: grid;
   place-items: center;
 }
@@ -56,7 +56,8 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
-  padding-bottom: var(--space-10);
+  /* The islands of the header float over the top of the view. */
+  padding-block: var(--header-full) var(--space-10);
 }
 
 /* Square the scene is framed in. */
@@ -148,7 +149,7 @@
   }
 
   .picture {
-    inset: 0 0 0 30%;
+    inset: var(--header-full) 0 0 30%;
   }
 
   /* Close-ups fade into the paper before they reach the captions. */
@@ -211,7 +212,7 @@
   flex-direction: column;
   gap: var(--space-8);
   height: auto;
-  padding-bottom: var(--space-12);
+  padding-block: 0 var(--space-12);
 }
 
 .plain .anchor {
@@ -260,6 +261,7 @@
   .parts {
     display: block;
     height: auto;
+    padding-top: 0;
   }
 
   .heading,

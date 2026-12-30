@@ -46,6 +46,23 @@ test('the demo notice is on every page and can only be collapsed', async ({ page
   await expect(banner).toContainText('оплата не принимается');
 });
 
+test('the header floats over the page: its paper reaches the top of the window', async ({ page }) => {
+  await page.goto('/');
+  const opening = page.getByRole('region', { name: 'Электроника, которую приятно выбирать' });
+  const top = async () => Math.abs((await opening.boundingBox())?.y ?? Number.NaN);
+  await expect.poll(top).toBeLessThan(1);
+  // Also when the notice above the header gets smaller.
+  await page.getByRole('complementary', { name: 'Демо-проект' }).getByRole('button', { name: 'Свернуть' }).click();
+  await expect.poll(top).toBeLessThan(1);
+  // The gaps between the islands belong to the page.
+  const between = await page.getByRole('banner').evaluate((header) => {
+    const row = header.firstElementChild!;
+    const [first, second] = [...row.children].map((island) => island.getBoundingClientRect()).filter((box) => box.width > 0);
+    return header.contains(document.elementFromPoint((first.right + second.left) / 2, (first.top + first.bottom) / 2));
+  });
+  expect(between).toBe(false);
+});
+
 test('catalog filters narrow the list, live in the URL and can be reset', async ({ page, isMobile }) => {
   await page.goto('/catalog');
   const cards = page.getByRole('list', { name: 'Товары' }).getByRole('article');

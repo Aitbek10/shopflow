@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useRef } from 'react';
 import { Outlet } from 'react-router';
 import { useI18n } from '../i18n';
 import { MAIN_ID } from '../lib/focusMain';
@@ -8,10 +8,13 @@ import { Footer } from './Footer';
 import { Header } from './Header';
 import { PageFallback } from './PageFallback';
 import { ScrollToTop } from './ScrollToTop';
+import { useChromeHeight } from './useChromeHeight';
 
 /** Global layout for every route: skip link, demo banner, header, <main>, footer. */
 export function AppLayout() {
   const { t } = useI18n();
+  const main = useRef<HTMLElement>(null);
+  useChromeHeight(main);
   return (
     <>
       <a href={`#${MAIN_ID}`} className={styles.skipLink}>
@@ -20,7 +23,7 @@ export function AppLayout() {
       <ScrollToTop />
       <DemoBanner />
       <Header />
-      <main id={MAIN_ID} className={styles.main} tabIndex={-1}>
+      <main ref={main} id={MAIN_ID} className={styles.main} tabIndex={-1}>
         <Suspense fallback={<PageFallback />}>
           <Outlet />
         </Suspense>

@@ -296,6 +296,8 @@ always render `ProductImage` with `src={product.image_url}` and `categorySlug={p
   (`Anatomy.tsx`, time line in `lib/anatomy.ts`). Blocks do not fly in while scrolling, cards do not tilt.
 * The look is a photo studio. `--paper-<category>` is the coloured paper behind one product (opening, category rolls,
   product page) with `--on-paper-<category>` for text on it; lists use the grey `--gradient-<category>`.
+* The header is a group of islands (`Header.module.css`, class `island`) in two rows, together `--header-full` high; the page
+  shows between them. A page may draw its backdrop behind them: `--chrome` on `<main>` is the height of everything above it.
 * The floor (`three/ground.ts`) computes the shadow and the reflection from the model every frame; a model only says
   how high it hangs (`hover`). Glows are marked with `asEffect()`, otherwise they are mirrored and throw shadows.
 * Nothing starts to move by itself under `prefers-reduced-motion`; anything that keeps moving has a stop button.

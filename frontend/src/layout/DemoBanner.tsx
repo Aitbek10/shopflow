@@ -22,7 +22,7 @@ export function DemoBanner() {
 
   return (
     <aside className={cn(styles.banner, collapsed && styles.collapsed)} aria-label={t('layout.bannerLabel')}>
-      <div className={cn('container', styles.inner)}>
+      <div className={styles.inner}>
         <Icon name="info" size={collapsed ? 16 : 18} className={styles.icon} />
         <p className={styles.text}>
           {collapsed ? (

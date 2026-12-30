@@ -7,12 +7,15 @@
   --stage: var(--paper-to);
   --color-focus: var(--on-paper);
   position: relative;
+  /* The paper goes on behind the notice and the islands of the header, up to the edge of the window. */
+  margin-top: calc(-1 * var(--chrome, 0px));
+  padding-top: var(--chrome, 0px);
   isolation: isolate;
   overflow: hidden;
   container-type: inline-size;
   color: var(--on-paper);
   /* Where the light falls: on the product, not on the texts. */
-  --spot: 85% 30% at 50% 26%;
+  --spot: 85% 30% at 50% calc(26% + 0.74 * var(--chrome, 0px));
   background:
     radial-gradient(ellipse var(--spot), color-mix(in srgb, var(--stage) 74%, white), transparent),
     linear-gradient(to bottom, transparent 58%, color-mix(in srgb, var(--stage) 95%, white) 100%),
@@ -56,7 +59,7 @@
 /* The name of the product, as wide as the wall whatever its length is. */
 .word {
   position: absolute;
-  inset: var(--space-6) 0 auto;
+  inset: calc(var(--chrome, 0px) + var(--space-6)) 0 auto;
   z-index: -1;
   font-size: min(16rem, 26svh, calc(min(94cqw, 1320px) / (var(--letters) * 0.575)));
   font-weight: 800;
@@ -70,9 +73,9 @@
 
 .canvas {
   position: absolute;
-  inset: 0;
+  inset: var(--chrome, 0px) 0 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--chrome, 0px));
   max-width: none;
   opacity: 0;
   cursor: grab;
@@ -270,7 +273,7 @@
 
 @media (min-width: 1000px) {
   .hero {
-    --spot: 40% 52% at 50% 46%;
+    --spot: 40% 52% at 50% calc(46% + 0.54 * var(--chrome, 0px));
   }
 
   .grid {
@@ -310,7 +313,7 @@
   }
 
   .word {
-    top: clamp(var(--space-3), 3.4svh, var(--space-10));
+    top: calc(var(--chrome, 0px) + clamp(var(--space-3), 3.4svh, var(--space-10)));
   }
 }
 
@@ -339,6 +342,13 @@
 
   .about {
     min-height: var(--control-height-md);
+  }
+}
+
+/* On paper the header stays above. */
+@media print {
+  .hero {
+    --chrome: 0px;
   }
 }
 

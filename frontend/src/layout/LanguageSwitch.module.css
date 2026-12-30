@@ -15,8 +15,7 @@
   flex: none;
   display: inline-flex;
   padding: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--color-surface-2);
 }
 
@@ -24,9 +23,9 @@
   position: relative;
   min-width: 36px;
   min-height: 32px;
+  border-radius: var(--radius-full);
   padding: 0 var(--space-2);
   border: 0;
-  border-radius: calc(var(--radius-sm) - 2px);
   background: transparent;
   /* Not the muted color: on surface-2 it has less than 4.5:1 contrast in the light theme. */
   color: var(--color-text);
@@ -36,6 +35,10 @@
   transition:
     color var(--transition-fast),
     background-color var(--transition-fast);
+}
+
+.option:focus-visible {
+  border-radius: var(--radius-full);
 }
 
 .option:hover {
@@ -52,7 +55,12 @@
 @media (pointer: coarse) {
   .option {
     min-width: 44px;
-    min-height: 40px;
+  }
+
+  .option::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
   }
 }
 

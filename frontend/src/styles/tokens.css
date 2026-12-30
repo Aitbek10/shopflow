@@ -103,6 +103,9 @@
   --shadow-md: 0 4px 12px rgb(22 25 29 / 0.08), 0 2px 4px rgb(22 25 29 / 0.04);
   --shadow-lg: 0 18px 40px rgb(22 25 29 / 0.14), 0 4px 10px rgb(22 25 29 / 0.05);
   --shadow-focus: 0 0 0 3px rgb(15 118 110 / 0.35);
+  /* The islands of the header float over anything: white pages and coloured paper. */
+  --shadow-island: 0 1px 2px rgb(22 25 29 / 0.1), 0 10px 26px rgb(22 25 29 / 0.12);
+  --color-island-edge: rgb(22 25 29 / 0.07);
 
   /* ---- Layout ---- */
   --container-max: 1240px;
@@ -229,6 +232,8 @@
     --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
     --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
     --shadow-focus: 0 0 0 3px rgb(94 234 212 / 0.4);
+    --shadow-island: 0 1px 2px rgb(0 0 0 / 0.5), 0 10px 26px rgb(0 0 0 / 0.45);
+    --color-island-edge: rgb(233 235 237 / 0.1);
 
     --paper-smartphones: #54390a;
     --on-paper-smartphones: #fdf3dc;
